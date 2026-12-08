@@ -1,0 +1,202 @@
+{
+  "computed": [],
+  "files": [
+    {
+      "grammar": "cpp",
+      "parseErrors": 0,
+      "path": "core/core.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "parseErrors": 0,
+      "path": "core/core.h"
+    },
+    {
+      "grammar": "cpp",
+      "parseErrors": 0,
+      "path": "lib/lib.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "mac/mac_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "shared/shared_util.h"
+    },
+    {
+      "grammar": "cpp",
+      "parseErrors": 0,
+      "path": "tools/preview/both.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/local.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/main.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/sub/helper.cpp"
+    }
+  ],
+  "grammars": {
+    "c": {
+      "package": "tree-sitter-c",
+      "sha256": "c852c2a85ebf2beb636aa3b0ef7f7e70458684d74f6741b20dcb296885bed9f9",
+      "version": "0.24.1"
+    },
+    "cpp": {
+      "package": "tree-sitter-cpp",
+      "sha256": "174eb0deb75b2ec7881bcacda9f995648d8e683956e5c2267e69ab6dc503fcbf",
+      "version": "0.23.4"
+    }
+  },
+  "includes": [
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "core/core.cpp",
+      "line": 1,
+      "resolution": "exact",
+      "spelled": "core.h",
+      "to": "file:core/core.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "core/core.cpp",
+      "line": 3,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "page.h",
+      "to": "miss:page.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/both.cpp",
+      "line": 2,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "shared_util.h",
+      "to": "miss:shared_util.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/both.cpp",
+      "line": 3,
+      "resolution": "build",
+      "spelled": "core.h",
+      "to": "file:core/core.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 1,
+      "resolution": "exact",
+      "spelled": "local.h",
+      "to": "file:tools/preview/local.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 2,
+      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "resolution": "syntactic",
+      "spelled": "shared_util.h",
+      "to": "file:shared/shared_util.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 3,
+      "missing": "generated",
+      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "resolution": "syntactic",
+      "spelled": "page.h",
+      "to": "miss:${build}/tools/preview/generated/page.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 4,
+      "missing": "generated",
+      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "resolution": "syntactic",
+      "spelled": "bank.inc",
+      "to": "miss:${build}/tools/preview/generated/bank.inc"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 5,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "stamp.h",
+      "to": "miss:stamp.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 6,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "sdk_only.h",
+      "to": "miss:sdk_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 7,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "mac_only.h",
+      "to": "miss:mac_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/sub/helper.cpp",
+      "line": 1,
+      "missing": "generated",
+      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "resolution": "syntactic",
+      "spelled": "page.h",
+      "to": "miss:${build}/tools/preview/generated/page.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/sub/helper.cpp",
+      "line": 2,
+      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "resolution": "syntactic",
+      "spelled": "local.h",
+      "to": "file:tools/preview/local.h"
+    }
+  ],
+  "problems": [],
+  "schema": "loupe.syntaxfacts/0.0-internal",
+  "skipped": []
+}

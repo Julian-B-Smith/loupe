@@ -181,6 +181,14 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   // ---- include: one edge per (file, target) pair, one site per directive. An include holds where its file is
   // compiled (Julian, 2026-10-16): a site with no configs of its own takes its file's; each site keeps its own configs
   // and the edge's are their union. A file no compile reaches keeps its edges, listed once as textual only.
+  // CMake projects the root configure does not reach, read as text (Q-046): each OUTPUT is a generated missing node
+  // whose note names the CMakeLists and line (made first, so an include reaching it keeps this fuller note); what the
+  // text read could not expand is listed. Never a generates edge: no command line was read, so no program or input.
+  for (const u of build.unreached || []) {
+    notEvaluated.push({ what: u.file, reason: 'a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic' });
+    for (const o of u.outputs) missing(o.path, 'generated', `an OUTPUT of add_custom_command at ${u.file} line ${o.line}, read as text (a CMake project the root configure does not reach)`);
+    for (const n of u.notEvaluated) notEvaluated.push(n);
+  }
   const fileInfo = new Map<string, any>((syntax.files || []).map((f: any) => [f.path, f]));
   const textual = new Set<string>();
   for (const i of syntax.includes) {
@@ -194,6 +202,10 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
     if (i.via) site.via = i.via;
     const n = narrow(cs); if (n) site.configs = n;
     addEdge('file:' + i.from, dst, 'include', 'static', site, n, true);
+    // A site has no note field (schema 0.3.2: additionalProperties false) and adding config evidence would break
+    // `count` = distinct sites, so the note of an include resolved to a repo file (today only Q-046's text-read
+    // include dirs, naming their CMakeLists.txt) is listed here, per site. A miss keeps its note on its node.
+    if (i.to.startsWith('file:') && i.note) notEvaluated.push({ what: `${i.from}:${i.line}`, reason: `include "${i.spelled}" resolved ${i.resolution}: ${i.note}` });
   }
   for (const f of [...textual].sort(by)) notEvaluated.push({ what: f, reason: 'in no compile of any configuration: its includes are textual only' });
   // ---- Python, JS, HTML, shell (Q-023): imports, references, data and generated files, one site per line.

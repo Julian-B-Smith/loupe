@@ -2,7 +2,7 @@
 // Run: node crawler/syntax.test.ts            (compare with the golden)
 //      node crawler/syntax.test.ts --update   (rewrite the golden; a reviewed change only)
 // Cases marked "(critic)" hold a finding of the 2026-10-16 review: each was a silent loss or a wrong condition.
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -207,6 +207,44 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
     execFileSync('git', ['-C', t, 'init', '-q']); execFileSync('git', ['-C', t, 'add', '.']); rmSync(join(t, 'gone.h'));
     const s = await syntaxLayer(t, facts([['a', []]]));
     check('a tracked file missing on disk is listed as a problem', s.problems.some((p) => p.from === 'gone.h'));
+  } finally { rmSync(t, { recursive: true, force: true }); }
+}
+
+// ---- includes of a CMake project the root configure does not reach (Q-046 criterion 1)
+{
+  const UF = 'fixtures/cmake-unreached', UG = 'fixtures/cmake-unreached.syntax.golden.json';
+  const ub = buildLayer(UF).facts;
+  const u1 = canonicalDoc(await syntaxLayer(UF, ub)), u2 = canonicalDoc(await syntaxLayer(UF, ub));
+  check('unreached: two runs give byte-identical facts', u1 === u2);
+  if (process.argv.includes('--update')) { writeFileSync(UG, u1); console.log(`wrote ${UG}`); }
+  check('unreached: facts equal the committed golden', u1 === readFileSync(UG, 'utf8'));
+  const U = JSON.parse(u1);
+  const at = (from: string, spelled: string) => U.includes.filter((i: any) => i.from === from && i.spelled === spelled);
+  const only = (from: string, spelled: string) => { const x = at(from, spelled); if (x.length !== 1) console.log(`   expected one include of ${spelled} in ${from}, got ${x.length}`); return x.length === 1 ? x[0] : {}; };
+  const LF = /read as text from tools\/preview\/CMakeLists\.txt/;
+  const sh = only('tools/preview/main.cpp', 'shared_util.h');
+  check('an include through a text-read dir resolves, syntactic, naming its CMakeLists', sh.to === 'file:shared/shared_util.h' && sh.resolution === 'syntactic' && LF.test(sh.note));
+  const pg = only('tools/preview/main.cpp', 'page.h');
+  check("a text-read OUTPUT on a text-read ${build} dir is a generated miss in the project's own build tree", pg.to === 'miss:${build}/tools/preview/generated/page.h' && pg.missing === 'generated' && pg.resolution === 'syntactic' && LF.test(pg.note));
+  check('an output made in an if() branch resolves too', only('tools/preview/main.cpp', 'bank.inc').to === 'miss:${build}/tools/preview/generated/bank.inc');
+  check('next to the file stays exact', only('tools/preview/main.cpp', 'local.h').resolution === 'exact');
+  check('a file deeper in the project tree uses the project dirs', only('tools/preview/sub/helper.cpp', 'local.h').to === 'file:tools/preview/local.h' && only('tools/preview/sub/helper.cpp', 'local.h').resolution === 'syntactic');
+  check('a dropped dir resolves nothing: $ENV and the dropped nested command leave their headers unknown', only('tools/preview/main.cpp', 'sdk_only.h').missing === 'unknown' && only('tools/preview/main.cpp', 'mac_only.h').missing === 'unknown');
+  check('an output on no include dir is never matched by name', only('tools/preview/main.cpp', 'stamp.h').missing === 'unknown');
+  check('real configure facts win: a file in the project tree that a root compile reaches keeps that compile only', only('tools/preview/both.cpp', 'shared_util.h').missing === 'unknown'
+    && only('tools/preview/both.cpp', 'core.h').resolution === 'build');
+  check("a root compile never sees the project's outputs", only('core/core.cpp', 'page.h').missing === 'unknown');
+  check('the text-read context is no configuration: files it serves stay inCompile: false, and no include carries configs',
+    U.files.find((x: any) => x.path === 'tools/preview/main.cpp')?.inCompile === false && !U.includes.some((i: any) => i.configs));
+  // Plant: drop SHARED_DIR from the include dirs in a copy; the include must fall back to unknown and fail the golden.
+  const t = mkdtempSync(join(tmpdir(), 'loupe-unreached-'));
+  try {
+    cpSync(UF, t, { recursive: true });
+    const p = join(t, 'tools/preview/CMakeLists.txt');
+    writeFileSync(p, readFileSync(p, 'utf8').replace('${CMAKE_CURRENT_SOURCE_DIR} ${SHARED_DIR})', '${CMAKE_CURRENT_SOURCE_DIR})'));
+    execFileSync('git', ['-C', t, 'init', '-q']); execFileSync('git', ['-C', t, 'add', '.']);
+    const pl = await syntaxLayer(t, buildLayer(t).facts), x = pl.includes.find((i) => i.from === 'tools/preview/main.cpp' && i.spelled === 'shared_util.h');
+    check('plant: a dropped include dir fails the golden and leaves the include unknown', canonicalDoc(pl) !== readFileSync(UG, 'utf8') && x?.missing === 'unknown');
   } finally { rmSync(t, { recursive: true, force: true }); }
 }
 

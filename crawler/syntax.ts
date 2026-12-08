@@ -34,13 +34,16 @@ import { join, posix, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Parser, Language } from 'web-tree-sitter';
 
-type Ctx = { key: string; config: string; includes: string[]; root: string | null };
+// `listfile`/`outputs`: a context read as text from a CMake project the root configure does not reach (Q-046), never a
+// real compile: its resolutions are `syntactic` and name the CMakeLists.txt, and its build dirs hold only its own outputs.
+type Ctx = { key: string; config: string; includes: string[]; root: string | null; listfile?: string; outputs?: Set<string> };
 type BuildFacts = {
   configurations: { name: string }[];
   membership: { source: string; target: string; generated: boolean; configs: string[] }[];
   perConfiguration: { name: string; targets: { name: string; sources: { path: string }[];
     compileGroups: { includes: string[]; sources: string[] }[] }[];
     customCommands: { outputs: string[]; byproducts: string[] }[]; fetched?: string[] }[];
+  unreached?: { file: string; dir: string; includeDirs: { path: string }[]; outputs: { path: string }[] }[];
 };
 export type Include = { from: string; line: number; directive: string; spelled: string; angle: boolean; guard?: string;
   to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown';
@@ -213,6 +216,14 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   // Headers in sources the build fetched (build layer, listed during configure): found there, an include is external
   // and resolved by the build; not there, it stays unknown, so a typo is never taken for an SDK header (critic M2).
   const fetchedFiles = new Set<string>(build.perConfiguration.flatMap((pc) => pc.fetched || []));
+  // Unreached CMake projects (Q-046): one text-read context each, for the files in its directory tree that NO real
+  // compile or target fallback reaches (real configure facts always win). The innermost project owns a file. Its dirs
+  // are the union of every include dir the project names, in file order: which target compiles which file would need
+  // add_executable's source lists, loops and variables evaluated, so the per-target split is not attempted. The context
+  // is not spread to the headers it reaches (they keep their own contexts): only the project's own files use it.
+  const unreachedCtx = (build.unreached || []).map((u) => ({ dir: u.dir, ctx: { key: `(read as text) ${u.file}`, config: '', includes: u.includeDirs.map((d) => d.path), root: null,
+    listfile: u.file, outputs: new Set(u.outputs.map((o) => o.path)) } as Ctx })).sort((a, b) => b.dir.length - a.dir.length || by(a.dir, b.dir));
+  const textCtxOf = (f: string) => unreachedCtx.find((u) => f.startsWith(u.dir + '/'))?.ctx ?? null;
 
   // Roots: one context per (configuration, compiled source), with that compile group's include dirs. Fallbacks: a
   // listed but uncompiled file gets its target's include dirs, used only if no compile reaches it.
@@ -247,12 +258,13 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   for (const p of tracked) if (READ_EXT.test(p)) readFile(p);
 
   const relTo = (from: string, spelled: string) => posix.normalize(posix.join(posix.dirname(from), spelled));
-  const viaDirs = (spelled: string, dirs: string[], skip: string | null = null): string | null => {
+  // `own`: a text-read project's outputs. Its build dirs are looked in for those only, never the root's outputs.
+  const viaDirs = (spelled: string, dirs: string[], skip: string | null = null, own?: Set<string>): string | null => {
     for (const d of dirs) {
       if (d.startsWith('${external}')) continue; // outside the repo: not looked in
       const cand = posix.normalize(posix.join(d, spelled));
       if (cand.startsWith('../') || cand === skip) continue;
-      if (d.startsWith('${build}') ? generatedOutputs.has(cand) || fetchedFiles.has(cand) : trackedSet.has(cand)) return cand;
+      if (d.startsWith('${build}') ? (own ? own.has(cand) : generatedOutputs.has(cand) || fetchedFiles.has(cand)) : trackedSet.has(cand)) return cand;
     }
     return null;
   };
@@ -267,7 +279,11 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     if (!inc.angle && !next) { const r = relTo(f, sp); if (!r.startsWith('../') && trackedSet.has(r)) return { to: 'file:' + r, resolution: 'exact' }; }
     let dirs = c ? c.includes : [];
     if (next && c) { const at = dirs.findIndex((d) => posix.normalize(posix.join(d, sp)) === f); if (at >= 0) dirs = dirs.slice(at + 1); }
-    const hit = c ? viaDirs(sp, dirs, next ? f : null) : null;
+    const hit = c ? viaDirs(sp, dirs, next ? f : null, c.outputs) : null;
+    if (hit && c && c.listfile) {
+      const note = `found through include dirs read as text from ${c.listfile}, a CMake project the root configure does not reach`;
+      return hit.startsWith('${build}') ? { to: 'miss:' + hit, resolution: 'syntactic', missing: 'generated', note } : { to: 'file:' + hit, resolution: 'syntactic', note };
+    }
     if (hit && fetchedFiles.has(hit)) return { to: 'miss:' + hit, resolution: 'build', missing: 'external', note: 'in sources the build fetched (FetchContent): listed at configure, not read by the crawl' };
     if (hit) return { to: (hit.startsWith('${build}') ? 'miss:' : 'file:') + hit, resolution: 'build' };
     const gen = [...generatedOutputs].filter((o) => o === sp || o.endsWith('/' + sp)).sort(by)[0];
@@ -287,7 +303,7 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
       // (2) A file no compile reaches has no include path: try the nearest parent directory that has the header, as a
       // -I of that directory would (engine2/tests/controls/x.cpp including "suite.h" finds engine2/tests/suite.h).
       // Resolution `search`: a guess about an include path no build states, worth auditing.
-      if (!c) for (let d = posix.dirname(posix.dirname(f)); ; d = posix.dirname(d)) {
+      if (!c || c.listfile) for (let d = posix.dirname(posix.dirname(f)); ; d = posix.dirname(d)) {
         const cand = posix.normalize(posix.join(d, sp));
         if (!cand.startsWith('../') && trackedSet.has(cand)) return { to: 'file:' + cand, resolution: 'search' };
         if (d === '.' || d === '') break;
@@ -328,11 +344,13 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   for (const [f, cs] of fallback) for (const c of cs) if (!reachedIn(f, c.config)) add(fb, f, c);
   spread(fb, fb, (f, c) => !reachedIn(f, c.config));
   const ctxOf = (f: string) => [...(reached.get(f) || []), ...(fb.get(f) || [])];
+  // The contexts an include of `f` is resolved in: the real ones; else its unreached project's text-read one; else none.
+  const resolveCtxs = (f: string): (Ctx | null)[] => { const cs = ctxOf(f); if (cs.length) return cs; const t = textCtxOf(f); return [t]; };
   // Reach: every tracked file any include resolves to is read, also from files no compile reaches (critic H3).
   for (let grew = true; grew;) {
     grew = false;
     for (const p of [...read.values()]) for (const inc of p.includes) if (!inc.computed)
-      for (const c of ctxOf(p.path).length ? ctxOf(p.path) : [null]) {
+      for (const c of resolveCtxs(p.path)) {
         const res = resolveIn(p.path, inc, c);
         if (res.to.startsWith('file:') && !read.has(res.to.slice(5))) { readFile(res.to.slice(5)); grew = true; }
       }
@@ -347,10 +365,10 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     for (const inc of p.includes) {
       if (inc.computed) { computed.push({ from: p.path, line: inc.line, text: redactText(inc.spelled), ...(inc.guard ? { guard: inc.guard } : {}) }); continue; }
       const groups = new Map<string, { one: One; configs: Set<string>; via: Set<string> }>();
-      for (const c of cs.length ? cs : [null]) {
+      for (const c of resolveCtxs(p.path)) {
         const one = resolveIn(p.path, inc, c), k = one.to + '\u0000' + one.resolution;
         const gr = groups.get(k) || { one, configs: new Set<string>(), via: new Set<string>() };
-        if (c) { gr.configs.add(c.config); if (one.resolution === 'build' && c.root && c.root !== p.path) gr.via.add(c.root); }
+        if (c && !c.listfile) { gr.configs.add(c.config); if (one.resolution === 'build' && c.root && c.root !== p.path) gr.via.add(c.root); }
         groups.set(k, gr);
       }
       for (const { one, configs, via } of groups.values()) {

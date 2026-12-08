@@ -125,7 +125,7 @@ function readReply(build: string) {
     const o = index.objects.find((x: { kind: string }) => x.kind === kind);
     return o ? JSON.parse(readFileSync(join(dir, o.jsonFile), 'utf8')) : null;
   };
-  return { index, dir, codemodel: obj('codemodel'), toolchains: obj('toolchains') };
+  return { index, dir, codemodel: obj('codemodel'), toolchains: obj('toolchains'), cmakeFiles: obj('cmakeFiles') };
 }
 
 // Environment variables CMake reads at configure time that would silently override a declared configuration.
@@ -219,6 +219,226 @@ function parseTrace(file: string, repo: string, build: string, normPath: (p: str
     });
   }
   return out.sort((a, b) => by(a.file, b.file) || a.line - b.line);
+}
+
+// ---- CMake projects the root configure does not reach, read as TEXT (ROADMAP Q-046 criterion 1; Julian, poll
+// 2026-11-29). HORDE's tools/engine-preview/CMakeLists.txt is a project of its own that FATAL_ERRORs without an
+// external input, so configuring it is not an option; nothing in it is ever executed. From its text alone: the dirs of
+// include_directories and target_include_directories, and the OUTPUT of add_custom_command. Everything learned this
+// way is `syntactic` downstream, never `build`.
+//
+// Variables: only literal top-level set() (CACHE defaults included), evaluated top-down in file order, whose value is
+// literal text and references to CMAKE_CURRENT_SOURCE_DIR, CMAKE_BINARY_DIR or variables already defined this way.
+// Anything else ($ENV{}, $CACHE{}, generator expressions, a variable set in control flow, by another command, or from
+// outside) is unexpandable: the path is dropped and listed in `notEvaluated`, never guessed.
+// Known limit: a command defined in ANOTHER file (a macro, an include()d script) that sets a variable without naming it
+// in its arguments is invisible here. Assuming every unknown call taints everything would drop HORDE's BANK_INC (set
+// after the rack macros), so the limit is stated instead.
+export type CMakeArg = { v: string; kind: 'unquoted' | 'quoted' | 'bracket' };
+export type CMakeCommand = { name: string; line: number; args: CMakeArg[] };
+
+// The CMake language's command invocations: `name(args)`, line and bracket comments, quoted and bracket arguments,
+// nested parentheses (kept as `(`/`)` arguments, as in if() conditions). Names are lowercased (CMake's are not
+// case-sensitive). A stray character outside a command is skipped: this reads, it does not validate.
+export function cmakeCommands(text: string): CMakeCommand[] {
+  const out: CMakeCommand[] = [], n = text.length;
+  let i = 0, line = 1;
+  const lines = (a: number, b: number) => { for (let k = a; k < b; k++) if (text[k] === '\n') line++; };
+  const bracket = (j: number) => /^\[(=*)\[/.exec(text.slice(j, j + 64));
+  const skipComment = () => { // at '#': a bracket comment #[[...]] or a line comment
+    const b = bracket(i + 1);
+    if (b) { const close = ']' + b[1] + ']', k = text.indexOf(close, i + 1 + b[0].length), e = k < 0 ? n : k + close.length; lines(i, e); i = e; }
+    else while (i < n && text[i] !== '\n') i++;
+  };
+  while (i < n) {
+    const c = text[i];
+    if (c === '\n') { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '#') { skipComment(); continue; }
+    const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(text.slice(i, i + 256));
+    if (!m) { i++; continue; }
+    const name = m[0].toLowerCase(), at = line;
+    i += m[0].length;
+    while (i < n && (text[i] === ' ' || text[i] === '\t')) i++;
+    if (text[i] !== '(') continue;
+    i++;
+    const args: CMakeArg[] = [];
+    for (let depth = 1; i < n && depth > 0;) {
+      const d = text[i];
+      if (d === '\n') { line++; i++; continue; }
+      if (/\s/.test(d)) { i++; continue; }
+      if (d === '#') { skipComment(); continue; }
+      if (d === '(') { depth++; args.push({ v: '(', kind: 'unquoted' }); i++; continue; }
+      if (d === ')') { if (--depth > 0) args.push({ v: ')', kind: 'unquoted' }); i++; continue; }
+      if (d === '"') {
+        let s = ''; i++;
+        while (i < n && text[i] !== '"') {
+          if (text[i] === '\\') { const e = text[i + 1] ?? ''; if (e === '\n') line++; else s += e === 'n' ? '\n' : e === 't' ? '\t' : e === 'r' ? '\r' : e; i += 2; continue; }
+          if (text[i] === '\n') line++;
+          s += text[i++];
+        }
+        i++; args.push({ v: s, kind: 'quoted' }); continue;
+      }
+      const b = bracket(i);
+      if (b) {
+        const close = ']' + b[1] + ']', start = i + b[0].length, k = text.indexOf(close, start), e = k < 0 ? n : k;
+        lines(i, e); args.push({ v: text.slice(start, e).replace(/^\r?\n/, ''), kind: 'bracket' }); i = k < 0 ? n : k + close.length; continue;
+      }
+      let s = '';
+      while (i < n && !/[\s()"#]/.test(text[i])) { if (text[i] === '\\') { s += text[i + 1] ?? ''; i += 2; } else s += text[i++]; }
+      args.push({ v: s, kind: 'unquoted' });
+    }
+    out.push({ name, line: at, args });
+  }
+  return out;
+}
+
+// Stand-ins for the two roots a value may start from. Control characters, so no literal text can forge one.
+const SRC_ROOT = '\u0001', BIN_ROOT = '\u0002';
+type Val = string | { why: string };
+// One argument, expanded against the literal variables known at this point. Returns the value or the first reference
+// that cannot be expanded and why.
+function expandArg(a: CMakeArg, env: Map<string, Val>): { v: string } | { ref: string; why: string } {
+  if (a.kind === 'bracket') return { v: a.v }; // bracket arguments are never expanded (CMake's rule)
+  let s = a.v;
+  for (let guard = 0; guard < 1000; guard++) {
+    const e = /\$(ENV|CACHE)\{([^}]*)\}/.exec(s);
+    if (e) return { ref: e[0], why: e[1] === 'ENV' ? 'an environment variable, not text' : 'a cache entry, which the command line may set' };
+    if (s.includes('$<')) return { ref: s.slice(s.indexOf('$<')).split(/[\s;]/)[0], why: 'a generator expression, evaluated only at generate time' };
+    const m = /\$\{([^${}]*)\}/.exec(s);
+    if (!m) { if (/\$\{/.test(s)) return { ref: s.slice(s.indexOf('${')), why: 'a nested or unterminated reference' }; return { v: s }; }
+    const val = env.get(m[1]);
+    if (val === undefined) return { ref: m[0], why: 'not set by a literal top-level set() earlier in this file' };
+    if (typeof val !== 'string') return { ref: m[0], why: val.why };
+    s = s.slice(0, m.index) + val + s.slice(m.index + m[0].length);
+  }
+  return { ref: a.v, why: 'expands without end' };
+}
+
+const BLOCK_END: Record<string, string> = { if: 'endif', foreach: 'endforeach', while: 'endwhile', function: 'endfunction', macro: 'endmacro', block: 'endblock' };
+const BLOCK_CLOSERS = new Set(Object.values(BLOCK_END));
+// Commands that only read the bare names in their arguments (conditions, loop lists).
+const READS_NAMES = new Set(['if', 'elseif', 'else', 'endif', 'while', 'endwhile', 'endforeach', 'function', 'endfunction', 'macro', 'endmacro', 'endblock']);
+const TID_KW = new Set(['SYSTEM', 'AFTER', 'BEFORE', 'INTERFACE', 'PUBLIC', 'PRIVATE']);
+type Unreached = { file: string; dir: string; includeDirs: { path: string; line: number }[]; outputs: { path: string; line: number }[];
+  notEvaluated: { what: string; reason: string }[] };
+
+// Reads one unreached CMakeLists.txt. `file` is repo-relative; `dir` its directory.
+export function readUnreachedCMake(file: string, text: string): Unreached | null {
+  const cmds = cmakeCommands(text);
+  // "A CMake project" = a project() call outside any function/macro body. Without one it is a fragment of some other
+  // project (an add_subdirectory target nobody reaches), not a build of its own: not read (criterion 1).
+  let fdepth = 0, isProject = false;
+  for (const c of cmds) {
+    if (c.name === 'function' || c.name === 'macro') fdepth++;
+    else if (c.name === 'endfunction' || c.name === 'endmacro') fdepth--;
+    else if (c.name === 'project' && fdepth === 0) isProject = true;
+  }
+  if (!isProject) return null;
+  const dir = posix.dirname(file);
+  // CMAKE_BINARY_DIR of an unreached project is ITS OWN build tree, never the root's: it is mapped to
+  // `${build}/<project dir>`, so its outputs can never take the id of a root output of the same name in `${build}/`.
+  const env = new Map<string, Val>([['CMAKE_CURRENT_SOURCE_DIR', `${SRC_ROOT}/${dir}`], ['CMAKE_BINARY_DIR', BIN_ROOT]]);
+  const defined = new Set<string>(); // names a top-level set() defines anywhere in the file: candidates for tainting
+  { let d = 0; for (const c of cmds) { if (BLOCK_END[c.name]) d++; else if (BLOCK_CLOSERS.has(c.name)) d--; else if (c.name === 'set' && d === 0 && c.args[0]) defined.add(c.args[0].v); } }
+  // Names a command may write: set/unset/foreach name theirs first; any other command (list, string, option, file,
+  // get_filename_component, a macro call...) is taken to write every bare argument that names a defined variable.
+  // Over-tainting only drops a path to notEvaluated; under-tainting would guess, so the rule leans this way.
+  const writes = (c: CMakeCommand): string[] => {
+    if (c.name === 'set' || c.name === 'unset' || c.name === 'foreach') return c.args[0] ? [c.args[0].v] : [];
+    if (READS_NAMES.has(c.name)) return [];
+    return c.args.filter((a) => a.kind === 'unquoted' && defined.has(a.v)).map((a) => a.v);
+  };
+  const res: Unreached = { file, dir, includeDirs: [], outputs: [], notEvaluated: [] };
+  // A value that expanded, made into a path the crawl can name. `base`: where a relative path is taken from (the
+  // source dir for include dirs, the project's binary dir for OUTPUT, as CMake does).
+  const place = (v: string, base: 'src' | 'bin'): { path: string } | { why: string } => {
+    if (v.slice(1).includes(SRC_ROOT) || v.slice(1).includes(BIN_ROOT)) return { why: 'a directory variable in the middle of a value is not a path' };
+    if (v[0] !== SRC_ROOT && v[0] !== BIN_ROOT) {
+      // An absolute literal is outside the repo: its last component only, as the crawler's other external paths.
+      if (/^([\\/]|[A-Za-z]:[\\/])/.test(v)) return { path: '${external}/' + posix.basename(v.replace(/\\/g, '/').replace(/\/+$/, '')) };
+      v = (base === 'src' ? `${SRC_ROOT}/${dir}/` : `${BIN_ROOT}/`) + v;
+    }
+    const rel = posix.normalize('./' + v.slice(1).replace(/\\/g, '/')).replace(/\/+$/, '');
+    if (v[0] === BIN_ROOT) {
+      if (rel === '..' || rel.startsWith('../')) return { why: "it leaves the project's own build tree" };
+      return { path: rel === '.' ? `\${build}/${dir}` : `\${build}/${dir}/${rel}` };
+    }
+    // Above the repo root (HORDE's ${HORDE_REPO_ROOT}/.. ): outside the repo, the crawler's external handling.
+    if (rel === '..' || rel.startsWith('../')) return { path: '${external}/' + posix.basename(rel) };
+    return { path: rel };
+  };
+  const stack: { name: string; line: number }[] = [];
+  const say = (line: number, reason: string) => res.notEvaluated.push({ what: `${file}:${line}`, reason });
+  for (let k = 0; k < cmds.length; k++) {
+    const c = cmds[k];
+    if (BLOCK_END[c.name]) {
+      // Entering a top-level block: every variable written anywhere in it is unknown from here on, so a loop's second
+      // pass, or code after the block, never sees a value one branch may have changed.
+      if (!stack.length) {
+        let d = 0;
+        for (let j = k; j < cmds.length; j++) {
+          const x = cmds[j];
+          if (BLOCK_END[x.name]) d++; else if (BLOCK_CLOSERS.has(x.name)) d--;
+          for (const w of writes(x)) env.set(w, { why: `set or changed inside ${c.name}() at line ${c.line}` });
+          if (d === 0) break;
+        }
+      }
+      stack.push({ name: c.name, line: c.line });
+      continue;
+    }
+    if (BLOCK_CLOSERS.has(c.name)) { stack.pop(); continue; }
+    if (!stack.length && c.name === 'set') {
+      const name = c.args[0]?.v;
+      if (!name) continue;
+      let vals = c.args.slice(1);
+      const cache = vals.findIndex((a) => a.kind === 'unquoted' && (a.v === 'CACHE' || a.v === 'PARENT_SCOPE'));
+      if (cache >= 0 && vals[cache].v === 'PARENT_SCOPE') { env.set(name, { why: `set with PARENT_SCOPE at line ${c.line}` }); continue; }
+      if (cache >= 0) vals = vals.slice(0, cache); // the CACHE default (Julian's brief: CACHE defaults count)
+      if (!vals.length) { env.set(name, { why: `unset by set() at line ${c.line}` }); continue; }
+      const parts: string[] = [];
+      let bad: { ref: string; why: string } | null = null;
+      for (const a of vals) { const e = expandArg(a, env); if ('ref' in e) { bad = e; break; } parts.push(e.v); }
+      env.set(name, bad ? { why: `its set() at line ${c.line} uses ${bad.ref} (${bad.why})` } : parts.join(';'));
+      continue;
+    }
+    if (!stack.length) for (const w of writes(c)) env.set(w, { why: `changed by ${c.name}() at line ${c.line}` });
+    let items: CMakeArg[] | null = null, base: 'src' | 'bin' = 'src';
+    if (c.name === 'include_directories') items = c.args.filter((a) => !(a.kind === 'unquoted' && TID_KW.has(a.v)));
+    else if (c.name === 'target_include_directories') items = c.args.slice(1).filter((a) => !(a.kind === 'unquoted' && TID_KW.has(a.v)));
+    else if (c.name === 'add_custom_command' && c.args[0]?.v !== 'TARGET') {
+      base = 'bin'; items = [];
+      let on = false;
+      for (const a of c.args) {
+        if (a.kind === 'unquoted' && (FLAG_KW.has(a.v) || ONE_KW.has(a.v) || MULTI_KW.has(a.v))) { on = a.v === 'OUTPUT'; continue; }
+        if (on) items.push(a);
+      }
+    }
+    if (!items || !items.length) continue;
+    // A function or macro body runs only when called, with arguments a text read cannot know: not read, but said.
+    const fn = stack.find((s) => s.name === 'function' || s.name === 'macro');
+    if (fn) { say(c.line, `${c.name} inside ${fn.name}() at line ${fn.line}: runs only when called, not read`); continue; }
+    // Inside if/foreach/while/block (the graph is the union over configurations, 0026): the command is taken only if
+    // every path in it expands; one that does not drops the whole command, so a branch is never half-read.
+    // At top level each path stands alone.
+    const nested = stack.length ? stack[0] : null;
+    const got: string[] = [], bad: string[] = [];
+    for (const a of items) {
+      const e = expandArg(a, env);
+      if ('ref' in e) { bad.push(`${e.ref} cannot be expanded (${e.why})`); continue; }
+      for (const v of e.v.split(';').filter(Boolean)) { const p = place(v, base); if ('why' in p) bad.push(`${a.v} is not placed: ${p.why}`); else got.push(p.path); }
+    }
+    for (const b of bad) say(c.line, `${c.name}${nested ? ` inside ${nested.name}() at line ${nested.line}` : ''}: ${b}: ${nested ? 'the whole command dropped' : 'path dropped'}, not guessed`);
+    if (nested && bad.length) continue;
+    const into = base === 'bin' ? res.outputs : res.includeDirs;
+    for (const p of got) if (!into.some((x) => x.path === p)) into.push({ path: p, line: c.line });
+  }
+  // Include dirs keep file order (their search order); outputs are a set, sorted.
+  res.outputs.sort((a, b) => by(a.path, b.path) || a.line - b.line);
+  // One entry per fact: a reference repeated in one command (HORDE's ${AU_BENCH_WRAPPER}/src ${AU_BENCH_WRAPPER}/include) is one.
+  res.notEvaluated = [...new Map(res.notEvaluated.map((x) => [x.what + '\u0000' + x.reason, x])).values()]
+    .sort((a, b) => by(a.what, b.what) || by(a.reason, b.reason));
+  return res;
 }
 
 type RunFacts = { name: string; args: string[]; buildType: string | null; targets: Target[]; customCommands: CustomCommand[]; fetched: string[] };
@@ -317,7 +537,10 @@ function configureOnce(repo: string, cfg: Configuration) {
         toolchainEnvSet: RECORDED_ENV.filter((k) => process.env[k] != null),
       });
     }
-    return { runs, env: envOut };
+    // The CMake files this configure processed (File API cmakeFiles): a tracked CMakeLists.txt not among them is one
+    // the root configure does not reach (Q-046). null: cmake wrote no such reply, and nothing can be called unreached.
+    const reached = reply.cmakeFiles ? (reply.cmakeFiles.inputs || []).map((x: { path: string }) => norm(isAbsolute(x.path) ? x.path : join(repo, x.path))) as string[] : null;
+    return { runs, env: envOut, reached };
   } catch (e) {
     // Ctrl-C reaches cmake too (same process group): execFileSync then throws with the signal. Exit the way the
     // shell expects (128 + signal), AFTER the `finally` below has removed the scratch directory.
@@ -351,8 +574,23 @@ export function buildLayer(repoIn: string) {
   let trackedCMake: string[] = [];
   try { trackedCMake = execFileSync('git', ['-C', repo, 'ls-files', '-z', '--', 'CMakeLists.txt', '*/CMakeLists.txt'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().split('\0').filter(Boolean).sort(by); } catch {}
   const noBuild = !declared && !trackedCMake.includes('CMakeLists.txt');
-  const all = noBuild ? [{ runs: [{ name: 'no-build', args: [] as string[], buildType: null, targets: [] as Target[], customCommands: [] as CustomCommand[], fetched: [] as string[] }], env: [] as Record<string, unknown>[] }]
+  const all = noBuild ? [{ runs: [{ name: 'no-build', args: [] as string[], buildType: null, targets: [] as Target[], customCommands: [] as CustomCommand[], fetched: [] as string[] }], env: [] as Record<string, unknown>[], reached: [] as string[] | null }]
     : configurations.map((c) => configureOnce(repo, c));
+  // Unreached CMake projects (Q-046): reached = processed by the configure of ANY configuration (a project an option
+  // adds in one configuration has real facts there, and real facts win). A no-build crawl reads none this way: with no
+  // root configure, "unreached" has no meaning (its note already names the CMake projects lying deeper).
+  const unreached: Unreached[] = [], unreachedNotes: string[] = [];
+  if (!noBuild) {
+    if (all.some((r) => r.reached === null)) unreachedNotes.push('cmake wrote no cmakeFiles reply: CMake projects the root configure does not reach could not be found');
+    else {
+      const reached = new Set(all.flatMap((r) => r.reached as string[]));
+      for (const f of trackedCMake) if (!reached.has(f)) {
+        let text: string; try { text = readFileSync(join(repo, f), 'utf8'); } catch { continue; } // unreadable: graph.ts lists it
+        const u = readUnreachedCMake(f, text);
+        if (u) unreached.push(u);
+      }
+    }
+  }
   const runs = all.flatMap((r) => r.runs);
   // Union across configurations (0026): membership is (source, target) with the configurations it was seen in.
   const member = new Map<string, { source: string; target: string; generated: boolean; configs: Set<string> }>();
@@ -373,9 +611,11 @@ export function buildLayer(repoIn: string) {
     declared,
     membership,
     unclaimedSources: tracked.files ? tracked.files.filter((p) => !claimed.has(p)) : null,
-    notes: [...(tracked.note ? [tracked.note] : []), ...(noBuild ? ['no CMakeLists.txt at the repo root and no configuration declared: no build was run; files are read as tracked, with no build targets'
+    notes: [...(tracked.note ? [tracked.note] : []), ...unreachedNotes, ...(noBuild ? ['no CMakeLists.txt at the repo root and no configuration declared: no build was run; files are read as tracked, with no build targets'
       + (trackedCMake.length ? ` (a CMake project lies deeper: ${trackedCMake.slice(0, 3).join(', ')}${trackedCMake.length > 3 ? ', ...' : ''}; declaring a configuration in .loupe/config.json would crawl it)` : '')] : [])],
     perConfiguration: runs,
+    // Only when there is one: a repo whose every CMake project is reached keeps the facts it had before Q-046.
+    ...(unreached.length ? { unreached } : {}),
   };
   const environment = { host: process.platform, clearedEnv: CLEARED_ENV, perConfiguration: all.flatMap((r) => r.env) };
   return { facts, environment };

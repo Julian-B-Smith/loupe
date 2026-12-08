@@ -1,0 +1,174 @@
+{
+  "configurations": [
+    {
+      "args": [],
+      "buildType": null,
+      "name": "default"
+    }
+  ],
+  "declared": false,
+  "membership": [
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
+      "source": "core/core.cpp",
+      "target": "core"
+    },
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
+      "source": "lib/lib.cpp",
+      "target": "lib"
+    },
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
+      "source": "tools/preview/both.cpp",
+      "target": "core"
+    }
+  ],
+  "notes": [],
+  "perConfiguration": [
+    {
+      "args": [],
+      "buildType": null,
+      "customCommands": [],
+      "fetched": [],
+      "name": "default",
+      "targets": [
+        {
+          "compileGroups": [
+            {
+              "defines": [],
+              "includes": [
+                "core"
+              ],
+              "language": "CXX",
+              "sources": [
+                "core/core.cpp",
+                "tools/preview/both.cpp"
+              ]
+            }
+          ],
+          "definedIn": {
+            "file": "CMakeLists.txt",
+            "line": 6
+          },
+          "dependencies": [],
+          "name": "core",
+          "sources": [
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "core/core.cpp"
+            },
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "tools/preview/both.cpp"
+            }
+          ],
+          "type": "STATIC_LIBRARY"
+        },
+        {
+          "compileGroups": [
+            {
+              "defines": [],
+              "includes": [
+                "${build}/should_not_appear"
+              ],
+              "language": "CXX",
+              "sources": [
+                "lib/lib.cpp"
+              ]
+            }
+          ],
+          "definedIn": {
+            "file": "lib/CMakeLists.txt",
+            "line": 3
+          },
+          "dependencies": [],
+          "name": "lib",
+          "sources": [
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "lib/lib.cpp"
+            }
+          ],
+          "type": "STATIC_LIBRARY"
+        }
+      ]
+    }
+  ],
+  "schema": "loupe.buildfacts/0.0-internal",
+  "unclaimedSources": [
+    "tools/preview/main.cpp",
+    "tools/preview/sub/helper.cpp"
+  ],
+  "unreached": [
+    {
+      "dir": "tools/preview",
+      "file": "tools/preview/CMakeLists.txt",
+      "includeDirs": [
+        {
+          "line": 27,
+          "path": "${build}/tools/preview/generated"
+        },
+        {
+          "line": 27,
+          "path": "tools/preview"
+        },
+        {
+          "line": 27,
+          "path": "shared"
+        },
+        {
+          "line": 31,
+          "path": "${external}/outside"
+        }
+      ],
+      "notEvaluated": [
+        {
+          "reason": "target_include_directories: $ENV{SDK_ROOT} cannot be expanded (an environment variable, not text): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:29"
+        },
+        {
+          "reason": "target_include_directories: ${WRAPPER} cannot be expanded (set or changed inside if() at line 23): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:29"
+        },
+        {
+          "reason": "target_include_directories inside if() at line 33: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): the whole command dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:34"
+        },
+        {
+          "reason": "target_include_directories inside function() at line 37: runs only when called, not read",
+          "what": "tools/preview/CMakeLists.txt:38"
+        }
+      ],
+      "outputs": [
+        {
+          "line": 16,
+          "path": "${build}/tools/preview/generated/bank.inc"
+        },
+        {
+          "line": 12,
+          "path": "${build}/tools/preview/generated/page.h"
+        },
+        {
+          "line": 21,
+          "path": "${build}/tools/preview/stamp.h"
+        }
+      ]
+    }
+  ]
+}

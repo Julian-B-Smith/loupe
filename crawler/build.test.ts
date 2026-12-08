@@ -2,12 +2,12 @@
 // Run: node crawler/build.test.ts            (compare with the golden)
 //      node crawler/build.test.ts --update   (rewrite the golden; a reviewed change only)
 // Every case named "(critic)" holds a finding of the 2026-10-16 review, so the fix cannot silently regress.
-import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { canonicalDoc } from '../tools/canon.mjs';
-import { buildLayer, readLoupeConfig, checkArgs, listFetched } from './build.ts';
+import { buildLayer, readLoupeConfig, checkArgs, listFetched, cmakeCommands, readUnreachedCMake } from './build.ts';
 
 let failed = 0;
 const check = (name: string, cond: boolean) => { console.log(`${cond ? 'pass' : 'FAIL'}  ${name}`); if (!cond) failed++; };
@@ -109,6 +109,62 @@ try {
     check('listFetched: headers under a ${build}/_deps include dir, by extension; not LICENSE, .git, symlinks, other dirs',
       JSON.stringify(got) === JSON.stringify(['${build}/_deps/sdk-src/inc/a.h', '${build}/_deps/sdk-src/inc/b.hpp']));
   } finally { rmSync(b, { recursive: true, force: true }); }
+}
+
+// ---- CMake projects the root configure does not reach, read as text (Q-046 criterion 1)
+{
+  const UF = 'fixtures/cmake-unreached', UG = 'fixtures/cmake-unreached.facts.golden.json';
+  const u1 = canonicalDoc(buildLayer(UF).facts), u2 = canonicalDoc(buildLayer(UF).facts);
+  check('unreached: two runs give byte-identical facts', u1 === u2);
+  if (process.argv.includes('--update')) { writeFileSync(UG, u1); console.log(`wrote ${UG}`); }
+  check('unreached: facts equal the committed golden', u1 === readFileSync(UG, 'utf8'));
+  check('unreached: no absolute path anywhere in the facts', !/(^|[\s"=:;,'(<])\/(?!\/)(Users|home|private|var|opt|tmp|Library|usr|Volumes|mnt|root|nix|srv)\b/m.test(u1));
+  check('cmake-basic has no unreached project, and its facts carry no unreached field', !('unreached' in f));
+  const U = JSON.parse(u1).unreached || [], P = U[0] || { includeDirs: [], outputs: [], notEvaluated: [] };
+  check('only the unreached project() is read: not the reached lib/ with its own project(), not a fragment without one', U.length === 1 && P.file === 'tools/preview/CMakeLists.txt'
+    && !JSON.stringify(U).includes('should_not_appear') && !u1.includes('never_read'));
+  check('a literal set() chain expands: CMAKE_CURRENT_SOURCE_DIR/../.. then a CACHE default', P.includeDirs.some((d: any) => d.path === 'shared'));
+  check("CMAKE_BINARY_DIR is the project's own build tree, ${build}/<project dir>", P.includeDirs[0]?.path === '${build}/tools/preview/generated' && !u1.includes('"${build}/generated'));
+  check('outputs: through a variable, in both branches of an if() (once), and a relative OUTPUT in the project binary dir',
+    JSON.stringify(P.outputs.map((o: any) => o.path)) === '["${build}/tools/preview/generated/bank.inc","${build}/tools/preview/generated/page.h","${build}/tools/preview/stamp.h"]');
+  check('a path above the repo root is external', P.includeDirs.some((d: any) => d.path === '${external}/outside'));
+  const ne = (re: RegExp) => P.notEvaluated.some((n: any) => re.test(n.reason));
+  check('$ENV{} is not expanded: listed, the path dropped', ne(/\$ENV\{SDK_ROOT\} cannot be expanded.*path dropped/) && !P.includeDirs.some((d: any) => /include$/.test(d.path)));
+  check('a variable set only in control flow is not expanded', ne(/\$\{WRAPPER\} cannot be expanded \(set or changed inside if\(\) at line 23\)/));
+  check('a nested command with one unexpandable path is dropped whole (mac/ is not an include dir)', ne(/inside if\(\) at line 33: \$\{NEVER_SET\}.*whole command dropped/) && !P.includeDirs.some((d: any) => d.path === 'mac'));
+  check('a function body is not read, and says so', ne(/inside function\(\) at line 37: runs only when called/) && !u1.includes('never"'));
+
+  // Planted changes: an unmutated copy equals the golden (the control), each plant does not, and fails its own check.
+  const plant = (edit: ((t: string) => string) | null) => {
+    const t = mkdtempSync(join(tmpdir(), 'loupe-unreached-'));
+    try {
+      cpSync(UF, t, { recursive: true });
+      const p = join(t, 'tools/preview/CMakeLists.txt');
+      if (edit) writeFileSync(p, edit(readFileSync(p, 'utf8')));
+      execFileSync('git', ['-C', t, 'init', '-q']); execFileSync('git', ['-C', t, 'add', '.']);
+      return canonicalDoc(buildLayer(t).facts);
+    } finally { rmSync(t, { recursive: true, force: true }); }
+  };
+  check('plant control: an unmutated copy equals the golden', plant(null) === readFileSync(UG, 'utf8'));
+  const p1 = plant((x) => x.replace('set(GEN_DIR ${CMAKE_BINARY_DIR}/generated)', 'set(GEN_DIR ${CMAKE_BINARY_DIR}/gen2)'));
+  check('plant: a changed set() fails the golden and moves the outputs', p1 !== readFileSync(UG, 'utf8') && p1.includes('${build}/tools/preview/gen2/page.h') && !p1.includes('generated/page.h'));
+  const p2 = plant((x) => x.replace('set(SHARED_DIR ${REPO_ROOT}/shared CACHE PATH "shared headers")', 'if(ON)\n  set(SHARED_DIR ${REPO_ROOT}/shared)\nendif()'));
+  const P2 = (JSON.parse(p2).unreached || [])[0];
+  check('plant: a set() moved into control flow fails the golden, and its path is dropped and listed, not guessed', p2 !== readFileSync(UG, 'utf8')
+    && !P2.includeDirs.some((d: any) => d.path === 'shared') && P2.notEvaluated.some((n: any) => /\$\{SHARED_DIR\} cannot be expanded/.test(n.reason)));
+
+  // The reader on single texts
+  const R = (txt: string) => readUnreachedCMake('p/CMakeLists.txt', 'project(p)\n' + txt)!;
+  const dirs = (txt: string) => R(txt).includeDirs.map((d) => d.path).join();
+  check('cmakeCommands: comments, bracket comments, quoted and bracket arguments, nested parentheses', JSON.stringify(cmakeCommands('# c\n#[[ a(b) ]]\nfoo("x y" [=[z]=] (a) b) # t\nBar()\n').map((c) => [c.name, c.line, c.args.map((a) => a.v)]))
+    === JSON.stringify([['foo', 3, ['x y', 'z', '(', 'a', ')', 'b']], ['bar', 4, []]]));
+  check('a file without project() is not a project', readUnreachedCMake('p/CMakeLists.txt', 'include_directories(x)\n') === null);
+  check('a relative include dir is taken from the source dir', dirs('include_directories(inc)') === 'p/inc');
+  check('a variable changed by another command is unknown from there on (list APPEND)', dirs('set(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ninclude_directories(${D})\nlist(APPEND D b)\ninclude_directories(${D}/c)') === 'p/a');
+  check('set(... PARENT_SCOPE) and a generator expression are not expanded', dirs('set(D x PARENT_SCOPE)\ninclude_directories(${D} $<BUILD_INTERFACE:y>)') === '' && R('include_directories($<BUILD_INTERFACE:y>)').notEvaluated.some((n) => /generator expression/.test(n.reason)));
+  check("a value leaving the project's build tree is not placed", dirs('include_directories(${CMAKE_BINARY_DIR}/../x)') === '');
+  check('a loop variable and anything set in a loop are unknown', dirs('foreach(d a b)\n  include_directories(${d})\nendforeach()') === '');
+  check('the TARGET form of add_custom_command has no OUTPUT to read', R('add_custom_command(TARGET t POST_BUILD COMMAND x OUTPUT y)').outputs.length === 0);
 }
 
 console.log(failed ? `${failed} failed` : 'all build-layer cases behave');

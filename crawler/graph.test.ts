@@ -62,6 +62,29 @@ check('via reaches the graph (0.3.1)', JSON.stringify(G.edges.find((e: any) => e
 // The testbench copy of this crawl must stay what the crawler makes, or the testbench shows a stale crawler (critic).
 check('the testbench snapshot cmake-basic-crawl equals the crawler\'s output (regenerate: node crawler/cli.ts crawl fixtures/cmake-basic --out design/prototype/snapshots/cmake-basic-crawl)',
   unsourced(readFileSync('design/prototype/snapshots/cmake-basic-crawl/graph.json', 'utf8')) === g);
+// ---- a CMake project the root configure does not reach, read as text (Q-046 criterion 1)
+{
+  const UF = 'fixtures/cmake-unreached', UG = 'fixtures/cmake-unreached.graph.golden.json';
+  const ub = buildLayer(UF).facts, us = await syntaxLayer(UF, ub), snap = emitGraph(UF, ub, us);
+  const ug = unsourced(snap.graph);
+  check('unreached: two runs give byte-identical graphs', JSON.stringify(snap) === JSON.stringify(emitGraph(UF, ub, us)));
+  if (process.argv.includes('--update')) { writeFileSync(UG, ug); console.log(`wrote ${UG}`); }
+  check('unreached: the graph equals the committed golden (source block aside)', ug === readFileSync(UG, 'utf8'));
+  const t = mkdtempSync(join(tmpdir(), 'loupe-graph-'));
+  try {
+    write(join(t, 'snap'), snap);
+    const r = loupeCheck(join(t, 'snap'), { schemaDir: SCHEMA });
+    check(`unreached: loupe-check passes with schema validation, no schema change (${r.errors.slice(0, 2).join(' | ') || 'clean'})`, r.errors.length === 0 && !r.notes.some((n: string) => /skipped/.test(n)));
+  } finally { rmSync(t, { recursive: true, force: true }); }
+  const UG2 = JSON.parse(snap.graph), node = (id: string) => UG2.nodes.find((n: any) => n.id === id);
+  const outs = ['${build}/tools/preview/generated/bank.inc', '${build}/tools/preview/generated/page.h', '${build}/tools/preview/stamp.h'];
+  check('every text-read OUTPUT is a generated missing node naming its CMakeLists and line', outs.every((o) => node('miss:' + o)?.missing.reason === 'generated' && /^an OUTPUT of add_custom_command at tools\/preview\/CMakeLists\.txt line \d+/.test(node('miss:' + o)?.missing.note)));
+  const e = UG2.edges.find((x: any) => x.kind === 'include' && x.src === 'file:tools/preview/main.cpp' && x.dst === 'file:shared/shared_util.h');
+  check('the resolved include is a static edge whose site says syntactic, and its note names the CMakeLists (notEvaluated, per site)', e?.provenance === 'static' && e.evidence.length === 1 && e.evidence[0].resolution === 'syntactic'
+    && UG2.crawler.notEvaluated.some((n: any) => n.what === 'tools/preview/main.cpp:2' && /read as text from tools\/preview\/CMakeLists\.txt/.test(n.reason)));
+  check('the project and every path it could not expand are listed', UG2.crawler.notEvaluated.some((n: any) => n.what === 'tools/preview/CMakeLists.txt' && /does not reach/.test(n.reason))
+    && ub.unreached[0].notEvaluated.every((x: any) => UG2.crawler.notEvaluated.some((n: any) => n.what === x.what && n.reason === x.reason)));
+}
 // ---- Python, JS, HTML, shell (Q-023): one check per rule on the fixture
 {
   const has = (kind: string, src: string, dst: string, res?: string) => G.edges.some((e: any) => e.kind === kind && e.src === 'file:' + src && e.dst === dst && (!res || e.evidence.every((x: any) => x.resolution === res)));
