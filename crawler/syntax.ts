@@ -280,6 +280,7 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   };
   type One = { to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown'; note?: string; listfile?: string };
   // One include in one context (or in none). Windows backslashes read as `/`; an absolute spelling is never looked up.
+  const ambiguous = new Map<string, { from: string; line: number; spelled: string; listfile: string; candidates: string[] }>();
   const resolveIn = (f: string, inc: RawInclude, c: Ctx | null): One => {
     const sp = posix.normalize(inc.spelled.replace(/\\/g, '/'));
     if (isAbs(inc.spelled)) return { to: 'miss:' + redact(inc.spelled), resolution: 'syntactic', missing: 'external' };
@@ -289,6 +290,16 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     if (!inc.angle && !next) { const r = relTo(f, sp); if (!r.startsWith('../') && trackedSet.has(r)) return { to: 'file:' + r, resolution: 'exact' }; }
     let dirs = c ? c.includes : [];
     if (next && c) { const at = dirs.findIndex((d) => posix.normalize(posix.join(d, sp)) === f); if (at >= 0) dirs = dirs.slice(at + 1); }
+    // A text-read context's dirs are the union of every target's (their order is no search order), so a spelling two of
+    // them resolve to different files is ambiguous: it resolves to none, and is listed (critic M2). A real compile keeps
+    // its first hit, as its compiler does.
+    if (c && c.listfile) {
+      const all = [...new Set(dirs.map((d) => viaDirs(sp, [d], next ? f : null, c.outputs)).filter((x): x is string => !!x))];
+      if (all.length > 1) {
+        ambiguous.set(`${f}\u0000${inc.line}`, { from: f, line: inc.line, spelled: inc.spelled, listfile: c.listfile, candidates: all.sort(by) });
+        return { to: 'miss:' + sp, resolution: 'syntactic', missing: 'unknown', note: `ambiguous: the include dirs read as text from ${c.listfile} find it in several places (${all.sort(by).join(', ')})` };
+      }
+    }
     const hit = c ? viaDirs(sp, dirs, next ? f : null, c.outputs) : null;
     if (hit && c && c.listfile) return hit.startsWith('${build}')
       ? { to: 'miss:' + hit, resolution: 'syntactic', missing: 'generated', listfile: c.listfile, note: `found through include dirs read as text from ${c.listfile}, a CMake project the root configure does not reach` }
@@ -323,6 +334,12 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
         if (d === '.' || d === '') break;
       }
     }
+    // A text-read context's build-tree dirs hold more than the OUTPUTs it lists: execute_process(), file(COPY) and the
+    // like fill them at configure time (HORDE's choc-patched copy). Its miss says so instead of "on no include path"
+    // (critic H1); the reason stays unknown.
+    const bdirs = c && c.listfile ? dirs.filter((d) => d.startsWith('${build}')) : [];
+    if (!inc.angle && bdirs.length) return { to: 'miss:' + sp, resolution: 'syntactic', missing: 'unknown',
+      note: `not found next to the file or on the include dirs read as text from ${c!.listfile}; may be in ${bdirs.join(', ')}, filled at configure time, which the text read cannot see` };
     return { to: 'miss:' + sp, resolution: 'syntactic', missing: inc.angle ? 'external' : 'unknown' };
   };
 
@@ -414,6 +431,8 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     includes,
     computed,
     skipped: files.flatMap((p) => p.skipped.map((s) => ({ from: p.path, ...s }))),
+    // Only when there is one (Q-046 M2), so facts without one stay as they were.
+    ...(ambiguous.size ? { ambiguous: [...ambiguous.values()].sort((a, b) => by(a.from, b.from) || a.line - b.line) } : {}),
     problems: files.flatMap((p) => p.problems.map((s) => ({ from: p.path, ...s }))),
   };
 }

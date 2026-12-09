@@ -15,6 +15,14 @@ const require = createRequire(import.meta.url);
 
 export function check(dir, { schemaDir } = {}) {
   const errors = [], notes = [];
+  // `loupe.graph/X.Y[.Z]` as numbers; anything else (a draft, a typo) is no version and passes no `at least`.
+  const versionAtLeast = (schema, min) => {
+    const m = /^loupe\.graph\/(\d+)\.(\d+)(?:\.(\d+))?$/.exec(schema || '');
+    if (!m) return false;
+    const v = [+m[1], +m[2], +(m[3] || 0)];
+    for (let i = 0; i < 3; i++) if (v[i] !== min[i]) return v[i] > min[i];
+    return true;
+  };
   const err = (code, msg) => errors.push(`${code} ${msg}`);
   const read = (f) => readFileSync(join(dir, f), 'utf8');
   const gText = read('graph.json'), oText = read('overlay.json'), vText = read('view.json');
@@ -203,12 +211,27 @@ export function check(dir, { schemaDir } = {}) {
   }
 
   // G10 (0.3.2): `as` says which side of a generates edge the source is on, so the Operational lens reads the
-  // crawler's fact instead of guessing from names or roles. Only on generates; from 0.3.2 (0.3.3 and 0.4 too) on every generates evidence (a
-  // missing one would let the lens silently treat build-time code as product); code that writes a file is its program.
+  // crawler's fact instead of guessing from names or roles. Only on generates; in every crawl version from 0.3.2 on (a
+  // version compare, not a list, so the next version cannot silently skip it) on every generates evidence (a missing
+  // one would let the lens silently treat build-time code as product); code that writes a file is its program.
   for (const e of G.edges) for (const x of e.evidence) {
     if (x.as != null && e.kind !== 'generates') err('G10', `${e.kind} edge ${e.id} evidence carries as=${x.as}; only generates edges may`);
-    if (e.kind === 'generates' && ['loupe.graph/0.3.2', 'loupe.graph/0.3.3', 'loupe.graph/0.4'].includes(G.schema) && x.as == null) err('G10', `generates edge ${e.id} evidence ${x.path} does not say whether its source is program or input`);
+    if (e.kind === 'generates' && versionAtLeast(G.schema, [0, 3, 2]) && x.as == null) err('G10', `generates edge ${e.id} evidence ${x.path} does not say whether its source is program or input`);
     if (e.kind === 'generates' && x.type === 'site' && x.as === 'input') err('G10', `generates edge ${e.id} site ${x.path}:${x.line} is code writing a file, so its source is the program, not an input`);
+  }
+
+  // G11 (0.3.3, Q-046): a site's `from` names a CMakeLists.txt the graph holds as a file node (every tracked text file
+  // is one, so the inventory needs no path list for this). A `binary` missing node is not a file node, and the
+  // inventory counts a binary with its extension. The inventory holds counts by extension, not paths: whether THIS
+  // path is a tracked binary cannot be checked from the graph, only that one of its kind was counted.
+  for (const e of G.edges) for (const x of e.evidence) if (x.from != null) {
+    if (!/(^|\/)CMakeLists\.txt$/.test(x.from) || nodes.get('file:' + x.from)?.kind !== 'file') err('G11', `edge ${e.id} site ${x.path}:${x.line} has from ${x.from}, which is not a CMakeLists.txt file in the graph`);
+  }
+  for (const n of G.nodes) if (n.kind === 'missing' && n.missing && n.missing.reason === 'binary') {
+    const ext = (/\.[^./]+$/.exec(n.path || '')?.[0] || '(none)').toLowerCase();
+    const bin = (crawler && crawler.inventory && crawler.inventory.excluded || []).find((x) => x.reason === 'binary');
+    if (nodes.get('file:' + n.path)?.kind === 'file') err('G11', `missing node ${n.id} says binary, but ${n.path} is a file node`);
+    else if (!bin || (bin.byExt && !bin.byExt[ext])) err('G11', `missing node ${n.id} says binary, but the inventory counts no binary ${ext} file`);
   }
 
   for (const n of G.nodes) {

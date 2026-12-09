@@ -199,6 +199,14 @@
         {
           "reason": "target_include_directories inside function() at line 55: runs only when called, not read",
           "what": "tools/preview/CMakeLists.txt:56"
+        },
+        {
+          "reason": "execute_process(): makes files in the build tree at configure time, not read",
+          "what": "tools/preview/CMakeLists.txt:59"
+        },
+        {
+          "reason": "file(COPY): makes files in the build tree at configure time, not read",
+          "what": "tools/preview/CMakeLists.txt:60"
         }
       ],
       "outputs": [

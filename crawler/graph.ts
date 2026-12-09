@@ -239,6 +239,7 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
 
   // ---- what cannot be an edge
   for (const c of syntax.computed) notEvaluated.push({ what: `${c.from}:${c.line}`, reason: `computed include ${c.text}: needs macro evaluation` });
+  for (const x of syntax.ambiguous || []) notEvaluated.push({ what: `${x.from}:${x.line}`, reason: `ambiguous: include "${x.spelled}" is found by the include dirs read as text from ${x.listfile} in several places (${x.candidates.join(', ')}): resolved to none` });
   for (const s of syntax.skipped) notEvaluated.push({ what: `${s.from}:${s.line}`, reason: `include-like line not read: ${s.reason}` });
   for (const p of syntax.problems) notEvaluated.push({ what: p.line ? `${p.from}:${p.line}` : p.from, reason: p.text });
   for (const u of build.unclaimedSources || []) notEvaluated.push({ what: u, reason: 'tracked source claimed by no target in any declared configuration (may be platform-only)' });

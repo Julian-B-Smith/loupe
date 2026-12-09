@@ -214,6 +214,7 @@
       "from": "tools/preview/main.cpp",
       "line": 5,
       "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
       "resolution": "syntactic",
       "spelled": "stamp.h",
       "to": "miss:stamp.h"
@@ -224,6 +225,7 @@
       "from": "tools/preview/main.cpp",
       "line": 6,
       "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
       "resolution": "syntactic",
       "spelled": "sdk_only.h",
       "to": "miss:sdk_only.h"
@@ -234,6 +236,7 @@
       "from": "tools/preview/main.cpp",
       "line": 7,
       "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
       "resolution": "syntactic",
       "spelled": "mac_only.h",
       "to": "miss:mac_only.h"
@@ -244,6 +247,7 @@
       "from": "tools/preview/main.cpp",
       "line": 8,
       "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
       "resolution": "syntactic",
       "spelled": "wrapper_only.h",
       "to": "miss:wrapper_only.h"
@@ -254,6 +258,7 @@
       "from": "tools/preview/main.cpp",
       "line": 9,
       "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
       "resolution": "syntactic",
       "spelled": "s2.h",
       "to": "miss:s2.h"
@@ -264,6 +269,7 @@
       "from": "tools/preview/main.cpp",
       "line": 10,
       "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
       "resolution": "syntactic",
       "spelled": "after.h",
       "to": "miss:after.h"

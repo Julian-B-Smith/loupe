@@ -77,6 +77,14 @@
         "what": "tools/preview/CMakeLists.txt:56"
       },
       {
+        "reason": "execute_process(): makes files in the build tree at configure time, not read",
+        "what": "tools/preview/CMakeLists.txt:59"
+      },
+      {
+        "reason": "file(COPY): makes files in the build tree at configure time, not read",
+        "what": "tools/preview/CMakeLists.txt:60"
+      },
+      {
         "reason": "set(SHARED_DIR ... CACHE): its default is used; a -D on the command line would replace it",
         "what": "tools/preview/CMakeLists.txt:9"
       },
@@ -589,11 +597,11 @@
       "roleRule": "default:path/build"
     },
     {
-      "hash": "sha256:9eeb82811541350d36e85b4a459f6a214372da10ffe0bcf1f2a2a2b1966b3bdc",
+      "hash": "sha256:646dde5290b1fec0c14dca36a8e018a0108f01e734d1505bdc4bc25bb19f67c8",
       "id": "file:tools/preview/CMakeLists.txt",
       "kind": "file",
       "lang": "cmake",
-      "loc": 60,
+      "loc": 63,
       "path": "tools/preview/CMakeLists.txt",
       "role": "build",
       "roleRule": "default:path/build"
@@ -773,7 +781,7 @@
       "id": "miss:after.h",
       "kind": "missing",
       "missing": {
-        "note": "not found next to the file or on any include path",
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
         "reason": "unknown"
       },
       "path": "after.h"
@@ -783,7 +791,7 @@
       "id": "miss:mac_only.h",
       "kind": "missing",
       "missing": {
-        "note": "not found next to the file or on any include path",
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
         "reason": "unknown"
       },
       "path": "mac_only.h"
@@ -803,7 +811,7 @@
       "id": "miss:s2.h",
       "kind": "missing",
       "missing": {
-        "note": "not found next to the file or on any include path",
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
         "reason": "unknown"
       },
       "path": "s2.h"
@@ -813,7 +821,7 @@
       "id": "miss:sdk_only.h",
       "kind": "missing",
       "missing": {
-        "note": "not found next to the file or on any include path",
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
         "reason": "unknown"
       },
       "path": "sdk_only.h"
@@ -833,7 +841,7 @@
       "id": "miss:stamp.h",
       "kind": "missing",
       "missing": {
-        "note": "not found next to the file or on any include path",
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
         "reason": "unknown"
       },
       "path": "stamp.h"
@@ -843,7 +851,7 @@
       "id": "miss:wrapper_only.h",
       "kind": "missing",
       "missing": {
-        "note": "not found next to the file or on any include path",
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
         "reason": "unknown"
       },
       "path": "wrapper_only.h"

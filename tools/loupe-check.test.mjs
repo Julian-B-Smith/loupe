@@ -56,6 +56,15 @@ const gen = (G, progAs = 'program', dataAs = 'input', site = false) => {
                { id: edgeId(b, out, 'generates'), src: b, dst: out, kind: 'generates', provenance: 'config', evidence: [{ type: 'config', path: 'CMakeLists.txt', key: 'add_custom_command line 1', resolution: 'build', as: dataAs }] });
   if (dataAs === null) delete G.edges.find((e) => e.kind === 'generates' && e.src === b).evidence[0].as; // null: leave it out
 };
+// A valid 0.3.3 graph: a CMakeLists.txt file node a syntactic site names in `from`, and a binary missing node the
+// inventory counts (both inventory totals kept closed).
+const to033 = (G) => {
+  G.schema = 'loupe.graph/0.3.3';
+  G.nodes.push({ id: 'file:p/CMakeLists.txt', kind: 'file', path: 'p/CMakeLists.txt', lang: 'cmake', hash: 'sha256:' + '0'.repeat(64), loc: 1 },
+               { id: 'miss:logo.png', kind: 'missing', path: 'logo.png', hash: 'none', missing: { reason: 'binary' } });
+  const inv = G.crawler.inventory; inv.files += 2; inv.crawled += 1; inv.excluded.push({ reason: 'binary', count: 1, byExt: { '.png': 1 } });
+  const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'syntactic'; ev.from = 'p/CMakeLists.txt';
+};
 // V9 needs real geometry: lay the sample out, then drag the second top-level section onto the first.
 function dragOnto({ G, O, V }) {
   const P = layout(indexSnapshot({ graph: G, overlay: O, view: V, stages: null, diff: null, hashes: {} }), { view: 'design', settings: {}, offsets: {} });
@@ -148,9 +157,14 @@ const cases = [
   ['code writing a file marked as an input', 'G10', v03(({ G }) => gen(G, 'input', 'input', true))],
   // ---- schema 0.3.3 (Q-046; Julian, 2026-12-08): missing reason binary, `from` on a syntactic site
   ['0.3.3 generates evidence without as (G10 holds in 0.3.3 too)', 'G10', v03(({ G }) => { gen(G, 'program', null); G.schema = 'loupe.graph/0.3.3'; })],
-  ['0.3.3 with a binary missing node and a syntactic site with from passes', null, v03(({ G }) => { G.schema = 'loupe.graph/0.3.3';
-    G.nodes.push({ id: 'miss:logo.png', kind: 'missing', path: 'logo.png', hash: 'none', missing: { reason: 'binary' } });
-    const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'syntactic'; ev.from = 'p/CMakeLists.txt'; })],
+  ['0.3.3 with a binary missing node and a syntactic site with from passes', null, v03(({ G }) => to033(G))],
+  ['0.4 with from on a site (Julian approved 0.3.3 only)', 'S1', v03(({ G }) => { to033(G); G.schema = 'loupe.graph/0.4'; G.nodes = G.nodes.filter((n) => n.id !== 'miss:logo.png'); })],
+  ['0.4 with a binary missing node (Julian approved 0.3.3 only)', 'S1', v03(({ G }) => { to033(G); G.schema = 'loupe.graph/0.4'; delete G.edges.flatMap((e) => e.evidence).find((x) => x.from).from; })],
+  ['from naming a path that is not a CMakeLists.txt in the graph', 'G11', v03(({ G }) => { to033(G); G.edges.flatMap((e) => e.evidence).find((x) => x.from).from = 'p/elsewhere/CMakeLists.txt'; })],
+  ['from naming a file node that is not a CMakeLists.txt', 'G11', v03(({ G }) => { to033(G); G.edges.flatMap((e) => e.evidence).find((x) => x.from).from = G.nodes.find((n) => n.kind === 'file' && n.path !== 'p/CMakeLists.txt').path; })],
+  ['a binary missing node whose extension the inventory never counted', 'G11', v03(({ G }) => { to033(G); const n = G.nodes.find((x) => x.id === 'miss:logo.png'); n.id = 'miss:logo.gif'; n.path = 'logo.gif'; })],
+  ['a binary missing node whose path is a file node', 'G11', v03(({ G }) => { to033(G); const f = G.nodes.find((n) => n.kind === 'file' && n.path !== 'p/CMakeLists.txt'); G.nodes.find((x) => x.id === 'miss:logo.png').path = f.path; })],
+  ['0.3.4 generates evidence without as (G10 is a version compare, not a list)', 'G10', v03(({ G }) => { gen(G, 'program', null); G.schema = 'loupe.graph/0.3.4'; })],
   ['from on a site that is not syntactic', 'S1', v03(({ G }) => { G.schema = 'loupe.graph/0.3.3'; const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'exact'; ev.from = 'p/CMakeLists.txt'; })],
   ['from in a graph declaring 0.3.2', 'S1', v03(({ G }) => { G.schema = 'loupe.graph/0.3.2'; const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'syntactic'; ev.from = 'p/CMakeLists.txt'; })],
   ['missing reason binary in a graph declaring 0.3.2', 'S1', v03(({ G }) => { G.schema = 'loupe.graph/0.3.2'; G.nodes.push({ id: 'miss:logo.png', kind: 'missing', path: 'logo.png', hash: 'none', missing: { reason: 'binary' } }); })],

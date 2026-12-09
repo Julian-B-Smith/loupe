@@ -262,8 +262,20 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
   F.unreached = [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/compat' }, { path: 'p/sys' }], outputs: [] }];
   const { s } = await repo({ 'p/CMakeLists.txt': 'project(p)\n', 'p/m.cpp': '#include <stdio.h>\n', 'p/compat/stdio.h': '#include_next <stdio.h>\n', 'p/sys/stdio.h': '' }, F);
   const m = s.includes.find((i) => i.from === 'p/m.cpp'), nx = s.includes.find((i) => i.from === 'p/compat/stdio.h');
-  check('a text-read context: #include_next finds the next dir, syntactic, from the CMakeLists',
-    m?.to === 'file:p/compat/stdio.h' && m?.listfile === 'p/CMakeLists.txt' && nx?.to === 'file:p/sys/stdio.h' && nx?.resolution === 'syntactic' && nx?.listfile === 'p/CMakeLists.txt');
+  check('a text-read context: #include_next finds the next dir after its own, syntactic, from the CMakeLists',
+    nx?.to === 'file:p/sys/stdio.h' && nx?.resolution === 'syntactic' && nx?.listfile === 'p/CMakeLists.txt');
+  check('M2: two text-read dirs that find one spelling in different files resolve it to none, listed as ambiguous',
+    m?.to === 'miss:stdio.h' && m?.missing === 'unknown' && !m?.listfile && /^ambiguous: /.test(m?.note || '')
+    && canonicalDoc((s as any).ambiguous) === canonicalDoc([{ from: 'p/m.cpp', line: 1, spelled: 'stdio.h', listfile: 'p/CMakeLists.txt', candidates: ['p/compat/stdio.h', 'p/sys/stdio.h'] }]));
+}
+{ // M2's other side: a spelling only one text-read dir finds is not ambiguous; one no dir finds says where it may be
+  const F: any = facts([['a', []]]);
+  F.unreached = [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/a' }, { path: 'p/b' }, { path: '${build}/p/gen' }], outputs: [] }];
+  const { s } = await repo({ 'p/CMakeLists.txt': 'project(p)\n', 'p/m.cpp': '#include "x.h"\n#include "copied.h"\n', 'p/b/x.h': '' }, F);
+  const x = s.includes.find((i) => i.spelled === 'x.h'), cp = s.includes.find((i) => i.spelled === 'copied.h');
+  check('M2: one dir finds it: resolved, no ambiguity listed', x?.to === 'file:p/b/x.h' && !('ambiguous' in s));
+  check('H1: a miss in a text-read context with a build-tree dir says it may be there, filled at configure time; reason unknown',
+    cp?.missing === 'unknown' && cp?.note === 'not found next to the file or on the include dirs read as text from p/CMakeLists.txt; may be in ${build}/p/gen, filled at configure time, which the text read cannot see');
 }
 { // a submodule only .gitmodules declares, directory absent (Q-046 criterion 2)
   const { s } = await repo({ '.gitmodules': '[submodule "libs/sdk"]\n\tpath = libs/sdk\n\turl = https://example.invalid/sdk.git\n', 'a.cpp': '#include "libs/sdk/sdk.h"\n#include "libs/sdkx/no.h"\n' }, facts([['a', []]]));

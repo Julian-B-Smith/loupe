@@ -232,12 +232,18 @@ function parseTrace(file: string, repo: string, build: string, normPath: (p: str
 // Anything else ($ENV{}, $CACHE{}, generator expressions, an empty value, a variable set in control flow, by another
 // command, by a function or macro of this file when it is called, or from outside) is unexpandable: the path is dropped
 // and listed in `notEvaluated`, never guessed.
-// Blind spots, each made visible in `notEvaluated` rather than guessed around (critic, 2026-12-09, H1):
-//  - include(), add_subdirectory() and find_package() run CMake code this read does not follow: it may set variables or
-//    define commands. One entry per call. Not followed as "taint everything": HORDE's BANK_INC is set after its rack
-//    macros (defined through add_subdirectory) and would be lost for a risk the entry already states.
+// Known blind spots, each made visible in `notEvaluated` rather than guessed around (critic rounds of 2026-12-09). This
+// list is what the read KNOWS it cannot see; it does not claim to be complete (CMake can change state in more ways):
+//  - include(), add_subdirectory(), find_package() and cmake_language() run CMake code this read does not follow: it
+//    may set variables or define commands. One entry per call. Not followed as "taint everything": HORDE's BANK_INC is
+//    set after its rack macros (defined through add_subdirectory) and would be lost for a risk the entry already states.
+//    cmake_language() is the exception: it is taken to write every defined variable (it can call anything by name).
+//  - execute_process(), configure_file() and the file() forms that write make files in the build tree at configure time
+//    (HORDE's choc-patched copy): what they make is not read, so an include dir in the build tree may hold more than
+//    the outputs listed here. One entry per call.
 //  - A CACHE default is used as the value, but a -D on the command line would replace it. One entry per such set().
-//  - set()/unset() of a computed name (set(${X} ...)) writes a variable this read cannot name. One entry per call.
+//  - A write to a computed name (set(${X} ...), list(APPEND ${X} ...), a call m(${X}) of this file's function or macro)
+//    whose name does not expand: a variable this read cannot name. One entry per call.
 export type CMakeArg = { v: string; kind: 'unquoted' | 'quoted' | 'bracket' };
 export type CMakeCommand = { name: string; line: number; args: CMakeArg[] };
 
@@ -299,7 +305,7 @@ export function cmakeCommands(text: string): CMakeCommand[] {
       // closing quote: it neither ends the argument nor starts a new one.
       let s = '';
       while (i < n && !/[\s()#]/.test(text[i])) {
-        if (text[i] === '\\') { s += escaped(text[i + 1] ?? ''); i += 2; continue; }
+        if (text[i] === '\\') { if (text[i + 1] === '\n') line++; s += escaped(text[i + 1] ?? ''); i += 2; continue; } // a continued line still counts (critic LOW a)
         if (text[i] === '"') { const k = text.indexOf('"', i + 1), e = k < 0 ? n : k + 1; lines(i, e); s += text.slice(i, e); i = e; continue; }
         s += text[i++];
       }
@@ -345,7 +351,13 @@ const NOT_FOLLOWED: Record<string, string> = {
   include: 'the CMake file it reads is not followed: variables it sets and commands it defines are not seen',
   add_subdirectory: "the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
   find_package: 'the package script it runs is not followed: variables it sets and commands it defines are not seen',
+  cmake_language: 'the CMake code it calls or evaluates is not followed: every variable defined so far is taken as possibly changed',
 };
+// Commands that make files in the build tree at configure time (critic H1): not read, so an include dir there may hold
+// files no OUTPUT names. file() only in its forms that write or copy.
+const MAKES_FILES = new Set(['execute_process', 'configure_file']);
+const FILE_WRITES = new Set(['WRITE', 'APPEND', 'TOUCH', 'TOUCH_NOCREATE', 'GENERATE', 'CONFIGURE', 'COPY', 'INSTALL', 'COPY_FILE', 'RENAME',
+  'MAKE_DIRECTORY', 'DOWNLOAD', 'ARCHIVE_EXTRACT', 'ARCHIVE_CREATE', 'CREATE_LINK']);
 type Unreached = { file: string; dir: string; includeDirs: { path: string; line: number }[]; outputs: { path: string; line: number }[];
   notEvaluated: { what: string; reason: string }[] };
 
@@ -374,23 +386,44 @@ export function readUnreachedCMake(file: string, text: string): Unreached | null
   // What each function or macro of this file may write when called (its body's writes, PARENT_SCOPE or not, and those
   // of the functions it calls, to a fixed point). Applied at each CALL, not at the definition (critic H1): a variable
   // defined between the definition and the call would otherwise keep a value the call changes.
+  // Definitions at ANY depth (critic H2: one inside an if() is still callable); a body includes any definition nested in
+  // it (over-tainting the outer one, the safe side). A name defined twice keeps both bodies' writes.
   const fnWrites = new Map<string, Set<string>>(), bodies = new Map<string, CMakeCommand[]>(), defLine = new Map<string, number>();
-  for (let k = 0, d = 0, cur: string | null = null; k < cmds.length; k++) {
+  for (let k = 0; k < cmds.length; k++) {
     const c = cmds[k];
-    if (BLOCK_END[c.name]) { if (d === 0 && (c.name === 'function' || c.name === 'macro') && c.args[0]) { cur = lit(c.args[0].v).toLowerCase(); bodies.set(cur, []); defLine.set(cur, c.line); } d++; }
-    else if (BLOCK_CLOSERS.has(c.name)) { if (--d === 0) { cur = null; continue; } }
-    if (cur && d > 0 && !(d === 1 && (c.name === 'function' || c.name === 'macro'))) bodies.get(cur)!.push(c);
+    if ((c.name !== 'function' && c.name !== 'macro') || !c.args[0]) continue;
+    const name = lit(c.args[0].v).toLowerCase(), body = bodies.get(name) || [];
+    for (let j = k + 1, d = 1; j < cmds.length; j++) {
+      const x = cmds[j];
+      if (BLOCK_END[x.name]) d++; else if (BLOCK_CLOSERS.has(x.name) && --d === 0) break;
+      body.push(x);
+    }
+    bodies.set(name, body); if (!defLine.has(name)) defLine.set(name, c.line);
   }
   // Names a command may write: set/unset/foreach name theirs first (any argument kind: set("D" x) names D too);
   // any other command (list, string, option, file, get_filename_component, a call...) is taken to write every literal
   // argument, quoted or not, that names a defined variable (critic H1: list(APPEND "D" b) writes D). Over-tainting
   // only drops a path to notEvaluated; under-tainting would guess, so the rule leans this way.
+  // An argument holding `${` (critic H2) is a name only once expanded: written if it expands to a defined variable.
+  const nameOf = (a: CMakeArg): string | null => {
+    if (a.kind === 'bracket' || !a.v.includes('${')) return lit(a.v);
+    const e = expandArg(a, env);
+    return 'ref' in e ? null : lit(e.v);
+  };
   const writes = (c: CMakeCommand): string[] => {
     const own = fnWrites.get(c.name);
     const out = own ? [...own] : [];
-    if (c.name === 'set' || c.name === 'unset' || c.name === 'foreach') return c.args[0] ? [...out, lit(c.args[0].v)] : out;
+    if (c.name === 'cmake_language') return [...out, ...defined]; // can call or evaluate anything by name
+    if (c.name === 'set' || c.name === 'unset' || c.name === 'foreach') { const n = c.args[0] ? nameOf(c.args[0]) : null; return n ? [...out, n] : out; }
     if (READS_NAMES.has(c.name)) return out;
-    return [...out, ...c.args.filter((a) => a.kind !== 'bracket' && defined.has(lit(a.v))).map((a) => lit(a.v))];
+    return [...out, ...c.args.map(nameOf).filter((n): n is string => !!n && defined.has(n))];
+  };
+  // The name positions whose name does not expand: a write this read cannot name (listed, critic H2). Only where an
+  // argument is a name for sure (set/unset/foreach, list's variable) or may be (any argument of this file's function or
+  // macro); elsewhere a `${X}` argument is a value, and listing every one would bury the real cases.
+  const computedNames = (c: CMakeCommand): string[] => {
+    const at = c.name === 'set' || c.name === 'unset' || c.name === 'foreach' ? c.args.slice(0, 1) : c.name === 'list' ? c.args.slice(1, 2) : bodies.has(c.name) ? c.args : [];
+    return at.filter((a) => a.kind !== 'bracket' && a.v.includes('${') && nameOf(a) === null).map((a) => lit(a.v));
   };
   for (const k of bodies.keys()) fnWrites.set(k, new Set());
   for (let grew = true; grew;) {
@@ -421,8 +454,9 @@ export function readUnreachedCMake(file: string, text: string): Unreached | null
   for (let k = 0; k < cmds.length; k++) {
     const c = cmds[k];
     if (NOT_FOLLOWED[c.name]) say(c.line, `${c.name}(): ${NOT_FOLLOWED[c.name]}`);
-    if ((c.name === 'set' || c.name === 'unset') && c.args[0] && c.args[0].kind !== 'bracket' && /\$/.test(c.args[0].v))
-      say(c.line, `${c.name}(${lit(c.args[0].v)} ...): a variable with a computed name is written, which this read cannot name`);
+    for (const n of computedNames(c)) say(c.line, `${c.name}(): ${n} is a variable name that does not expand: a write this read cannot name`);
+    if (MAKES_FILES.has(c.name) || (c.name === 'file' && c.args[0] && FILE_WRITES.has(c.args[0].v)))
+      say(c.line, `${c.name}(${c.name === 'file' ? c.args[0].v : ''}): makes files in the build tree at configure time, not read`);
     if (BLOCK_END[c.name]) {
       // Entering a top-level if/foreach/while/block: every variable written anywhere in it is unknown from here on, so a
       // loop's second pass, or code after the block, never sees a value one branch may have changed. A function or
@@ -442,7 +476,10 @@ export function readUnreachedCMake(file: string, text: string): Unreached | null
     if (BLOCK_CLOSERS.has(c.name)) { stack.pop(); continue; }
     const inBody = stack.some((s) => s.name === 'function' || s.name === 'macro');
     if (!stack.length && c.name === 'set') {
-      const name = lit(c.args[0]?.v ?? '');
+      if (!c.args[0]) continue;
+      // A computed name is never a literal set(): what it names (if it expands) is only taken as changed.
+      if (c.args[0].kind !== 'bracket' && c.args[0].v.includes('${')) { const n = nameOf(c.args[0]); if (n) env.set(n, { why: `set through a computed name at line ${c.line}` }); continue; }
+      const name = lit(c.args[0].v);
       if (!name) continue;
       let vals = c.args.slice(1);
       const cache = vals.findIndex((a) => a.kind === 'unquoted' && (a.v === 'CACHE' || a.v === 'PARENT_SCOPE'));
@@ -479,7 +516,11 @@ export function readUnreachedCMake(file: string, text: string): Unreached | null
     for (const a of items) {
       const e = expandArg(a, env);
       if ('ref' in e) { bad.push(`${lit(e.ref)} cannot be expanded (${e.why})`); continue; }
-      for (const v of e.v.split(';').filter(Boolean).map(lit)) { const p = place(v, base); if ('why' in p) bad.push(`${lit(a.v)} is not placed: ${p.why}`); else got.push(p.path); }
+      for (const v of e.v.split(';').filter(Boolean).map(lit)) {
+        // A variable that expands to a keyword (BEFORE, SYSTEM, PRIVATE...) is the keyword to CMake, not a path (critic LOW b).
+        if (base === 'src' && TID_KW.has(v)) { bad.push(`${lit(a.v)} expands to the keyword ${v}, not a path`); continue; }
+        const p = place(v, base); if ('why' in p) bad.push(`${lit(a.v)} is not placed: ${p.why}`); else got.push(p.path);
+      }
     }
     for (const b of bad) say(c.line, `${c.name}${nested ? ` inside ${nested.name}() at line ${nested.line}` : ''}: ${b}: ${nested ? 'the whole command dropped' : 'path dropped'}, not guessed`);
     if (nested && bad.length) continue;

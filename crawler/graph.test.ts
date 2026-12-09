@@ -194,6 +194,13 @@ function commitAll(t: string) {
   execFileSync('git', ['-C', t, 'commit', '-q', '--no-gpg-sign', '-m', 'test'], { env: GIT_ENV });
 }
 const noBuild = { configurations: [{ name: 'default', args: [] }], declared: false, membership: [], unclaimedSources: [], perConfiguration: [{ name: 'default', targets: [], customCommands: [] }] };
+{ // M2 in the graph: an ambiguous text-read include is a notEvaluated entry naming every candidate, and an unknown miss
+  const F: any = { ...noBuild, configurations: [{ name: 'default', args: [] }], unreached: [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/a', line: 2 }, { path: 'p/b', line: 2 }], outputs: [], notEvaluated: [] }] };
+  const g = await crawlTree({ 'p/CMakeLists.txt': 'project(p)\ninclude_directories(a b)\n', 'p/m.cpp': '#include "x.h"\n', 'p/a/x.h': '', 'p/b/x.h': '' }, F);
+  check('M2: an ambiguous include is listed with both candidates and resolves to an unknown miss',
+    g.crawler.notEvaluated.some((n: any) => n.what === 'p/m.cpp:1' && /^ambiguous: include "x.h" .* \(p\/a\/x\.h, p\/b\/x\.h\): resolved to none$/.test(n.reason))
+    && g.nodes.find((n: any) => n.id === 'miss:x.h')?.missing.reason === 'unknown');
+}
 {
   const g2 = await crawlTree({ 'a.cpp': '#define H "x.h"\n#include H\n', 'docs/n.md': '# n\n', 'img.png': Buffer.from([0x89, 0x50, 0, 0, 1]) }, noBuild);
   const inv = g2.crawler.inventory;

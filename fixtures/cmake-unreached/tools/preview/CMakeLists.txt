@@ -55,6 +55,9 @@ add_custom_command(OUTPUT ${REPO_ROOT}/../outside_out.h COMMAND ${CMAKE_COMMAND}
 function(add_tool name)
   target_include_directories(${name} PRIVATE ${REPO_ROOT}/never)
 endfunction()
+# Files made in the build tree at configure time (HORDE's choc-patched copy): not read, each listed (critic H1).
+execute_process(COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPO_ROOT}/shared ${GEN_DIR}/copied)
+file(COPY ${REPO_ROOT}/shared DESTINATION ${GEN_DIR}/copied2)
 # CMake stops at a top-level return(): nothing after it is read (critic L2).
 return()
 include_directories(${REPO_ROOT}/after_return)

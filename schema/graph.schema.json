@@ -916,7 +916,7 @@
         }
       },
       "else": {
-        "description": "A crawl (no `declaration`): `crawler` required, and the crawl node and edge shapes apply, under the rules of its declared version (0.4 shares the 0.3.3 shape).",
+        "description": "A crawl (no `declaration`): `crawler` required, and the crawl node and edge shapes apply, under the rules of its declared version (0.4 shares the 0.3.2 shape).",
         "required": [
           "crawler"
         ],
@@ -1100,13 +1100,14 @@
                   "enum": [
                     "loupe.graph/0.3",
                     "loupe.graph/0.3.1",
-                    "loupe.graph/0.3.2"
+                    "loupe.graph/0.3.2",
+                    "loupe.graph/0.4"
                   ]
                 }
               }
             },
             "then": {
-              "description": "Before 0.3.3: no `from` on a site and no missing reason `binary`, so an older reader can trust what it reads.",
+              "description": "Not 0.3.3: before it, and in 0.4 (Julian approved `from` and `binary` for 0.3.3 only, 2026-12-08), no `from` on a site and no missing reason `binary`, so a reader of those versions can trust what it reads.",
               "properties": {
                 "nodes": {
                   "items": {

@@ -200,7 +200,22 @@ try {
   check('\\$ is a literal dollar, never a reference (critic L1)', dirs('include_directories(a\\${X}b)') === 'p/a${X}b');
   check('a quoted \\; is not a list separator (critic L1)', dirs('include_directories("a\\;b")') === 'p/a;b' && dirs('include_directories("a;b")') === 'p/a,p/b');
   check('a bracket argument is never expanded', dirs('include_directories([[a${X}]])') === 'p/a${X}');
-  check('a computed variable name is listed', R('set(${N} x)').notEvaluated.some((n) => /computed name/.test(n.reason)));
+  check('a computed variable name is listed', R('set(${N} x)').notEvaluated.some((n) => /\$\{N\} is a variable name that does not expand/.test(n.reason)));
+  // Second critic round (2026-12-09)
+  check('H2a: a function defined inside an if() taints at its call', dirs('if(X)\n  function(f)\n    set(D x PARENT_SCOPE)\n  endfunction()\nendif()\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ninclude_directories(${D})\nf()\ninclude_directories(${D}/b)') === 'p/a');
+  check('H2b: cmake_language() is listed and taken to write every defined variable', dirs('set(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ncmake_language(CALL g)\ninclude_directories(${D})') === ''
+    && R('cmake_language(EVAL CODE "set(D x)")').notEvaluated.some((n) => /^cmake_language\(\): .*not followed/.test(n.reason)));
+  check('H2c: a name that expands to a defined variable is written (list(APPEND ${N} ...) and a macro call m(${N}))',
+    dirs('set(N D)\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\nlist(APPEND ${N} b)\ninclude_directories(${D})') === ''
+    && dirs('macro(m v)\n  set(${v} x)\nendmacro()\nset(N D)\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\nm(${N})\ninclude_directories(${D})') === '');
+  check('H2c: a macro call or list() whose name does not expand is listed as a write it cannot name',
+    R('macro(m v)\n  set(${v} x)\nendmacro()\nm(${UNSET})\nlist(APPEND ${ALSO_UNSET} b)').notEvaluated.filter((n) => /does not expand: a write this read cannot name/.test(n.reason)).map((n) => n.what.split(':')[1]).join() === '3,5,6'
+    && !R('include_directories(${UNSET}/x)').notEvaluated.some((n) => /write this read cannot name/.test(n.reason)));
+  check('H1: execute_process, configure_file and writing file() forms are listed; file(READ) is not',
+    R('execute_process(COMMAND x)\nconfigure_file(a b)\nfile(COPY a DESTINATION b)\nfile(WRITE f x)\nfile(GENERATE OUTPUT f CONTENT x)\nfile(DOWNLOAD u f)\nfile(READ f v)').notEvaluated
+      .filter((n) => /makes files in the build tree at configure time, not read/.test(n.reason)).map((n) => n.what.split(':')[1]).join() === '2,3,4,5,6,7');
+  check('LOW a: an unquoted backslash-newline still counts the line', cmakeCommands('f(a\\\nb)\ng()').map((c) => c.line).join() === '1,3');
+  check('LOW b: a variable expanding to a keyword is not a path', dirs('set(K BEFORE)\ninclude_directories(${K} inc)') === 'p/inc' && R('set(K SYSTEM)\ninclude_directories(${K})').notEvaluated.some((n) => /expands to the keyword SYSTEM, not a path/.test(n.reason)));
   check('absolute POSIX and Windows literals are external, last component only', dirs('include_directories(/opt/sdk/include C:\\\\sdk\\\\inc)') === '${external}/include,${external}/inc');
   check('an absolute OUTPUT is external', JSON.stringify(R('add_custom_command(OUTPUT /x/gen.h COMMAND y)').outputs.map((o) => o.path)) === '["${external}/gen.h"]');
   check("a value leaving the project's build tree is not placed", dirs('include_directories(${CMAKE_BINARY_DIR}/../x)') === '');
