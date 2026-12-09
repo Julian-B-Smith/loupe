@@ -25,15 +25,36 @@ if(APPLE)
 endif()
 add_executable(preview main.cpp sub/helper.cpp ${PAGE_H})
 target_include_directories(preview PRIVATE ${GEN_DIR} ${CMAKE_CURRENT_SOURCE_DIR} ${SHARED_DIR})
-# Unexpandable: the environment, and a variable set in control flow. Each path dropped and listed.
-target_include_directories(preview PRIVATE $ENV{SDK_ROOT}/include ${WRAPPER}/include)
+# Unexpandable: the environment, and a variable set in control flow. Each path dropped and listed. The headers exist
+# where a wrong expansion would find them: tools/preview/sdk (an empty $ENV) and tools/preview/wrapper/include.
+target_include_directories(preview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/sdk$ENV{SDK_SUFFIX} ${WRAPPER}/include)
+# An empty CACHE default is for the command line to fill: never the absolute /extra (critic M1).
+set(EXTRA_DIR "" CACHE PATH "extra headers")
+include_directories(${EXTRA_DIR}/extra)
 # Above the repo root: outside the repo.
 include_directories(${REPO_ROOT}/../outside)
 # Nested, with one unexpandable path: the whole command is dropped, so mac/ is not an include dir.
 if(APPLE)
   target_include_directories(preview PRIVATE ${REPO_ROOT}/mac ${NEVER_SET}/x)
 endif()
+# A function that changes a variable in its caller: from each CALL on, the variable is unknown (critic H1), even though
+# the variable is set after the definition. shared2/s2.h exists, so a missed taint would find it.
+function(point_elsewhere)
+  set(SHARED2 ${CMAKE_CURRENT_SOURCE_DIR}/elsewhere PARENT_SCOPE)
+endfunction()
+set(SHARED2 ${REPO_ROOT}/shared2)
+point_elsewhere()
+target_include_directories(preview PRIVATE ${SHARED2})
+# CMake code this read does not follow: each call listed (critic H1).
+include(${CMAKE_CURRENT_SOURCE_DIR}/helpers.cmake)
+add_subdirectory(inner)
+# An OUTPUT that is a tracked file is that file (critic M2); one above the repo root is external.
+add_custom_command(OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/checked_in.h COMMAND ${CMAKE_COMMAND} -E touch checked_in.h)
+add_custom_command(OUTPUT ${REPO_ROOT}/../outside_out.h COMMAND ${CMAKE_COMMAND} -E touch outside_out.h)
 # A function body runs only when called: not read, but listed.
 function(add_tool name)
   target_include_directories(${name} PRIVATE ${REPO_ROOT}/never)
 endfunction()
+# CMake stops at a top-level return(): nothing after it is read (critic L2).
+return()
+include_directories(${REPO_ROOT}/after_return)

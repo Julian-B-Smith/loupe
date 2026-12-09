@@ -3,6 +3,12 @@
   "files": [
     {
       "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "after_return/after.h"
+    },
+    {
+      "grammar": "cpp",
       "parseErrors": 0,
       "path": "core/core.cpp"
     },
@@ -30,8 +36,32 @@
     },
     {
       "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "shared2/s2.h"
+    },
+    {
+      "grammar": "cpp",
       "parseErrors": 0,
       "path": "tools/preview/both.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/checked_in.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/inner/inner.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/inner/inner_inc/inner_only.h"
     },
     {
       "grammar": "cpp",
@@ -49,7 +79,19 @@
       "grammar": "cpp",
       "inCompile": false,
       "parseErrors": 0,
+      "path": "tools/preview/sdk/sdk_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
       "path": "tools/preview/sub/helper.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/wrapper/include/wrapper_only.h"
     }
   ],
   "grammars": {
@@ -106,6 +148,26 @@
     {
       "angle": false,
       "directive": "include",
+      "from": "tools/preview/inner/inner.cpp",
+      "line": 1,
+      "listfile": "tools/preview/inner/CMakeLists.txt",
+      "resolution": "syntactic",
+      "spelled": "inner_only.h",
+      "to": "file:tools/preview/inner/inner_inc/inner_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/inner/inner.cpp",
+      "line": 2,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "shared_util.h",
+      "to": "miss:shared_util.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
       "from": "tools/preview/main.cpp",
       "line": 1,
       "resolution": "exact",
@@ -117,7 +179,7 @@
       "directive": "include",
       "from": "tools/preview/main.cpp",
       "line": 2,
-      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "listfile": "tools/preview/CMakeLists.txt",
       "resolution": "syntactic",
       "spelled": "shared_util.h",
       "to": "file:shared/shared_util.h"
@@ -127,6 +189,7 @@
       "directive": "include",
       "from": "tools/preview/main.cpp",
       "line": 3,
+      "listfile": "tools/preview/CMakeLists.txt",
       "missing": "generated",
       "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
       "resolution": "syntactic",
@@ -138,6 +201,7 @@
       "directive": "include",
       "from": "tools/preview/main.cpp",
       "line": 4,
+      "listfile": "tools/preview/CMakeLists.txt",
       "missing": "generated",
       "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
       "resolution": "syntactic",
@@ -177,8 +241,39 @@
     {
       "angle": false,
       "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 8,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "wrapper_only.h",
+      "to": "miss:wrapper_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 9,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "s2.h",
+      "to": "miss:s2.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 10,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "after.h",
+      "to": "miss:after.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
       "from": "tools/preview/sub/helper.cpp",
       "line": 1,
+      "listfile": "tools/preview/CMakeLists.txt",
       "missing": "generated",
       "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
       "resolution": "syntactic",
@@ -190,7 +285,7 @@
       "directive": "include",
       "from": "tools/preview/sub/helper.cpp",
       "line": 2,
-      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "listfile": "tools/preview/CMakeLists.txt",
       "resolution": "syntactic",
       "spelled": "local.h",
       "to": "file:tools/preview/local.h"

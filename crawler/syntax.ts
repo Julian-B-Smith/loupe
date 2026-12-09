@@ -47,7 +47,7 @@ type BuildFacts = {
 };
 export type Include = { from: string; line: number; directive: string; spelled: string; angle: boolean; guard?: string;
   to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown';
-  note?: string; configs?: string[]; via?: string[] };
+  note?: string; configs?: string[]; via?: string[]; listfile?: string };
 
 const GRAMMAR_DIR = join(dirname(fileURLToPath(import.meta.url)), 'grammars');
 // Read for includes. .inc is a fragment, .m/.mm Objective-C: no grammar parses them, the scanner reads them all.
@@ -208,7 +208,17 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   // crawl does not read, never "not found" (Q-025: 38 of HORDE's 47 unknowns were clap-wrapper and choc files).
   const subs = execFileSync('git', ['-C', repo, 'ls-files', '-s', '-z', '--', '.'], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().split('\0').filter(Boolean)
     .filter((l) => l.startsWith('160000 ')).map((l) => ({ path: l.slice(l.indexOf('\t') + 1), sha: l.split(' ')[1] })).sort((a, b) => by(a.path, b.path));
-  const subOf = (p: string) => subs.find((x) => p.startsWith(x.path + '/'));
+  // Plus every `path =` of the repo's .gitmodules, read as text (Q-046 criterion 2): a submodule declared there but not
+  // in the index (never added, or a fixture's stand-in) is still an outside repo, never "not found". No sha to name.
+  const declared: { path: string; sha: string | null }[] = [];
+  try {
+    for (const m of readFileSync(join(repo, '.gitmodules'), 'utf8').matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) {
+      const p = posix.normalize(m[1].replace(/\\/g, '/')).replace(/\/+$/, '');
+      if (!p.startsWith('../') && p !== '.' && !subs.some((x) => x.path === p) && !declared.some((x) => x.path === p)) declared.push({ path: p, sha: null });
+    }
+  } catch {} // no .gitmodules: nothing declared
+  const allSubs: { path: string; sha: string | null }[] = [...subs, ...declared].sort((a, b) => by(a.path, b.path));
+  const subOf = (p: string) => allSubs.find((x) => p.startsWith(x.path + '/'));
   const allConfigs = build.configurations.map((c) => c.name);
   const generatedOutputs = new Set<string>();
   for (const m of build.membership) if (m.generated) generatedOutputs.add(m.source);
@@ -268,7 +278,7 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     }
     return null;
   };
-  type One = { to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown'; note?: string };
+  type One = { to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown'; note?: string; listfile?: string };
   // One include in one context (or in none). Windows backslashes read as `/`; an absolute spelling is never looked up.
   const resolveIn = (f: string, inc: RawInclude, c: Ctx | null): One => {
     const sp = posix.normalize(inc.spelled.replace(/\\/g, '/'));
@@ -280,13 +290,14 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     let dirs = c ? c.includes : [];
     if (next && c) { const at = dirs.findIndex((d) => posix.normalize(posix.join(d, sp)) === f); if (at >= 0) dirs = dirs.slice(at + 1); }
     const hit = c ? viaDirs(sp, dirs, next ? f : null, c.outputs) : null;
-    if (hit && c && c.listfile) {
-      const note = `found through include dirs read as text from ${c.listfile}, a CMake project the root configure does not reach`;
-      return hit.startsWith('${build}') ? { to: 'miss:' + hit, resolution: 'syntactic', missing: 'generated', note } : { to: 'file:' + hit, resolution: 'syntactic', note };
-    }
+    if (hit && c && c.listfile) return hit.startsWith('${build}')
+      ? { to: 'miss:' + hit, resolution: 'syntactic', missing: 'generated', listfile: c.listfile, note: `found through include dirs read as text from ${c.listfile}, a CMake project the root configure does not reach` }
+      : { to: 'file:' + hit, resolution: 'syntactic', listfile: c.listfile };
     if (hit && fetchedFiles.has(hit)) return { to: 'miss:' + hit, resolution: 'build', missing: 'external', note: 'in sources the build fetched (FetchContent): listed at configure, not read by the crawl' };
     if (hit) return { to: (hit.startsWith('${build}') ? 'miss:' : 'file:') + hit, resolution: 'build' };
-    const gen = [...generatedOutputs].filter((o) => o === sp || o.endsWith('/' + sp)).sort(by)[0];
+    // The by-name match against the ROOT's outputs is not for a text-read context (critic M4): its project has a build
+    // tree of its own, and a root header of the same name is never on its include path.
+    const gen = c && c.listfile ? undefined : [...generatedOutputs].filter((o) => o === sp || o.endsWith('/' + sp)).sort(by)[0];
     if (gen) return { to: 'miss:' + gen, resolution: 'syntactic', missing: 'generated' };
     if (!inc.angle) {
       // Q-025, in this order. (1) Next to the file or on a repo include dir, but inside a submodule: a pinned outside
@@ -295,11 +306,14 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
       const repoDirs = (c ? dirs : []).filter((d) => !d.startsWith('${'));
       const cands = [relTo(f, sp), ...repoDirs.map((d) => posix.normalize(posix.join(d, sp)))].filter((x) => !x.startsWith('../') && subOf(x));
       const out = (x: string) => subOf(x)!, checkedOut = (x: string) => existsSync(join(repo, out(x).path, '.git'));
-      const found = cands.find((x) => checkedOut(x) && existsSync(join(repo, x)));
+      const found = cands.find((x) => out(x).sha !== null && checkedOut(x) && existsSync(join(repo, x)));
       // Found next to the file: exact; found through a -I include dir the build gave: build (critic round 2, L4).
-      if (found) return { to: 'miss:' + found, resolution: found === cands[0] && found === relTo(f, sp) ? 'exact' : 'build', missing: 'external', note: `in submodule ${out(found).path} (pinned ${out(found).sha.slice(0, 12)}), which the crawl does not read` };
-      const unchecked = cands.find((x) => !checkedOut(x));
-      if (unchecked) return { to: 'miss:' + unchecked, resolution: 'syntactic', missing: 'external', note: `in submodule ${out(unchecked).path} (pinned ${out(unchecked).sha.slice(0, 12)}), not checked out: the file's existence is unchecked` };
+      // A submodule only .gitmodules declares has no pinned commit to name (and no own .git: never "found").
+      const declaredOnly = cands.find((x) => out(x).sha === null);
+      if (found) return { to: 'miss:' + found, resolution: found === cands[0] && found === relTo(f, sp) ? 'exact' : 'build', missing: 'external', note: `in submodule ${out(found).path} (pinned ${out(found).sha!.slice(0, 12)}), which the crawl does not read` };
+      const unchecked = cands.find((x) => !checkedOut(x) && out(x).sha !== null);
+      if (unchecked) return { to: 'miss:' + unchecked, resolution: 'syntactic', missing: 'external', note: `in submodule ${out(unchecked).path} (pinned ${out(unchecked).sha!.slice(0, 12)}), not checked out: the file's existence is unchecked` };
+      if (declaredOnly) return { to: 'miss:' + declaredOnly, resolution: 'syntactic', missing: 'external', note: `inside the submodule ${out(declaredOnly).path} (not crawled)` };
       // (2) A file no compile reaches has no include path: try the nearest parent directory that has the header, as a
       // -I of that directory would (engine2/tests/controls/x.cpp including "suite.h" finds engine2/tests/suite.h).
       // Resolution `search`: a guess about an include path no build states, worth auditing.
@@ -377,6 +391,7 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
         if (inc.guard) e.guard = inc.guard;
         if (one.missing) e.missing = one.missing;
         if (one.note) e.note = one.note;
+        if (one.listfile) e.listfile = one.listfile;
         if (configs.size && configs.size < fileCfgs.size) e.configs = [...configs].sort(by);
         if (via.size) e.via = [...via].sort(by);
         includes.push(e);

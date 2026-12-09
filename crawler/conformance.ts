@@ -30,6 +30,13 @@ import { sha256 } from '../tools/canon.mjs';
 
 const by = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+// How strong a piece of evidence's resolution is, weakest first. A syntactic site WITH `from` (0.3.3, Q-046) ranks above
+// search: it was found through an include dir a CMakeLists.txt states (read as text, never configured), while search
+// guesses a dir no build states. Below build: nothing ran. Plain syntactic (matched by name, unresolved) is the weakest.
+const RANK: Record<string, number> = { syntactic: 0, search: 1, 'syntactic-from': 1.5, build: 2, 'compile-db': 3, exact: 4 };
+export const resolutionRank = (x: { resolution?: string; from?: string }): number =>
+  RANK[x.resolution === 'syntactic' && x.from ? 'syntactic-from' : x.resolution || ''] ?? Infinity;
+
 export function conformance(graphText: string) {
   const G = JSON.parse(graphText);
   const cfgs: string[] = (G.crawler.configurations || [{ name: 'default' }]).map((c: any) => c.name).sort(by);
@@ -108,11 +115,14 @@ export function conformance(graphText: string) {
       if (unordered) note('generated-by-several', out, '', c, (live as any[]).filter((e) => e.kind === 'builds' && e.dst === out).map((e) => e.id), os);
     }
   }
-  const rank: Record<string, number> = { syntactic: 0, search: 1, build: 2, 'compile-db': 3, exact: 4 };
   const byId = new Map((G.edges as any[]).map((e) => [e.id, e]));
   const weakest = (ids: Iterable<string>) => {
-    let w: string | null = null;
-    for (const id of ids) for (const x of byId.get(id)?.evidence || []) if (x.resolution && (w === null || rank[x.resolution] < rank[w])) w = x.resolution;
+    let w: string | null = null, wr = Infinity;
+    for (const id of ids) for (const x of byId.get(id)?.evidence || []) {
+      if (!x.resolution) continue;
+      const r = resolutionRank(x);
+      if (r < wr) { wr = r; w = x.resolution; }
+    }
     return w;
   };
   const findings = [...found.values()].map((f) => {

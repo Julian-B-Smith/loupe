@@ -38,7 +38,28 @@
     {
       "args": [],
       "buildType": null,
-      "customCommands": [],
+      "customCommands": [
+        {
+          "byproducts": [],
+          "command": "add_custom_command",
+          "commands": [
+            [
+              "${external}/cmake",
+              "-E",
+              "touch",
+              "${build}/root_gen/stamp.h"
+            ]
+          ],
+          "depends": [],
+          "file": "CMakeLists.txt",
+          "line": 14,
+          "outputs": [
+            "${build}/root_gen/stamp.h"
+          ],
+          "stage": null,
+          "target": null
+        }
+      ],
       "fetched": [],
       "name": "default",
       "targets": [
@@ -112,6 +133,7 @@
   ],
   "schema": "loupe.buildfacts/0.0-internal",
   "unclaimedSources": [
+    "tools/preview/inner/inner.cpp",
     "tools/preview/main.cpp",
     "tools/preview/sub/helper.cpp"
   ],
@@ -133,26 +155,50 @@
           "path": "shared"
         },
         {
-          "line": 31,
+          "line": 35,
           "path": "${external}/outside"
         }
       ],
       "notEvaluated": [
         {
-          "reason": "target_include_directories: $ENV{SDK_ROOT} cannot be expanded (an environment variable, not text): path dropped, not guessed",
-          "what": "tools/preview/CMakeLists.txt:29"
+          "reason": "set(SHARED_DIR ... CACHE): its default is used; a -D on the command line would replace it",
+          "what": "tools/preview/CMakeLists.txt:9"
+        },
+        {
+          "reason": "target_include_directories: $ENV{SDK_SUFFIX} cannot be expanded (an environment variable, not text): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:30"
         },
         {
           "reason": "target_include_directories: ${WRAPPER} cannot be expanded (set or changed inside if() at line 23): path dropped, not guessed",
-          "what": "tools/preview/CMakeLists.txt:29"
+          "what": "tools/preview/CMakeLists.txt:30"
         },
         {
-          "reason": "target_include_directories inside if() at line 33: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): the whole command dropped, not guessed",
-          "what": "tools/preview/CMakeLists.txt:34"
+          "reason": "set(EXTRA_DIR ... CACHE): its default is used; a -D on the command line would replace it",
+          "what": "tools/preview/CMakeLists.txt:32"
         },
         {
-          "reason": "target_include_directories inside function() at line 37: runs only when called, not read",
+          "reason": "include_directories: ${EXTRA_DIR} cannot be expanded (an empty value, which the command line is meant to fill): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:33"
+        },
+        {
+          "reason": "target_include_directories inside if() at line 37: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): the whole command dropped, not guessed",
           "what": "tools/preview/CMakeLists.txt:38"
+        },
+        {
+          "reason": "target_include_directories: ${SHARED2} cannot be expanded (may be changed by point_elsewhere() called at line 46 (defined at line 42)): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:47"
+        },
+        {
+          "reason": "include(): the CMake file it reads is not followed: variables it sets and commands it defines are not seen",
+          "what": "tools/preview/CMakeLists.txt:49"
+        },
+        {
+          "reason": "add_subdirectory(): the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
+          "what": "tools/preview/CMakeLists.txt:50"
+        },
+        {
+          "reason": "target_include_directories inside function() at line 55: runs only when called, not read",
+          "what": "tools/preview/CMakeLists.txt:56"
         }
       ],
       "outputs": [
@@ -167,8 +213,28 @@
         {
           "line": 21,
           "path": "${build}/tools/preview/stamp.h"
+        },
+        {
+          "line": 53,
+          "path": "${external}/outside_out.h"
+        },
+        {
+          "line": 52,
+          "path": "tools/preview/checked_in.h"
         }
       ]
+    },
+    {
+      "dir": "tools/preview/inner",
+      "file": "tools/preview/inner/CMakeLists.txt",
+      "includeDirs": [
+        {
+          "line": 4,
+          "path": "tools/preview/inner/inner_inc"
+        }
+      ],
+      "notEvaluated": [],
+      "outputs": []
     }
   ]
 }

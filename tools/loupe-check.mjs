@@ -203,11 +203,11 @@ export function check(dir, { schemaDir } = {}) {
   }
 
   // G10 (0.3.2): `as` says which side of a generates edge the source is on, so the Operational lens reads the
-  // crawler's fact instead of guessing from names or roles. Only on generates; in 0.3.2 on every generates evidence (a
+  // crawler's fact instead of guessing from names or roles. Only on generates; from 0.3.2 (0.3.3 and 0.4 too) on every generates evidence (a
   // missing one would let the lens silently treat build-time code as product); code that writes a file is its program.
   for (const e of G.edges) for (const x of e.evidence) {
     if (x.as != null && e.kind !== 'generates') err('G10', `${e.kind} edge ${e.id} evidence carries as=${x.as}; only generates edges may`);
-    if (e.kind === 'generates' && (G.schema === 'loupe.graph/0.3.2' || G.schema === 'loupe.graph/0.4') && x.as == null) err('G10', `generates edge ${e.id} evidence ${x.path} does not say whether its source is program or input`);
+    if (e.kind === 'generates' && ['loupe.graph/0.3.2', 'loupe.graph/0.3.3', 'loupe.graph/0.4'].includes(G.schema) && x.as == null) err('G10', `generates edge ${e.id} evidence ${x.path} does not say whether its source is program or input`);
     if (e.kind === 'generates' && x.type === 'site' && x.as === 'input') err('G10', `generates edge ${e.id} site ${x.path}:${x.line} is code writing a file, so its source is the program, not an input`);
   }
 

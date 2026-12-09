@@ -1,5 +1,5 @@
 // graph.json emitter of the P1a crawler (ROADMAP Q-016). Turns the build layer's facts and the syntax layer's facts
-// into a canonical `loupe.graph/0.3.2` graph, with the inventory that accounts for every tracked file.
+// into a canonical `loupe.graph/0.3.3` graph, with the inventory that accounts for every tracked file.
 //
 // The one rule, applied here: every fact the layers produced lands somewhere. A membership is a `builds` edge, a
 // target dependency a `depends` edge, a custom command's outputs `generates` edges, an include an `include` edge with
@@ -91,7 +91,8 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   const nodeFor = (p: string) => nodes.has('file:' + p) ? 'file:' + p
     : genOut.has(p) || p.startsWith('${build}/') ? missing(p, 'generated')
     : p.startsWith('${external}/') ? missing(p, 'external', 'a source outside the repo, listed by the build')
-    : binaryPaths.has(p) ? missing(p, 'unknown', 'a tracked binary file: counted in the inventory, not a node')
+    // 0.3.3 (Q-046 criterion 2): a tracked binary the code names is `binary`, not `unknown`: it exists, it is not read.
+    : binaryPaths.has(p) ? missing(p, 'binary', 'a tracked binary file: counted in the inventory, not a node')
     : special.has(p) ? missing(p, 'unknown', `a tracked ${special.get(p)}: counted in the inventory, not read`)
     // A file the build lists inside a submodule (HORDE's clap-wrapper sources): a pinned outside repo, not "not tracked".
     : subOf(p) ? missing(p, 'external', `in submodule ${subOf(p)!.path} (pinned ${subOf(p)!.sha.slice(0, 12)}), which the crawl does not read`)
@@ -184,15 +185,24 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   // CMake projects the root configure does not reach, read as text (Q-046): each OUTPUT is a generated missing node
   // whose note names the CMakeLists and line (made first, so an include reaching it keeps this fuller note); what the
   // text read could not expand is listed. Never a generates edge: no command line was read, so no program or input.
+  const trackedOut = new Set(tracked);
   for (const u of build.unreached || []) {
     notEvaluated.push({ what: u.file, reason: 'a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic' });
-    for (const o of u.outputs) missing(o.path, 'generated', `an OUTPUT of add_custom_command at ${u.file} line ${o.line}, read as text (a CMake project the root configure does not reach)`);
+    // An OUTPUT that is a tracked file (critic M2) is that file, whatever node or inventory entry it already has: no
+    // second, `miss:` node for it. One outside the repo is `external`: made by the build, but not where the crawl reads.
+    for (const o of u.outputs) {
+      const how = `an OUTPUT of add_custom_command at ${u.file} line ${o.line}, read as text (a CMake project the root configure does not reach)`;
+      if (trackedOut.has(o.path)) continue;
+      if (o.path.startsWith('${external}/')) missing(o.path, 'external', how + ', outside the repo');
+      else missing(o.path, 'generated', how);
+    }
     for (const n of u.notEvaluated) notEvaluated.push(n);
   }
   const fileInfo = new Map<string, any>((syntax.files || []).map((f: any) => [f.path, f]));
   const textual = new Set<string>();
   for (const i of syntax.includes) {
-    const dst = i.to.startsWith('file:') ? i.to : missing(i.to.slice(5), i.missing || 'generated', i.note
+    // A repo path that is not a node (a tracked binary, symlink or submodule entry) takes nodeFor's reason and note.
+    const dst = i.to.startsWith('file:') ? (nodes.has(i.to) ? i.to : nodeFor(i.to.slice(5))) : missing(i.to.slice(5), i.missing || 'generated', i.note
       || (i.missing === 'external' ? 'outside the repo (angle include or absolute path)' : i.missing === 'unknown' ? 'not found next to the file or on any include path' : undefined));
     const fi = fileInfo.get(i.from);
     const cs = i.configs || (fi && fi.configs) || undefined;
@@ -200,12 +210,10 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
     const site: any = { type: 'site', path: i.from, line: i.line, resolution: i.resolution };
     if (i.guard) site.guard = i.guard;
     if (i.via) site.via = i.via;
+    // 0.3.3: resolved through include dirs read as text from this CMakeLists.txt (Q-046), always with `syntactic`.
+    if (i.listfile) site.from = i.listfile;
     const n = narrow(cs); if (n) site.configs = n;
     addEdge('file:' + i.from, dst, 'include', 'static', site, n, true);
-    // A site has no note field (schema 0.3.2: additionalProperties false) and adding config evidence would break
-    // `count` = distinct sites, so the note of an include resolved to a repo file (today only Q-046's text-read
-    // include dirs, naming their CMakeLists.txt) is listed here, per site. A miss keeps its note on its node.
-    if (i.to.startsWith('file:') && i.note) notEvaluated.push({ what: `${i.from}:${i.line}`, reason: `include "${i.spelled}" resolved ${i.resolution}: ${i.note}` });
   }
   for (const f of [...textual].sort(by)) notEvaluated.push({ what: f, reason: 'in no compile of any configuration: its includes are textual only' });
   // ---- Python, JS, HTML, shell (Q-023): imports, references, data and generated files, one site per line.
@@ -283,7 +291,7 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   });
   const fileCount = [...nodes.values()].filter((n) => n.kind === 'file').length;
   const graph = {
-    schema: 'loupe.graph/0.3.2',
+    schema: 'loupe.graph/0.3.3',
     source: { repo: repoName(repo), commit, commitTime, dirty },
     crawler: {
       name: 'loupe-crawler', version: '0.1.0', granularity: 'file',

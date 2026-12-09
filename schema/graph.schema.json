@@ -18,9 +18,10 @@
         "loupe.graph/0.3",
         "loupe.graph/0.3.1",
         "loupe.graph/0.3.2",
+        "loupe.graph/0.3.3",
         "loupe.graph/0.4"
       ],
-      "description": "0.3 adds build targets, configurations (ADR 0026) and required resolution on crawl evidence (ADR 0028); a 0.2 graph stays valid as 0.2. 0.3.1 adds `via` (the compiled sources whose include path found the file) and `configs` on site evidence. 0.3.2 adds `as` on generates evidence: program (what the command runs) or input (what it reads). 0.4 adds the declaration graph: block and slot nodes, audio/control/event/modulation/observation edges, provenance declared, a citation on every node and edge, and a `declaration` block in place of `crawler`. The `declaration` block, not the version, decides crawl against declaration; a declaration graph must declare 0.4."
+      "description": "0.3 adds build targets, configurations (ADR 0026) and required resolution on crawl evidence (ADR 0028); a 0.2 graph stays valid as 0.2. 0.3.1 adds `via` (the compiled sources whose include path found the file) and `configs` on site evidence. 0.3.2 adds `as` on generates evidence: program (what the command runs) or input (what it reads). 0.3.3 adds the missing reason `binary` and `from` on a site. 0.4 adds the declaration graph: block and slot nodes, audio/control/event/modulation/observation edges, provenance declared, a citation on every node and edge, and a `declaration` block in place of `crawler`. The `declaration` block, not the version, decides crawl against declaration; a declaration graph must declare 0.4."
     },
     "source": {
       "type": "object",
@@ -345,8 +346,10 @@
                 "generated",
                 "external",
                 "sibling",
+                "binary",
                 "unknown"
-              ]
+              ],
+              "description": "binary (0.3.3) = a tracked binary file the code names: it exists and is counted in the inventory, but it is not read, so it is not a node"
             },
             "note": {
               "type": "string"
@@ -488,7 +491,12 @@
                 "build",
                 "syntactic"
               ],
-              "description": "How the target was found (ADR 0028). exact = path as written exists; compile-db = via compile_commands.json; search = heuristic path search, worth auditing; build = read from the build system; syntactic = matched by name in a parse tree, unresolved. Required in 0.3."
+              "description": "How the target was found (ADR 0028). exact = path as written exists; compile-db = via compile_commands.json; search = heuristic path search, worth auditing; build = read from the build system; syntactic = matched by name in a parse tree, unresolved; or, on a site with `from` (0.3.3), resolved through include dirs read as text, never configured, from that CMakeLists.txt. Required in 0.3."
+            },
+            "from": {
+              "type": "string",
+              "minLength": 1,
+              "description": "0.3.3: the repo-relative path of the CMakeLists.txt whose include dirs, read as text (a CMake project the root configure does not reach, never configured), resolved this site. Only with resolution syntactic."
             },
             "via": {
               "type": "array",
@@ -515,6 +523,21 @@
                 "input"
               ],
               "description": "0.3.2, generates edges only: program = the source is what makes the output (the script a custom command runs, the target that owns the command, an executable target the command starts with, or code that writes the file); input = the command reads or waits for the source. Build-time code is the program side; an input is compiled into whatever consumes the output."
+            }
+          },
+          "if": {
+            "required": [
+              "from"
+            ]
+          },
+          "then": {
+            "required": [
+              "resolution"
+            ],
+            "properties": {
+              "resolution": {
+                "const": "syntactic"
+              }
             }
           }
         },
@@ -549,7 +572,7 @@
                 "build",
                 "syntactic"
               ],
-              "description": "How the target was found (ADR 0028). exact = path as written exists; compile-db = via compile_commands.json; search = heuristic path search, worth auditing; build = read from the build system; syntactic = matched by name in a parse tree, unresolved. Required in 0.3."
+              "description": "How the target was found (ADR 0028). exact = path as written exists; compile-db = via compile_commands.json; search = heuristic path search, worth auditing; build = read from the build system; syntactic = matched by name in a parse tree, unresolved; or, on a site with `from` (0.3.3), resolved through include dirs read as text, never configured, from that CMakeLists.txt. Required in 0.3."
             },
             "as": {
               "enum": [
@@ -893,7 +916,7 @@
         }
       },
       "else": {
-        "description": "A crawl (no `declaration`): `crawler` required, and the crawl node and edge shapes apply, under the rules of its declared version (0.4 shares the 0.3.2 shape).",
+        "description": "A crawl (no `declaration`): `crawler` required, and the crawl node and edge shapes apply, under the rules of its declared version (0.4 shares the 0.3.3 shape).",
         "required": [
           "crawler"
         ],
@@ -919,6 +942,7 @@
                     "loupe.graph/0.3",
                     "loupe.graph/0.3.1",
                     "loupe.graph/0.3.2",
+                    "loupe.graph/0.3.3",
                     "loupe.graph/0.4"
                   ]
                 }
@@ -966,7 +990,16 @@
                         }
                       },
                       "targetType": false,
-                      "configs": false
+                      "configs": false,
+                      "missing": {
+                        "properties": {
+                          "reason": {
+                            "not": {
+                              "const": "binary"
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 },
@@ -995,7 +1028,8 @@
                             },
                             "via": false,
                             "configs": false,
-                            "as": false
+                            "as": false,
+                            "from": false
                           }
                         }
                       }
@@ -1050,6 +1084,52 @@
                         "items": {
                           "properties": {
                             "as": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "schema": {
+                  "enum": [
+                    "loupe.graph/0.3",
+                    "loupe.graph/0.3.1",
+                    "loupe.graph/0.3.2"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "description": "Before 0.3.3: no `from` on a site and no missing reason `binary`, so an older reader can trust what it reads.",
+              "properties": {
+                "nodes": {
+                  "items": {
+                    "properties": {
+                      "missing": {
+                        "properties": {
+                          "reason": {
+                            "not": {
+                              "const": "binary"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "edges": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "from": false
                           }
                         }
                       }

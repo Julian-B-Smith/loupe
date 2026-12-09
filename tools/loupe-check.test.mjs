@@ -146,6 +146,15 @@ const cases = [
   ['0.3.2 generates evidence without as', 'G10', v03(({ G }) => gen(G, 'program', null))],
   ['as on an edge that is not generates', 'G10', v03(({ G }) => { G.schema = 'loupe.graph/0.3.2'; G.edges.find((e) => e.kind === 'builds').evidence[0].as = 'input'; })],
   ['code writing a file marked as an input', 'G10', v03(({ G }) => gen(G, 'input', 'input', true))],
+  // ---- schema 0.3.3 (Q-046; Julian, 2026-12-08): missing reason binary, `from` on a syntactic site
+  ['0.3.3 generates evidence without as (G10 holds in 0.3.3 too)', 'G10', v03(({ G }) => { gen(G, 'program', null); G.schema = 'loupe.graph/0.3.3'; })],
+  ['0.3.3 with a binary missing node and a syntactic site with from passes', null, v03(({ G }) => { G.schema = 'loupe.graph/0.3.3';
+    G.nodes.push({ id: 'miss:logo.png', kind: 'missing', path: 'logo.png', hash: 'none', missing: { reason: 'binary' } });
+    const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'syntactic'; ev.from = 'p/CMakeLists.txt'; })],
+  ['from on a site that is not syntactic', 'S1', v03(({ G }) => { G.schema = 'loupe.graph/0.3.3'; const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'exact'; ev.from = 'p/CMakeLists.txt'; })],
+  ['from in a graph declaring 0.3.2', 'S1', v03(({ G }) => { G.schema = 'loupe.graph/0.3.2'; const ev = G.edges.find((e) => e.provenance === 'static').evidence.find((x) => x.type === 'site'); ev.resolution = 'syntactic'; ev.from = 'p/CMakeLists.txt'; })],
+  ['missing reason binary in a graph declaring 0.3.2', 'S1', v03(({ G }) => { G.schema = 'loupe.graph/0.3.2'; G.nodes.push({ id: 'miss:logo.png', kind: 'missing', path: 'logo.png', hash: 'none', missing: { reason: 'binary' } }); })],
+  ['missing reason binary in a graph declaring 0.2', 'S1', ({ G }) => { G.nodes.push({ id: 'miss:logo.png', kind: 'missing', path: 'logo.png', hash: 'none', missing: { reason: 'binary' } }); }],
   ['offset on a top-level section and a level passes', null, ({ V }) => { const top = V.elements.find((e) => e.primitive === 'section' && !e.parent); V.settings.offsets = { [top.id]: { dx: 10, dy: 0 }, 'level:0': { dx: 0, dy: 5 } }; }],
   ['twins of top-level sections (no shared parent)', 'V10', ({ V }) => { for (const id of sec(V, 'twins:engines').members) delete sec(V, id).parent; }],
   ['twins split across two parents', 'V10', ({ V }) => { sec(V, sec(V, 'twins:engines').members[0]).parent = 'sec:fx'; }],

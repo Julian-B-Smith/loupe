@@ -9,3 +9,6 @@ target_include_directories(core PUBLIC core)
 target_sources(core PRIVATE tools/preview/both.cpp)
 # A reached subdirectory with a project() of its own: reached, so never read as text.
 add_subdirectory(lib)
+# A root output sharing a basename with a header the unreached project includes (stamp.h): a text-read file must never
+# match it by name (critic M4).
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/root_gen/stamp.h COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_BINARY_DIR}/root_gen/stamp.h)

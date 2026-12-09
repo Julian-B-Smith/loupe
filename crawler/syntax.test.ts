@@ -2,7 +2,7 @@
 // Run: node crawler/syntax.test.ts            (compare with the golden)
 //      node crawler/syntax.test.ts --update   (rewrite the golden; a reviewed change only)
 // Cases marked "(critic)" hold a finding of the 2026-10-16 review: each was a silent loss or a wrong condition.
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -210,7 +210,7 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
   } finally { rmSync(t, { recursive: true, force: true }); }
 }
 
-// ---- includes of a CMake project the root configure does not reach (Q-046 criterion 1)
+// ---- includes of a CMake project the root configure does not reach (Q-046 criterion 1; critic rework 2026-12-09)
 {
   const UF = 'fixtures/cmake-unreached', UG = 'fixtures/cmake-unreached.syntax.golden.json';
   const ub = buildLayer(UF).facts;
@@ -221,16 +221,26 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
   const U = JSON.parse(u1);
   const at = (from: string, spelled: string) => U.includes.filter((i: any) => i.from === from && i.spelled === spelled);
   const only = (from: string, spelled: string) => { const x = at(from, spelled); if (x.length !== 1) console.log(`   expected one include of ${spelled} in ${from}, got ${x.length}`); return x.length === 1 ? x[0] : {}; };
-  const LF = /read as text from tools\/preview\/CMakeLists\.txt/;
+  const LF = 'tools/preview/CMakeLists.txt';
   const sh = only('tools/preview/main.cpp', 'shared_util.h');
-  check('an include through a text-read dir resolves, syntactic, naming its CMakeLists', sh.to === 'file:shared/shared_util.h' && sh.resolution === 'syntactic' && LF.test(sh.note));
+  check('an include through a text-read dir resolves, syntactic, naming its CMakeLists', sh.to === 'file:shared/shared_util.h' && sh.resolution === 'syntactic' && sh.listfile === LF);
   const pg = only('tools/preview/main.cpp', 'page.h');
-  check("a text-read OUTPUT on a text-read ${build} dir is a generated miss in the project's own build tree", pg.to === 'miss:${build}/tools/preview/generated/page.h' && pg.missing === 'generated' && pg.resolution === 'syntactic' && LF.test(pg.note));
+  check("a text-read OUTPUT on a text-read ${build} dir is a generated miss in the project's own build tree", pg.to === 'miss:${build}/tools/preview/generated/page.h' && pg.missing === 'generated' && pg.resolution === 'syntactic' && pg.listfile === LF);
   check('an output made in an if() branch resolves too', only('tools/preview/main.cpp', 'bank.inc').to === 'miss:${build}/tools/preview/generated/bank.inc');
-  check('next to the file stays exact', only('tools/preview/main.cpp', 'local.h').resolution === 'exact');
-  check('a file deeper in the project tree uses the project dirs', only('tools/preview/sub/helper.cpp', 'local.h').to === 'file:tools/preview/local.h' && only('tools/preview/sub/helper.cpp', 'local.h').resolution === 'syntactic');
-  check('a dropped dir resolves nothing: $ENV and the dropped nested command leave their headers unknown', only('tools/preview/main.cpp', 'sdk_only.h').missing === 'unknown' && only('tools/preview/main.cpp', 'mac_only.h').missing === 'unknown');
-  check('an output on no include dir is never matched by name', only('tools/preview/main.cpp', 'stamp.h').missing === 'unknown');
+  check('next to the file stays exact, with no listfile', only('tools/preview/main.cpp', 'local.h').resolution === 'exact' && !('listfile' in only('tools/preview/main.cpp', 'local.h')));
+  check('a file deeper in the project tree uses the project dirs', only('tools/preview/sub/helper.cpp', 'local.h').to === 'file:tools/preview/local.h' && only('tools/preview/sub/helper.cpp', 'local.h').listfile === LF);
+  // Each header below EXISTS where a wrong expansion would put an include dir (critic M4): an unknown here is the
+  // dropped path, not a header that is nowhere.
+  const exists = (p: string) => U.files.some((x: any) => x.path === p) || existsSync(join(UF, p));
+  check('$ENV{} left unexpanded: sdk_only.h stays unknown though tools/preview/sdk/sdk_only.h exists', only('tools/preview/main.cpp', 'sdk_only.h').missing === 'unknown' && exists('tools/preview/sdk/sdk_only.h'));
+  check('a control-flow variable left unexpanded: wrapper_only.h stays unknown though it exists under wrapper/include', only('tools/preview/main.cpp', 'wrapper_only.h').missing === 'unknown' && exists('tools/preview/wrapper/include/wrapper_only.h'));
+  check('the dropped nested command: mac_only.h stays unknown though mac/mac_only.h exists', only('tools/preview/main.cpp', 'mac_only.h').missing === 'unknown' && exists('mac/mac_only.h'));
+  check('a variable a function call may change: s2.h stays unknown though shared2/s2.h exists', only('tools/preview/main.cpp', 's2.h').missing === 'unknown' && exists('shared2/s2.h'));
+  check('a dir after a top-level return(): after.h stays unknown though after_return/after.h exists', only('tools/preview/main.cpp', 'after.h').missing === 'unknown' && exists('after_return/after.h'));
+  check("an output on no include dir is never matched by name, not even to the root's ${build}/root_gen/stamp.h (critic M4)",
+    only('tools/preview/main.cpp', 'stamp.h').missing === 'unknown' && ub.perConfiguration[0].customCommands.some((c: any) => c.outputs.includes('${build}/root_gen/stamp.h')));
+  check('nested projects: the innermost owns its files (inner_only.h from inner, and not the outer dirs: shared_util.h unknown)',
+    only('tools/preview/inner/inner.cpp', 'inner_only.h').listfile === 'tools/preview/inner/CMakeLists.txt' && only('tools/preview/inner/inner.cpp', 'shared_util.h').missing === 'unknown');
   check('real configure facts win: a file in the project tree that a root compile reaches keeps that compile only', only('tools/preview/both.cpp', 'shared_util.h').missing === 'unknown'
     && only('tools/preview/both.cpp', 'core.h').resolution === 'build');
   check("a root compile never sees the project's outputs", only('core/core.cpp', 'page.h').missing === 'unknown');
@@ -244,8 +254,21 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
     writeFileSync(p, readFileSync(p, 'utf8').replace('${CMAKE_CURRENT_SOURCE_DIR} ${SHARED_DIR})', '${CMAKE_CURRENT_SOURCE_DIR})'));
     execFileSync('git', ['-C', t, 'init', '-q']); execFileSync('git', ['-C', t, 'add', '.']);
     const pl = await syntaxLayer(t, buildLayer(t).facts), x = pl.includes.find((i) => i.from === 'tools/preview/main.cpp' && i.spelled === 'shared_util.h');
-    check('plant: a dropped include dir fails the golden and leaves the include unknown', canonicalDoc(pl) !== readFileSync(UG, 'utf8') && x?.missing === 'unknown');
+    check('plant: a dropped include dir fails the golden and leaves the include unknown', canonicalDoc(pl) !== readFileSync(UG, 'utf8') && x?.missing === 'unknown' && !x?.listfile);
   } finally { rmSync(t, { recursive: true, force: true }); }
+}
+{ // #include_next in a text-read context continues after the dir that found the file (critic M4)
+  const F: any = facts([['a', []]]);
+  F.unreached = [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/compat' }, { path: 'p/sys' }], outputs: [] }];
+  const { s } = await repo({ 'p/CMakeLists.txt': 'project(p)\n', 'p/m.cpp': '#include <stdio.h>\n', 'p/compat/stdio.h': '#include_next <stdio.h>\n', 'p/sys/stdio.h': '' }, F);
+  const m = s.includes.find((i) => i.from === 'p/m.cpp'), nx = s.includes.find((i) => i.from === 'p/compat/stdio.h');
+  check('a text-read context: #include_next finds the next dir, syntactic, from the CMakeLists',
+    m?.to === 'file:p/compat/stdio.h' && m?.listfile === 'p/CMakeLists.txt' && nx?.to === 'file:p/sys/stdio.h' && nx?.resolution === 'syntactic' && nx?.listfile === 'p/CMakeLists.txt');
+}
+{ // a submodule only .gitmodules declares, directory absent (Q-046 criterion 2)
+  const { s } = await repo({ '.gitmodules': '[submodule "libs/sdk"]\n\tpath = libs/sdk\n\turl = https://example.invalid/sdk.git\n', 'a.cpp': '#include "libs/sdk/sdk.h"\n#include "libs/sdkx/no.h"\n' }, facts([['a', []]]));
+  const sub = s.includes.find((i) => i.spelled === 'libs/sdk/sdk.h'), other = s.includes.find((i) => i.spelled === 'libs/sdkx/no.h');
+  check('an include inside a .gitmodules path is external, naming the submodule; a sibling prefix is not', sub?.missing === 'external' && sub?.note === 'inside the submodule libs/sdk (not crawled)' && other?.missing === 'unknown');
 }
 
 console.log(failed ? `${failed} failed` : 'all syntax-layer cases behave');
