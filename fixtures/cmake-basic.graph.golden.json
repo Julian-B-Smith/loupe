@@ -1589,7 +1589,7 @@
       "targetType": "UTILITY"
     }
   ],
-  "schema": "loupe.graph/0.3.2",
+  "schema": "loupe.graph/0.3.3",
   "source": {
     "commit": "pinned-by-test",
     "commitTime": "pinned-by-test",

@@ -1,0 +1,881 @@
+{
+  "crawler": {
+    "configurations": [
+      {
+        "args": [],
+        "name": "default"
+      }
+    ],
+    "dialect": {
+      "name": "none",
+      "version": "0"
+    },
+    "granularity": "file",
+    "inventory": {
+      "crawled": 24,
+      "excluded": [],
+      "files": 24
+    },
+    "languages": [
+      "cmake",
+      "cpp",
+      "markdown",
+      "python"
+    ],
+    "name": "loupe-crawler",
+    "notEvaluated": [
+      {
+        "reason": "custom command with outputs but nothing it depends on in the build",
+        "what": "CMakeLists.txt:14"
+      },
+      {
+        "reason": "none declared in .loupe/config.json: one default configure stands for all",
+        "what": "configurations"
+      },
+      {
+        "reason": "6 files match no role rule (defaults, graph, config)",
+        "what": "roles"
+      },
+      {
+        "reason": "a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic",
+        "what": "tools/preview/CMakeLists.txt"
+      },
+      {
+        "reason": "target_include_directories: $ENV{SDK_SUFFIX} cannot be expanded (an environment variable, not text): path dropped, not guessed",
+        "what": "tools/preview/CMakeLists.txt:30"
+      },
+      {
+        "reason": "target_include_directories: ${WRAPPER} cannot be expanded (set or changed inside if() at line 23): path dropped, not guessed",
+        "what": "tools/preview/CMakeLists.txt:30"
+      },
+      {
+        "reason": "set(EXTRA_DIR ... CACHE): its default is used; a -D on the command line would replace it",
+        "what": "tools/preview/CMakeLists.txt:32"
+      },
+      {
+        "reason": "include_directories: ${EXTRA_DIR} cannot be expanded (an empty value, which the command line is meant to fill): path dropped, not guessed",
+        "what": "tools/preview/CMakeLists.txt:33"
+      },
+      {
+        "reason": "target_include_directories inside if() at line 37: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): the whole command dropped, not guessed",
+        "what": "tools/preview/CMakeLists.txt:38"
+      },
+      {
+        "reason": "target_include_directories: ${SHARED2} cannot be expanded (may be changed by point_elsewhere() called at line 46 (defined at line 42)): path dropped, not guessed",
+        "what": "tools/preview/CMakeLists.txt:47"
+      },
+      {
+        "reason": "include(): the CMake file it reads is not followed: variables it sets and commands it defines are not seen",
+        "what": "tools/preview/CMakeLists.txt:49"
+      },
+      {
+        "reason": "add_subdirectory(): the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
+        "what": "tools/preview/CMakeLists.txt:50"
+      },
+      {
+        "reason": "target_include_directories inside function() at line 55: runs only when called, not read",
+        "what": "tools/preview/CMakeLists.txt:56"
+      },
+      {
+        "reason": "execute_process(): makes files in the build tree at configure time, not read",
+        "what": "tools/preview/CMakeLists.txt:59"
+      },
+      {
+        "reason": "file(COPY): makes files in the build tree at configure time, not read",
+        "what": "tools/preview/CMakeLists.txt:60"
+      },
+      {
+        "reason": "set(SHARED_DIR ... CACHE): its default is used; a -D on the command line would replace it",
+        "what": "tools/preview/CMakeLists.txt:9"
+      },
+      {
+        "reason": "a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic",
+        "what": "tools/preview/inner/CMakeLists.txt"
+      },
+      {
+        "reason": "in no compile of any configuration: its includes are textual only",
+        "what": "tools/preview/inner/inner.cpp"
+      },
+      {
+        "reason": "tracked source claimed by no target in any declared configuration (may be platform-only)",
+        "what": "tools/preview/inner/inner.cpp"
+      },
+      {
+        "reason": "in no compile of any configuration: its includes are textual only",
+        "what": "tools/preview/main.cpp"
+      },
+      {
+        "reason": "tracked source claimed by no target in any declared configuration (may be platform-only)",
+        "what": "tools/preview/main.cpp"
+      },
+      {
+        "reason": "in no compile of any configuration: its includes are textual only",
+        "what": "tools/preview/sub/helper.cpp"
+      },
+      {
+        "reason": "tracked source claimed by no target in any declared configuration (may be platform-only)",
+        "what": "tools/preview/sub/helper.cpp"
+      }
+    ],
+    "scope": {
+      "exclude": [
+        "binary content (binary)",
+        "git submodules (submodule)",
+        "symlinks (symlink)",
+        "tracked files not readable on disk (unreadable)"
+      ],
+      "include": [
+        "every tracked file"
+      ],
+      "resolution": "build"
+    },
+    "version": "0.1.0"
+  },
+  "edges": [
+    {
+      "count": 1,
+      "dst": "file:core/core.h",
+      "evidence": [
+        {
+          "line": 3,
+          "path": "tools/preview/both.cpp",
+          "resolution": "build",
+          "type": "site"
+        }
+      ],
+      "id": "e:22d1130ee90d0598",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/both.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:tools/preview/local.h",
+      "evidence": [
+        {
+          "line": 1,
+          "path": "tools/preview/main.cpp",
+          "resolution": "exact",
+          "type": "site"
+        }
+      ],
+      "id": "e:30f8732055417759",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:tools/preview/inner/inner_inc/inner_only.h",
+      "evidence": [
+        {
+          "from": "tools/preview/inner/CMakeLists.txt",
+          "line": 1,
+          "path": "tools/preview/inner/inner.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:3130567c308fc6e8",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/inner/inner.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:${build}/tools/preview/generated/page.h",
+      "evidence": [
+        {
+          "from": "tools/preview/CMakeLists.txt",
+          "line": 1,
+          "path": "tools/preview/sub/helper.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:449a41e676515099",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/sub/helper.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:tools/preview/both.cpp",
+      "evidence": [
+        {
+          "key": "target core sources (defined at line 6)",
+          "path": "CMakeLists.txt",
+          "resolution": "build",
+          "type": "config"
+        }
+      ],
+      "id": "e:6977bcf1eac9096f",
+      "kind": "builds",
+      "provenance": "config",
+      "src": "target:core"
+    },
+    {
+      "count": 1,
+      "dst": "miss:page.h",
+      "evidence": [
+        {
+          "line": 3,
+          "path": "core/core.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:92033c8f08e9d4a1",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:core/core.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:tools/preview/local.h",
+      "evidence": [
+        {
+          "from": "tools/preview/CMakeLists.txt",
+          "line": 2,
+          "path": "tools/preview/sub/helper.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:95a2d0c13c18beba",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/sub/helper.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:core/core.cpp",
+      "evidence": [
+        {
+          "key": "target core sources (defined at line 6)",
+          "path": "CMakeLists.txt",
+          "resolution": "build",
+          "type": "config"
+        }
+      ],
+      "id": "e:989958b856d4a46a",
+      "kind": "builds",
+      "provenance": "config",
+      "src": "target:core"
+    },
+    {
+      "count": 1,
+      "dst": "miss:stamp.h",
+      "evidence": [
+        {
+          "line": 5,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:9ca3198939e953c9",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:mac_only.h",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:a2792e9bc620da0e",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "ext:python-std",
+      "evidence": [
+        {
+          "line": 1,
+          "path": "tools/preview/gen_page.py",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:a7ba42242bf28740",
+      "kind": "import",
+      "provenance": "static",
+      "src": "file:tools/preview/gen_page.py"
+    },
+    {
+      "count": 1,
+      "dst": "miss:shared_util.h",
+      "evidence": [
+        {
+          "line": 2,
+          "path": "tools/preview/inner/inner.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:aa2885f6ef59d404",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/inner/inner.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:sdk_only.h",
+      "evidence": [
+        {
+          "line": 6,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:af27383307163474",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:core/core.h",
+      "evidence": [
+        {
+          "line": 1,
+          "path": "core/core.cpp",
+          "resolution": "exact",
+          "type": "site"
+        }
+      ],
+      "id": "e:bfdd127c23566cbf",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:core/core.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:s2.h",
+      "evidence": [
+        {
+          "line": 9,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:c1b116b9759fe30c",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:lib/lib.cpp",
+      "evidence": [
+        {
+          "key": "target lib sources (defined at line 3)",
+          "path": "lib/CMakeLists.txt",
+          "resolution": "build",
+          "type": "config"
+        }
+      ],
+      "id": "e:c1d9a9f434d42fd0",
+      "kind": "builds",
+      "provenance": "config",
+      "src": "target:lib"
+    },
+    {
+      "count": 1,
+      "dst": "miss:shared_util.h",
+      "evidence": [
+        {
+          "line": 2,
+          "path": "tools/preview/both.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:c98fbc53c6b2d277",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/both.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:after.h",
+      "evidence": [
+        {
+          "line": 10,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:c9e2cc097aa63e90",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:${build}/tools/preview/generated/page.h",
+      "evidence": [
+        {
+          "from": "tools/preview/CMakeLists.txt",
+          "line": 3,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:da5cd77c4fa6cd24",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "file:shared/shared_util.h",
+      "evidence": [
+        {
+          "from": "tools/preview/CMakeLists.txt",
+          "line": 2,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:e18f00dd0e458d07",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:${build}/tools/preview/generated/bank.inc",
+      "evidence": [
+        {
+          "from": "tools/preview/CMakeLists.txt",
+          "line": 4,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:f8911d63f27d8d44",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:wrapper_only.h",
+      "evidence": [
+        {
+          "line": 8,
+          "path": "tools/preview/main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:ff651b77f61ebade",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:tools/preview/main.cpp"
+    }
+  ],
+  "nodes": [
+    {
+      "hash": "none",
+      "id": "ext:python-std",
+      "kind": "external",
+      "path": "python-std"
+    },
+    {
+      "hash": "sha256:0a6a0263d71d5889bf2fe8e852124cd4568f7183c758e2ab6e0a1e1063905fba",
+      "id": "file:CMakeLists.txt",
+      "kind": "file",
+      "lang": "cmake",
+      "loc": 14,
+      "path": "CMakeLists.txt",
+      "role": "build",
+      "roleRule": "default:path/build"
+    },
+    {
+      "hash": "sha256:4811c50be36a915d6bf5949b742c1dec43a88eeecd7cdec5bd9099c78e425979",
+      "id": "file:README.md",
+      "kind": "file",
+      "lang": "markdown",
+      "loc": 3,
+      "path": "README.md",
+      "role": "doc",
+      "roleRule": "default:path/doc-ext"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:after_return/after.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "after_return/after.h"
+    },
+    {
+      "hash": "sha256:d096b2d54dd0a4f9da172d6fbc85dfa41cbba2589b17dcb5837c5cdde01fd679",
+      "id": "file:core/core.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 4,
+      "path": "core/core.cpp"
+    },
+    {
+      "hash": "sha256:74ed89754c69ab0fc07f715ca4019f093d4b2a9fc417a4d18e1c56cbddec1a77",
+      "id": "file:core/core.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 2,
+      "path": "core/core.h"
+    },
+    {
+      "hash": "sha256:b02fa7df993029b5cdd386bc5483d41a9b449f325d98671e678ad46d17e82bcc",
+      "id": "file:lib/CMakeLists.txt",
+      "kind": "file",
+      "lang": "cmake",
+      "loc": 4,
+      "path": "lib/CMakeLists.txt",
+      "role": "build",
+      "roleRule": "default:path/build"
+    },
+    {
+      "hash": "sha256:becc669f5cb735e10b32be87146be00f2e9d5d5ad1a371c60912fa446d78d1d1",
+      "id": "file:lib/lib.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "lib/lib.cpp",
+      "role": "product",
+      "roleRule": "default:path/source-dir"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:mac/mac_only.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "mac/mac_only.h"
+    },
+    {
+      "hash": "sha256:189f456b9f30640eb097a8a411ebd079c0eb6db5e49a36a27ee2412ca6af119a",
+      "id": "file:shared/shared_util.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 2,
+      "path": "shared/shared_util.h"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:shared2/s2.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "shared2/s2.h"
+    },
+    {
+      "hash": "sha256:8d621051b73331ef8658aec16593ff5ada9e87e43aa0a720693a00f44cb3a1a8",
+      "id": "file:tools/notaproject/CMakeLists.txt",
+      "kind": "file",
+      "lang": "cmake",
+      "loc": 2,
+      "path": "tools/notaproject/CMakeLists.txt",
+      "role": "build",
+      "roleRule": "default:path/build"
+    },
+    {
+      "hash": "sha256:646dde5290b1fec0c14dca36a8e018a0108f01e734d1505bdc4bc25bb19f67c8",
+      "id": "file:tools/preview/CMakeLists.txt",
+      "kind": "file",
+      "lang": "cmake",
+      "loc": 63,
+      "path": "tools/preview/CMakeLists.txt",
+      "role": "build",
+      "roleRule": "default:path/build"
+    },
+    {
+      "hash": "sha256:a83db92e284adc0bae089bc0970cf1b24af3d632f362973a2c75d3a74ddf2d20",
+      "id": "file:tools/preview/both.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 3,
+      "path": "tools/preview/both.cpp",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:tools/preview/checked_in.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "tools/preview/checked_in.h",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:27f820aaabbb5a192983d1ceeeff186e4fd5dc57bf641bb79531abbd44118d75",
+      "id": "file:tools/preview/gen_page.py",
+      "kind": "file",
+      "lang": "python",
+      "loc": 2,
+      "path": "tools/preview/gen_page.py",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:58608cb8dbe5171cbbd45ac199a379179b2db41540526c877505d0a97b1a80a4",
+      "id": "file:tools/preview/helpers.cmake",
+      "kind": "file",
+      "lang": "cmake",
+      "loc": 2,
+      "path": "tools/preview/helpers.cmake",
+      "role": "build",
+      "roleRule": "default:path/build"
+    },
+    {
+      "hash": "sha256:97e607fc24f33612ee99f7a0adb363da711801b45013cd3968d401e7e7f4d336",
+      "id": "file:tools/preview/inner/CMakeLists.txt",
+      "kind": "file",
+      "lang": "cmake",
+      "loc": 4,
+      "path": "tools/preview/inner/CMakeLists.txt",
+      "role": "build",
+      "roleRule": "default:path/build"
+    },
+    {
+      "hash": "sha256:92d40cfde3a444372b82a3a69459ea3093bdef8bf5a8844b22bd30c82d4f3023",
+      "id": "file:tools/preview/inner/inner.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 2,
+      "path": "tools/preview/inner/inner.cpp",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:tools/preview/inner/inner_inc/inner_only.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "tools/preview/inner/inner_inc/inner_only.h",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:tools/preview/local.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "tools/preview/local.h",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:9d9df4c09d09dc5016a084e0fc0f2b5435ae576ca09624c0f2fec4961231ed03",
+      "id": "file:tools/preview/main.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 11,
+      "path": "tools/preview/main.cpp",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:tools/preview/sdk/sdk_only.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "tools/preview/sdk/sdk_only.h",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:76b6aecb389794d885b83c58931da96e2eda7cd5dfa197307aacf3700d6c35bb",
+      "id": "file:tools/preview/sub/helper.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 2,
+      "path": "tools/preview/sub/helper.cpp",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "sha256:b3adf106d95b8934f690943f2921308b90be5b766c4c8ba250c792de56400201",
+      "id": "file:tools/preview/wrapper/include/wrapper_only.h",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "tools/preview/wrapper/include/wrapper_only.h",
+      "role": "tool",
+      "roleRule": "default:path/tools-dir"
+    },
+    {
+      "hash": "none",
+      "id": "miss:${build}/root_gen/stamp.h",
+      "kind": "missing",
+      "missing": {
+        "note": "a build output (the build lists it as generated)",
+        "reason": "generated"
+      },
+      "path": "${build}/root_gen/stamp.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:${build}/tools/preview/generated/bank.inc",
+      "kind": "missing",
+      "missing": {
+        "note": "an OUTPUT of add_custom_command at tools/preview/CMakeLists.txt line 16, read as text (a CMake project the root configure does not reach)",
+        "reason": "generated"
+      },
+      "path": "${build}/tools/preview/generated/bank.inc"
+    },
+    {
+      "hash": "none",
+      "id": "miss:${build}/tools/preview/generated/page.h",
+      "kind": "missing",
+      "missing": {
+        "note": "an OUTPUT of add_custom_command at tools/preview/CMakeLists.txt line 12, read as text (a CMake project the root configure does not reach)",
+        "reason": "generated"
+      },
+      "path": "${build}/tools/preview/generated/page.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:${build}/tools/preview/stamp.h",
+      "kind": "missing",
+      "missing": {
+        "note": "an OUTPUT of add_custom_command at tools/preview/CMakeLists.txt line 21, read as text (a CMake project the root configure does not reach)",
+        "reason": "generated"
+      },
+      "path": "${build}/tools/preview/stamp.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:${external}/outside_out.h",
+      "kind": "missing",
+      "missing": {
+        "note": "an OUTPUT of add_custom_command at tools/preview/CMakeLists.txt line 53, read as text (a CMake project the root configure does not reach), outside the repo",
+        "reason": "external"
+      },
+      "path": "${external}/outside_out.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:after.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+        "reason": "unknown"
+      },
+      "path": "after.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:mac_only.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+        "reason": "unknown"
+      },
+      "path": "mac_only.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:page.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on any include path",
+        "reason": "unknown"
+      },
+      "path": "page.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:s2.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+        "reason": "unknown"
+      },
+      "path": "s2.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:sdk_only.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+        "reason": "unknown"
+      },
+      "path": "sdk_only.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:shared_util.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on any include path",
+        "reason": "unknown"
+      },
+      "path": "shared_util.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:stamp.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+        "reason": "unknown"
+      },
+      "path": "stamp.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:wrapper_only.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+        "reason": "unknown"
+      },
+      "path": "wrapper_only.h"
+    },
+    {
+      "hash": "none",
+      "id": "target:core",
+      "kind": "target",
+      "path": "core",
+      "targetType": "STATIC_LIBRARY"
+    },
+    {
+      "hash": "none",
+      "id": "target:lib",
+      "kind": "target",
+      "path": "lib",
+      "targetType": "STATIC_LIBRARY"
+    }
+  ],
+  "schema": "loupe.graph/0.3.3",
+  "source": {
+    "commit": "pinned-by-test",
+    "commitTime": "pinned-by-test",
+    "dirty": false,
+    "repo": "pinned-by-test"
+  }
+}

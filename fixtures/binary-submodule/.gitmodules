@@ -1,0 +1,3 @@
+[submodule "libs/sdk"]
+	path = libs/sdk
+	url = https://example.invalid/sdk.git

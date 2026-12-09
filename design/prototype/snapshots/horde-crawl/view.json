@@ -6,10 +6,10 @@
   "elements": [],
   "exemptions": [],
   "graph": {
-    "hash": "sha256:8d993751fa2d6489d45db7c2f40904f1d424c2e488069ddb4e431bcb082365cf"
+    "hash": "sha256:c82a789f607378282292746a18f28f35ae4deca714088ab1a0a8fcc2b4df3ae6"
   },
   "overlay": {
-    "hash": "sha256:14d56cb8bde271c3e71e724e9e6f08b9a5808e1d9f85bbac3de78ea234967f37"
+    "hash": "sha256:60d580d70a5de29369d52065a43e7bdee4916309a06e0e6cc8d2feba5a230847"
   },
   "schema": "loupe.view/0.2",
   "settings": {

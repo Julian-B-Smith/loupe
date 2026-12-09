@@ -82,6 +82,14 @@
         "what": "docs/design/logo/text_distortion.hpp"
       },
       {
+        "reason": "a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic",
+        "what": "engine2/CMakeLists.txt"
+      },
+      {
+        "reason": "add_subdirectory(): the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
+        "what": "engine2/CMakeLists.txt:48"
+      },
+      {
         "reason": "in no compile of any configuration: its includes are textual only",
         "what": "engine2/core/api/engine.cpp"
       },
@@ -540,9 +548,10 @@
       "dst": "file:engine2/core/api/engine.h",
       "evidence": [
         {
+          "from": "engine2/CMakeLists.txt",
           "line": 2,
           "path": "engine2/core/api/engine.cpp",
-          "resolution": "search",
+          "resolution": "syntactic",
           "type": "site"
         }
       ],
@@ -16346,9 +16355,10 @@
       "dst": "file:engine2/tests/suite.h",
       "evidence": [
         {
+          "from": "engine2/CMakeLists.txt",
           "line": 3,
           "path": "engine2/tests/controls/failing_item.cpp",
-          "resolution": "search",
+          "resolution": "syntactic",
           "type": "site"
         }
       ],
@@ -60866,7 +60876,7 @@
       "targetType": "EXECUTABLE"
     }
   ],
-  "schema": "loupe.graph/0.3.2",
+  "schema": "loupe.graph/0.3.3",
   "source": {
     "commit": "d412a28b03976135a403f5b4d4555574659941e5",
     "commitTime": "2026-10-18T03:00:45-04:00",

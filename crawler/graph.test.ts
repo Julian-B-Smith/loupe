@@ -10,7 +10,7 @@ import { check as loupeCheck } from '../tools/loupe-check.mjs';
 import { buildLayer } from './build.ts';
 import { syntaxLayer } from './syntax.ts';
 import { emitGraph, repoNameOf } from './graph.ts';
-import { conformance } from './conformance.ts';
+import { conformance, resolutionRank } from './conformance.ts';
 import { langLayer } from './langs.ts';
 import { assignRoles, guiBridge, readRoleConfig } from './dialect.ts';
 import { indexSnapshot } from '../design/prototype/snapshot.js';
@@ -62,6 +62,62 @@ check('via reaches the graph (0.3.1)', JSON.stringify(G.edges.find((e: any) => e
 // The testbench copy of this crawl must stay what the crawler makes, or the testbench shows a stale crawler (critic).
 check('the testbench snapshot cmake-basic-crawl equals the crawler\'s output (regenerate: node crawler/cli.ts crawl fixtures/cmake-basic --out design/prototype/snapshots/cmake-basic-crawl)',
   unsourced(readFileSync('design/prototype/snapshots/cmake-basic-crawl/graph.json', 'utf8')) === g);
+// ---- a CMake project the root configure does not reach, read as text (Q-046 criterion 1; critic rework 2026-12-09)
+{
+  const UF = 'fixtures/cmake-unreached', UG = 'fixtures/cmake-unreached.graph.golden.json';
+  const ub = buildLayer(UF).facts, us = await syntaxLayer(UF, ub), snap = emitGraph(UF, ub, us);
+  const ug = unsourced(snap.graph);
+  check('unreached: two runs give byte-identical graphs', JSON.stringify(snap) === JSON.stringify(emitGraph(UF, ub, us)));
+  if (process.argv.includes('--update')) { writeFileSync(UG, ug); console.log(`wrote ${UG}`); }
+  check('unreached: the graph equals the committed golden (source block aside)', ug === readFileSync(UG, 'utf8'));
+  const t = mkdtempSync(join(tmpdir(), 'loupe-graph-'));
+  try {
+    write(join(t, 'snap'), snap);
+    const r = loupeCheck(join(t, 'snap'), { schemaDir: SCHEMA });
+    check(`unreached: loupe-check passes with schema validation (${r.errors.slice(0, 2).join(' | ') || 'clean'})`, r.errors.length === 0 && !r.notes.some((n: string) => /skipped/.test(n)));
+    // Plants on the emitted graph: `from` is only for syntactic sites, and a 0.3.2 graph may not carry it.
+    const G0 = JSON.parse(snap.graph), site = (G: any) => G.edges.flatMap((e: any) => e.evidence).find((x: any) => x.from);
+    const planted = (f: (G: any) => void) => { const G = JSON.parse(snap.graph); f(G); write(join(t, 'p'), { ...snap, graph: canonicalGraph(G) }); return loupeCheck(join(t, 'p'), { schemaDir: SCHEMA }).errors; };
+    check('plant: `from` on a site that is not syntactic is refused by the schema', planted((G) => { site(G).resolution = 'exact'; }).some((e: string) => /^S1|schema/.test(e)));
+    check('plant: `from` in a graph declaring 0.3.2 is refused by the schema', planted((G) => { G.schema = 'loupe.graph/0.3.2'; }).some((e: string) => /^S1|schema/.test(e)));
+    check('the planted graphs start from one with `from` on a site', !!site(G0));
+  } finally { rmSync(t, { recursive: true, force: true }); }
+  const UG2 = JSON.parse(snap.graph), node = (id: string) => UG2.nodes.find((n: any) => n.id === id);
+  check('crawls emit loupe.graph/0.3.3', UG2.schema === 'loupe.graph/0.3.3');
+  const outs = ['${build}/tools/preview/generated/bank.inc', '${build}/tools/preview/generated/page.h', '${build}/tools/preview/stamp.h'];
+  check('every text-read OUTPUT is a generated missing node naming its CMakeLists and line', outs.every((o) => node('miss:' + o)?.missing.reason === 'generated' && /^an OUTPUT of add_custom_command at tools\/preview\/CMakeLists\.txt line \d+/.test(node('miss:' + o)?.missing.note)));
+  check('a text-read OUTPUT that is a tracked file is that file: no second, miss: node (critic M2)', !!node('file:tools/preview/checked_in.h') && !node('miss:tools/preview/checked_in.h'));
+  check('a text-read OUTPUT outside the repo is external, naming its CMakeLists', node('miss:${external}/outside_out.h')?.missing.reason === 'external' && /tools\/preview\/CMakeLists\.txt line 53/.test(node('miss:${external}/outside_out.h')?.missing.note));
+  const e = UG2.edges.find((x: any) => x.kind === 'include' && x.src === 'file:tools/preview/main.cpp' && x.dst === 'file:shared/shared_util.h');
+  check('the resolved include is a static edge whose one site says syntactic, from the CMakeLists', e?.provenance === 'static' && e.count === 1 && e.evidence.length === 1
+    && e.evidence[0].resolution === 'syntactic' && e.evidence[0].from === 'tools/preview/CMakeLists.txt');
+  check('the generated miss reached through a text-read dir carries `from` too', UG2.edges.find((x: any) => x.src === 'file:tools/preview/main.cpp' && x.dst === 'miss:${build}/tools/preview/generated/page.h')?.evidence[0].from === 'tools/preview/CMakeLists.txt');
+  check('the innermost project names itself in `from`', UG2.edges.find((x: any) => x.src === 'file:tools/preview/inner/inner.cpp' && x.dst === 'file:tools/preview/inner/inner_inc/inner_only.h')?.evidence[0].from === 'tools/preview/inner/CMakeLists.txt');
+  check('`from` only on syntactic sites, and no per-site notEvaluated entry any more', UG2.edges.every((x: any) => x.evidence.every((v: any) => !v.from || v.resolution === 'syntactic'))
+    && !UG2.crawler.notEvaluated.some((n: any) => /^include ".*" resolved/.test(n.reason)));
+  check('the project and every path it could not expand are listed', UG2.crawler.notEvaluated.some((n: any) => n.what === 'tools/preview/CMakeLists.txt' && /does not reach/.test(n.reason))
+    && ub.unreached.flatMap((u: any) => u.notEvaluated).every((x: any) => UG2.crawler.notEvaluated.some((n: any) => n.what === x.what && n.reason === x.reason)));
+}
+// ---- tracked binaries and .gitmodules submodules (Q-046 criterion 2): a fixture golden
+{
+  const BF = 'fixtures/binary-submodule', BG = 'fixtures/binary-submodule.graph.golden.json';
+  const bb = buildLayer(BF).facts, bs = await syntaxLayer(BF, bb), snap = emitGraph(BF, bb, bs), bg = unsourced(snap.graph);
+  if (process.argv.includes('--update')) { writeFileSync(BG, bg); console.log(`wrote ${BG}`); }
+  check('binary-submodule: the graph equals the committed golden (source block aside)', bg === readFileSync(BG, 'utf8'));
+  const t = mkdtempSync(join(tmpdir(), 'loupe-graph-'));
+  try { write(join(t, 'snap'), snap); const r = loupeCheck(join(t, 'snap'), { schemaDir: SCHEMA }); check(`binary-submodule: loupe-check passes with schema validation (${r.errors.slice(0, 2).join(' | ') || 'clean'})`, r.errors.length === 0 && !r.notes.some((n: string) => /skipped/.test(n))); }
+  finally { rmSync(t, { recursive: true, force: true }); }
+  const B = JSON.parse(snap.graph), M = (id: string) => B.nodes.find((n: any) => n.id === id)?.missing;
+  check('a tracked binary the code names is `binary`, not `unknown`', M('miss:web/logo.png')?.reason === 'binary' && B.edges.some((e: any) => e.src === 'file:web/index.html' && e.dst === 'miss:web/logo.png'));
+  check('an include inside a .gitmodules submodule path is external, the note naming the submodule', ['miss:libs/sdk/sdk.h', 'miss:libs/sdk/include/sdk_more.h'].every((id) => M(id)?.reason === 'external' && M(id)?.note === 'inside the submodule libs/sdk (not crawled)'));
+  check('a header nowhere stays unknown', M('miss:missing_here.h')?.reason === 'unknown');
+}
+{ // conformance: a syntactic site with `from` ranks above search, below build; plain syntactic stays the weakest
+  const r = (resolution: string, from?: string) => resolutionRank({ resolution, ...(from ? { from } : {}) });
+  check('conformance rank: syntactic < search < syntactic with `from` < build < compile-db < exact',
+    r('syntactic') < r('search') && r('search') < r('syntactic', 'p/CMakeLists.txt') && r('syntactic', 'p/CMakeLists.txt') < r('build') && r('build') < r('compile-db') && r('compile-db') < r('exact'));
+}
+
 // ---- Python, JS, HTML, shell (Q-023): one check per rule on the fixture
 {
   const has = (kind: string, src: string, dst: string, res?: string) => G.edges.some((e: any) => e.kind === kind && e.src === 'file:' + src && e.dst === dst && (!res || e.evidence.every((x: any) => x.resolution === res)));
@@ -138,6 +194,13 @@ function commitAll(t: string) {
   execFileSync('git', ['-C', t, 'commit', '-q', '--no-gpg-sign', '-m', 'test'], { env: GIT_ENV });
 }
 const noBuild = { configurations: [{ name: 'default', args: [] }], declared: false, membership: [], unclaimedSources: [], perConfiguration: [{ name: 'default', targets: [], customCommands: [] }] };
+{ // M2 in the graph: an ambiguous text-read include is a notEvaluated entry naming every candidate, and an unknown miss
+  const F: any = { ...noBuild, configurations: [{ name: 'default', args: [] }], unreached: [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/a', line: 2 }, { path: 'p/b', line: 2 }], outputs: [], notEvaluated: [] }] };
+  const g = await crawlTree({ 'p/CMakeLists.txt': 'project(p)\ninclude_directories(a b)\n', 'p/m.cpp': '#include "x.h"\n', 'p/a/x.h': '', 'p/b/x.h': '' }, F);
+  check('M2: an ambiguous include is listed with both candidates and resolves to an unknown miss',
+    g.crawler.notEvaluated.some((n: any) => n.what === 'p/m.cpp:1' && /^ambiguous: include "x.h" .* \(p\/a\/x\.h, p\/b\/x\.h\): resolved to none$/.test(n.reason))
+    && g.nodes.find((n: any) => n.id === 'miss:x.h')?.missing.reason === 'unknown');
+}
 {
   const g2 = await crawlTree({ 'a.cpp': '#define H "x.h"\n#include H\n', 'docs/n.md': '# n\n', 'img.png': Buffer.from([0x89, 0x50, 0, 0, 1]) }, noBuild);
   const inv = g2.crawler.inventory;
@@ -413,7 +476,7 @@ const noBuild = { configurations: [{ name: 'default', args: [] }], declared: fal
       M('miss:foundations/note.h')?.reason === 'sibling' && M('miss:pluginterfaces/x.h')?.reason === 'unknown');
     check('one missing path named by an angle and a quoted include stays unknown: unknown wins the merge (critic M3)', M('miss:lib/one.h')?.reason === 'unknown');
     const blob = g.edges.find((e: any) => e.src === 'file:tools/blob.py');
-    check('a sibling prefix never relabels a tracked binary: it is there, counted, not "a sibling repo"', !!blob && M(blob.dst)?.reason !== 'sibling');
+    check('a sibling prefix never relabels a tracked binary: it is there, counted, `binary` (0.3.3), not "a sibling repo"', !!blob && M(blob.dst)?.reason === 'binary');
     check('config: a prefix that matched nothing is said, so a stale config shows', g.crawler.notEvaluated.some((x: any) => /siblings prefix stale\/ matched no missing file/.test(x.reason)));
     check('a header the fetched sources do not have stays unknown: a typo is never taken for an SDK header (critic M2)', M('miss:nowhere.h')?.reason === 'unknown');
   } finally { rmSync(t, { recursive: true, force: true }); }

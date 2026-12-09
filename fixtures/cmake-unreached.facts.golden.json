@@ -1,0 +1,248 @@
+{
+  "configurations": [
+    {
+      "args": [],
+      "buildType": null,
+      "name": "default"
+    }
+  ],
+  "declared": false,
+  "membership": [
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
+      "source": "core/core.cpp",
+      "target": "core"
+    },
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
+      "source": "lib/lib.cpp",
+      "target": "lib"
+    },
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
+      "source": "tools/preview/both.cpp",
+      "target": "core"
+    }
+  ],
+  "notes": [],
+  "perConfiguration": [
+    {
+      "args": [],
+      "buildType": null,
+      "customCommands": [
+        {
+          "byproducts": [],
+          "command": "add_custom_command",
+          "commands": [
+            [
+              "${external}/cmake",
+              "-E",
+              "touch",
+              "${build}/root_gen/stamp.h"
+            ]
+          ],
+          "depends": [],
+          "file": "CMakeLists.txt",
+          "line": 14,
+          "outputs": [
+            "${build}/root_gen/stamp.h"
+          ],
+          "stage": null,
+          "target": null
+        }
+      ],
+      "fetched": [],
+      "name": "default",
+      "targets": [
+        {
+          "compileGroups": [
+            {
+              "defines": [],
+              "includes": [
+                "core"
+              ],
+              "language": "CXX",
+              "sources": [
+                "core/core.cpp",
+                "tools/preview/both.cpp"
+              ]
+            }
+          ],
+          "definedIn": {
+            "file": "CMakeLists.txt",
+            "line": 6
+          },
+          "dependencies": [],
+          "name": "core",
+          "sources": [
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "core/core.cpp"
+            },
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "tools/preview/both.cpp"
+            }
+          ],
+          "type": "STATIC_LIBRARY"
+        },
+        {
+          "compileGroups": [
+            {
+              "defines": [],
+              "includes": [
+                "${build}/should_not_appear"
+              ],
+              "language": "CXX",
+              "sources": [
+                "lib/lib.cpp"
+              ]
+            }
+          ],
+          "definedIn": {
+            "file": "lib/CMakeLists.txt",
+            "line": 3
+          },
+          "dependencies": [],
+          "name": "lib",
+          "sources": [
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "lib/lib.cpp"
+            }
+          ],
+          "type": "STATIC_LIBRARY"
+        }
+      ]
+    }
+  ],
+  "schema": "loupe.buildfacts/0.0-internal",
+  "unclaimedSources": [
+    "tools/preview/inner/inner.cpp",
+    "tools/preview/main.cpp",
+    "tools/preview/sub/helper.cpp"
+  ],
+  "unreached": [
+    {
+      "dir": "tools/preview",
+      "file": "tools/preview/CMakeLists.txt",
+      "includeDirs": [
+        {
+          "line": 27,
+          "path": "${build}/tools/preview/generated"
+        },
+        {
+          "line": 27,
+          "path": "tools/preview"
+        },
+        {
+          "line": 27,
+          "path": "shared"
+        },
+        {
+          "line": 35,
+          "path": "${external}/outside"
+        }
+      ],
+      "notEvaluated": [
+        {
+          "reason": "set(SHARED_DIR ... CACHE): its default is used; a -D on the command line would replace it",
+          "what": "tools/preview/CMakeLists.txt:9"
+        },
+        {
+          "reason": "target_include_directories: $ENV{SDK_SUFFIX} cannot be expanded (an environment variable, not text): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:30"
+        },
+        {
+          "reason": "target_include_directories: ${WRAPPER} cannot be expanded (set or changed inside if() at line 23): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:30"
+        },
+        {
+          "reason": "set(EXTRA_DIR ... CACHE): its default is used; a -D on the command line would replace it",
+          "what": "tools/preview/CMakeLists.txt:32"
+        },
+        {
+          "reason": "include_directories: ${EXTRA_DIR} cannot be expanded (an empty value, which the command line is meant to fill): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:33"
+        },
+        {
+          "reason": "target_include_directories inside if() at line 37: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): the whole command dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:38"
+        },
+        {
+          "reason": "target_include_directories: ${SHARED2} cannot be expanded (may be changed by point_elsewhere() called at line 46 (defined at line 42)): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:47"
+        },
+        {
+          "reason": "include(): the CMake file it reads is not followed: variables it sets and commands it defines are not seen",
+          "what": "tools/preview/CMakeLists.txt:49"
+        },
+        {
+          "reason": "add_subdirectory(): the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
+          "what": "tools/preview/CMakeLists.txt:50"
+        },
+        {
+          "reason": "target_include_directories inside function() at line 55: runs only when called, not read",
+          "what": "tools/preview/CMakeLists.txt:56"
+        },
+        {
+          "reason": "execute_process(): makes files in the build tree at configure time, not read",
+          "what": "tools/preview/CMakeLists.txt:59"
+        },
+        {
+          "reason": "file(COPY): makes files in the build tree at configure time, not read",
+          "what": "tools/preview/CMakeLists.txt:60"
+        }
+      ],
+      "outputs": [
+        {
+          "line": 16,
+          "path": "${build}/tools/preview/generated/bank.inc"
+        },
+        {
+          "line": 12,
+          "path": "${build}/tools/preview/generated/page.h"
+        },
+        {
+          "line": 21,
+          "path": "${build}/tools/preview/stamp.h"
+        },
+        {
+          "line": 53,
+          "path": "${external}/outside_out.h"
+        },
+        {
+          "line": 52,
+          "path": "tools/preview/checked_in.h"
+        }
+      ]
+    },
+    {
+      "dir": "tools/preview/inner",
+      "file": "tools/preview/inner/CMakeLists.txt",
+      "includeDirs": [
+        {
+          "line": 4,
+          "path": "tools/preview/inner/inner_inc"
+        }
+      ],
+      "notEvaluated": [],
+      "outputs": []
+    }
+  ]
+}

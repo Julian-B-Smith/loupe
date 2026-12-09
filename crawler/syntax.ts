@@ -34,17 +34,20 @@ import { join, posix, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Parser, Language } from 'web-tree-sitter';
 
-type Ctx = { key: string; config: string; includes: string[]; root: string | null };
+// `listfile`/`outputs`: a context read as text from a CMake project the root configure does not reach (Q-046), never a
+// real compile: its resolutions are `syntactic` and name the CMakeLists.txt, and its build dirs hold only its own outputs.
+type Ctx = { key: string; config: string; includes: string[]; root: string | null; listfile?: string; outputs?: Set<string> };
 type BuildFacts = {
   configurations: { name: string }[];
   membership: { source: string; target: string; generated: boolean; configs: string[] }[];
   perConfiguration: { name: string; targets: { name: string; sources: { path: string }[];
     compileGroups: { includes: string[]; sources: string[] }[] }[];
     customCommands: { outputs: string[]; byproducts: string[] }[]; fetched?: string[] }[];
+  unreached?: { file: string; dir: string; includeDirs: { path: string }[]; outputs: { path: string }[] }[];
 };
 export type Include = { from: string; line: number; directive: string; spelled: string; angle: boolean; guard?: string;
   to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown';
-  note?: string; configs?: string[]; via?: string[] };
+  note?: string; configs?: string[]; via?: string[]; listfile?: string };
 
 const GRAMMAR_DIR = join(dirname(fileURLToPath(import.meta.url)), 'grammars');
 // Read for includes. .inc is a fragment, .m/.mm Objective-C: no grammar parses them, the scanner reads them all.
@@ -205,7 +208,17 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   // crawl does not read, never "not found" (Q-025: 38 of HORDE's 47 unknowns were clap-wrapper and choc files).
   const subs = execFileSync('git', ['-C', repo, 'ls-files', '-s', '-z', '--', '.'], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().split('\0').filter(Boolean)
     .filter((l) => l.startsWith('160000 ')).map((l) => ({ path: l.slice(l.indexOf('\t') + 1), sha: l.split(' ')[1] })).sort((a, b) => by(a.path, b.path));
-  const subOf = (p: string) => subs.find((x) => p.startsWith(x.path + '/'));
+  // Plus every `path =` of the repo's .gitmodules, read as text (Q-046 criterion 2): a submodule declared there but not
+  // in the index (never added, or a fixture's stand-in) is still an outside repo, never "not found". No sha to name.
+  const declared: { path: string; sha: string | null }[] = [];
+  try {
+    for (const m of readFileSync(join(repo, '.gitmodules'), 'utf8').matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) {
+      const p = posix.normalize(m[1].replace(/\\/g, '/')).replace(/\/+$/, '');
+      if (!p.startsWith('../') && p !== '.' && !subs.some((x) => x.path === p) && !declared.some((x) => x.path === p)) declared.push({ path: p, sha: null });
+    }
+  } catch {} // no .gitmodules: nothing declared
+  const allSubs: { path: string; sha: string | null }[] = [...subs, ...declared].sort((a, b) => by(a.path, b.path));
+  const subOf = (p: string) => allSubs.find((x) => p.startsWith(x.path + '/'));
   const allConfigs = build.configurations.map((c) => c.name);
   const generatedOutputs = new Set<string>();
   for (const m of build.membership) if (m.generated) generatedOutputs.add(m.source);
@@ -213,6 +226,14 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   // Headers in sources the build fetched (build layer, listed during configure): found there, an include is external
   // and resolved by the build; not there, it stays unknown, so a typo is never taken for an SDK header (critic M2).
   const fetchedFiles = new Set<string>(build.perConfiguration.flatMap((pc) => pc.fetched || []));
+  // Unreached CMake projects (Q-046): one text-read context each, for the files in its directory tree that NO real
+  // compile or target fallback reaches (real configure facts always win). The innermost project owns a file. Its dirs
+  // are the union of every include dir the project names, in file order: which target compiles which file would need
+  // add_executable's source lists, loops and variables evaluated, so the per-target split is not attempted. The context
+  // is not spread to the headers it reaches (they keep their own contexts): only the project's own files use it.
+  const unreachedCtx = (build.unreached || []).map((u) => ({ dir: u.dir, ctx: { key: `(read as text) ${u.file}`, config: '', includes: u.includeDirs.map((d) => d.path), root: null,
+    listfile: u.file, outputs: new Set(u.outputs.map((o) => o.path)) } as Ctx })).sort((a, b) => b.dir.length - a.dir.length || by(a.dir, b.dir));
+  const textCtxOf = (f: string) => unreachedCtx.find((u) => f.startsWith(u.dir + '/'))?.ctx ?? null;
 
   // Roots: one context per (configuration, compiled source), with that compile group's include dirs. Fallbacks: a
   // listed but uncompiled file gets its target's include dirs, used only if no compile reaches it.
@@ -247,17 +268,19 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   for (const p of tracked) if (READ_EXT.test(p)) readFile(p);
 
   const relTo = (from: string, spelled: string) => posix.normalize(posix.join(posix.dirname(from), spelled));
-  const viaDirs = (spelled: string, dirs: string[], skip: string | null = null): string | null => {
+  // `own`: a text-read project's outputs. Its build dirs are looked in for those only, never the root's outputs.
+  const viaDirs = (spelled: string, dirs: string[], skip: string | null = null, own?: Set<string>): string | null => {
     for (const d of dirs) {
       if (d.startsWith('${external}')) continue; // outside the repo: not looked in
       const cand = posix.normalize(posix.join(d, spelled));
       if (cand.startsWith('../') || cand === skip) continue;
-      if (d.startsWith('${build}') ? generatedOutputs.has(cand) || fetchedFiles.has(cand) : trackedSet.has(cand)) return cand;
+      if (d.startsWith('${build}') ? (own ? own.has(cand) : generatedOutputs.has(cand) || fetchedFiles.has(cand)) : trackedSet.has(cand)) return cand;
     }
     return null;
   };
-  type One = { to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown'; note?: string };
+  type One = { to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown'; note?: string; listfile?: string };
   // One include in one context (or in none). Windows backslashes read as `/`; an absolute spelling is never looked up.
+  const ambiguous = new Map<string, { from: string; line: number; spelled: string; listfile: string; candidates: string[] }>();
   const resolveIn = (f: string, inc: RawInclude, c: Ctx | null): One => {
     const sp = posix.normalize(inc.spelled.replace(/\\/g, '/'));
     if (isAbs(inc.spelled)) return { to: 'miss:' + redact(inc.spelled), resolution: 'syntactic', missing: 'external' };
@@ -267,10 +290,25 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     if (!inc.angle && !next) { const r = relTo(f, sp); if (!r.startsWith('../') && trackedSet.has(r)) return { to: 'file:' + r, resolution: 'exact' }; }
     let dirs = c ? c.includes : [];
     if (next && c) { const at = dirs.findIndex((d) => posix.normalize(posix.join(d, sp)) === f); if (at >= 0) dirs = dirs.slice(at + 1); }
-    const hit = c ? viaDirs(sp, dirs, next ? f : null) : null;
+    // A text-read context's dirs are the union of every target's (their order is no search order), so a spelling two of
+    // them resolve to different files is ambiguous: it resolves to none, and is listed (critic M2). A real compile keeps
+    // its first hit, as its compiler does.
+    if (c && c.listfile) {
+      const all = [...new Set(dirs.map((d) => viaDirs(sp, [d], next ? f : null, c.outputs)).filter((x): x is string => !!x))];
+      if (all.length > 1) {
+        ambiguous.set(`${f}\u0000${inc.line}`, { from: f, line: inc.line, spelled: inc.spelled, listfile: c.listfile, candidates: all.sort(by) });
+        return { to: 'miss:' + sp, resolution: 'syntactic', missing: 'unknown', note: `ambiguous: the include dirs read as text from ${c.listfile} find it in several places (${all.sort(by).join(', ')})` };
+      }
+    }
+    const hit = c ? viaDirs(sp, dirs, next ? f : null, c.outputs) : null;
+    if (hit && c && c.listfile) return hit.startsWith('${build}')
+      ? { to: 'miss:' + hit, resolution: 'syntactic', missing: 'generated', listfile: c.listfile, note: `found through include dirs read as text from ${c.listfile}, a CMake project the root configure does not reach` }
+      : { to: 'file:' + hit, resolution: 'syntactic', listfile: c.listfile };
     if (hit && fetchedFiles.has(hit)) return { to: 'miss:' + hit, resolution: 'build', missing: 'external', note: 'in sources the build fetched (FetchContent): listed at configure, not read by the crawl' };
     if (hit) return { to: (hit.startsWith('${build}') ? 'miss:' : 'file:') + hit, resolution: 'build' };
-    const gen = [...generatedOutputs].filter((o) => o === sp || o.endsWith('/' + sp)).sort(by)[0];
+    // The by-name match against the ROOT's outputs is not for a text-read context (critic M4): its project has a build
+    // tree of its own, and a root header of the same name is never on its include path.
+    const gen = c && c.listfile ? undefined : [...generatedOutputs].filter((o) => o === sp || o.endsWith('/' + sp)).sort(by)[0];
     if (gen) return { to: 'miss:' + gen, resolution: 'syntactic', missing: 'generated' };
     if (!inc.angle) {
       // Q-025, in this order. (1) Next to the file or on a repo include dir, but inside a submodule: a pinned outside
@@ -279,20 +317,29 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
       const repoDirs = (c ? dirs : []).filter((d) => !d.startsWith('${'));
       const cands = [relTo(f, sp), ...repoDirs.map((d) => posix.normalize(posix.join(d, sp)))].filter((x) => !x.startsWith('../') && subOf(x));
       const out = (x: string) => subOf(x)!, checkedOut = (x: string) => existsSync(join(repo, out(x).path, '.git'));
-      const found = cands.find((x) => checkedOut(x) && existsSync(join(repo, x)));
+      const found = cands.find((x) => out(x).sha !== null && checkedOut(x) && existsSync(join(repo, x)));
       // Found next to the file: exact; found through a -I include dir the build gave: build (critic round 2, L4).
-      if (found) return { to: 'miss:' + found, resolution: found === cands[0] && found === relTo(f, sp) ? 'exact' : 'build', missing: 'external', note: `in submodule ${out(found).path} (pinned ${out(found).sha.slice(0, 12)}), which the crawl does not read` };
-      const unchecked = cands.find((x) => !checkedOut(x));
-      if (unchecked) return { to: 'miss:' + unchecked, resolution: 'syntactic', missing: 'external', note: `in submodule ${out(unchecked).path} (pinned ${out(unchecked).sha.slice(0, 12)}), not checked out: the file's existence is unchecked` };
+      // A submodule only .gitmodules declares has no pinned commit to name (and no own .git: never "found").
+      const declaredOnly = cands.find((x) => out(x).sha === null);
+      if (found) return { to: 'miss:' + found, resolution: found === cands[0] && found === relTo(f, sp) ? 'exact' : 'build', missing: 'external', note: `in submodule ${out(found).path} (pinned ${out(found).sha!.slice(0, 12)}), which the crawl does not read` };
+      const unchecked = cands.find((x) => !checkedOut(x) && out(x).sha !== null);
+      if (unchecked) return { to: 'miss:' + unchecked, resolution: 'syntactic', missing: 'external', note: `in submodule ${out(unchecked).path} (pinned ${out(unchecked).sha!.slice(0, 12)}), not checked out: the file's existence is unchecked` };
+      if (declaredOnly) return { to: 'miss:' + declaredOnly, resolution: 'syntactic', missing: 'external', note: `inside the submodule ${out(declaredOnly).path} (not crawled)` };
       // (2) A file no compile reaches has no include path: try the nearest parent directory that has the header, as a
       // -I of that directory would (engine2/tests/controls/x.cpp including "suite.h" finds engine2/tests/suite.h).
       // Resolution `search`: a guess about an include path no build states, worth auditing.
-      if (!c) for (let d = posix.dirname(posix.dirname(f)); ; d = posix.dirname(d)) {
+      if (!c || c.listfile) for (let d = posix.dirname(posix.dirname(f)); ; d = posix.dirname(d)) {
         const cand = posix.normalize(posix.join(d, sp));
         if (!cand.startsWith('../') && trackedSet.has(cand)) return { to: 'file:' + cand, resolution: 'search' };
         if (d === '.' || d === '') break;
       }
     }
+    // A text-read context's build-tree dirs hold more than the OUTPUTs it lists: execute_process(), file(COPY) and the
+    // like fill them at configure time (HORDE's choc-patched copy). Its miss says so instead of "on no include path"
+    // (critic H1); the reason stays unknown.
+    const bdirs = c && c.listfile ? dirs.filter((d) => d.startsWith('${build}')) : [];
+    if (!inc.angle && bdirs.length) return { to: 'miss:' + sp, resolution: 'syntactic', missing: 'unknown',
+      note: `not found next to the file or on the include dirs read as text from ${c!.listfile}; may be in ${bdirs.join(', ')}, filled at configure time, which the text read cannot see` };
     return { to: 'miss:' + sp, resolution: 'syntactic', missing: inc.angle ? 'external' : 'unknown' };
   };
 
@@ -328,11 +375,13 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   for (const [f, cs] of fallback) for (const c of cs) if (!reachedIn(f, c.config)) add(fb, f, c);
   spread(fb, fb, (f, c) => !reachedIn(f, c.config));
   const ctxOf = (f: string) => [...(reached.get(f) || []), ...(fb.get(f) || [])];
+  // The contexts an include of `f` is resolved in: the real ones; else its unreached project's text-read one; else none.
+  const resolveCtxs = (f: string): (Ctx | null)[] => { const cs = ctxOf(f); if (cs.length) return cs; const t = textCtxOf(f); return [t]; };
   // Reach: every tracked file any include resolves to is read, also from files no compile reaches (critic H3).
   for (let grew = true; grew;) {
     grew = false;
     for (const p of [...read.values()]) for (const inc of p.includes) if (!inc.computed)
-      for (const c of ctxOf(p.path).length ? ctxOf(p.path) : [null]) {
+      for (const c of resolveCtxs(p.path)) {
         const res = resolveIn(p.path, inc, c);
         if (res.to.startsWith('file:') && !read.has(res.to.slice(5))) { readFile(res.to.slice(5)); grew = true; }
       }
@@ -347,10 +396,10 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     for (const inc of p.includes) {
       if (inc.computed) { computed.push({ from: p.path, line: inc.line, text: redactText(inc.spelled), ...(inc.guard ? { guard: inc.guard } : {}) }); continue; }
       const groups = new Map<string, { one: One; configs: Set<string>; via: Set<string> }>();
-      for (const c of cs.length ? cs : [null]) {
+      for (const c of resolveCtxs(p.path)) {
         const one = resolveIn(p.path, inc, c), k = one.to + '\u0000' + one.resolution;
         const gr = groups.get(k) || { one, configs: new Set<string>(), via: new Set<string>() };
-        if (c) { gr.configs.add(c.config); if (one.resolution === 'build' && c.root && c.root !== p.path) gr.via.add(c.root); }
+        if (c && !c.listfile) { gr.configs.add(c.config); if (one.resolution === 'build' && c.root && c.root !== p.path) gr.via.add(c.root); }
         groups.set(k, gr);
       }
       for (const { one, configs, via } of groups.values()) {
@@ -359,6 +408,7 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
         if (inc.guard) e.guard = inc.guard;
         if (one.missing) e.missing = one.missing;
         if (one.note) e.note = one.note;
+        if (one.listfile) e.listfile = one.listfile;
         if (configs.size && configs.size < fileCfgs.size) e.configs = [...configs].sort(by);
         if (via.size) e.via = [...via].sort(by);
         includes.push(e);
@@ -381,6 +431,8 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     includes,
     computed,
     skipped: files.flatMap((p) => p.skipped.map((s) => ({ from: p.path, ...s }))),
+    // Only when there is one (Q-046 M2), so facts without one stay as they were.
+    ...(ambiguous.size ? { ambiguous: [...ambiguous.values()].sort((a, b) => by(a.from, b.from) || a.line - b.line) } : {}),
     problems: files.flatMap((p) => p.problems.map((s) => ({ from: p.path, ...s }))),
   };
 }

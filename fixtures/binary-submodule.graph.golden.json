@@ -1,0 +1,235 @@
+{
+  "crawler": {
+    "configurations": [
+      {
+        "args": [],
+        "name": "no-build"
+      }
+    ],
+    "dialect": {
+      "name": "none",
+      "version": "0"
+    },
+    "granularity": "file",
+    "inventory": {
+      "crawled": 5,
+      "excluded": [
+        {
+          "byExt": {
+            ".png": 1
+          },
+          "count": 1,
+          "reason": "binary"
+        }
+      ],
+      "files": 6
+    },
+    "languages": [
+      "cpp",
+      "html",
+      "markdown",
+      "text"
+    ],
+    "name": "loupe-crawler",
+    "notEvaluated": [
+      {
+        "reason": "no CMakeLists.txt at the repo root and no configuration declared: no build was run; files are read as tracked, with no build targets",
+        "what": "build"
+      },
+      {
+        "reason": "in no compile of any configuration: its includes are textual only",
+        "what": "main.cpp"
+      },
+      {
+        "reason": "tracked source claimed by no target in any declared configuration (may be platform-only)",
+        "what": "main.cpp"
+      },
+      {
+        "reason": "2 files match no role rule (defaults, graph, config)",
+        "what": "roles"
+      },
+      {
+        "reason": "in no compile of any configuration: its includes are textual only",
+        "what": "src/x.cpp"
+      },
+      {
+        "reason": "tracked source claimed by no target in any declared configuration (may be platform-only)",
+        "what": "src/x.cpp"
+      }
+    ],
+    "scope": {
+      "exclude": [
+        "binary content (binary)",
+        "git submodules (submodule)",
+        "symlinks (symlink)",
+        "tracked files not readable on disk (unreadable)"
+      ],
+      "include": [
+        "every tracked file"
+      ],
+      "resolution": "build"
+    },
+    "version": "0.1.0"
+  },
+  "edges": [
+    {
+      "count": 1,
+      "dst": "miss:libs/sdk/sdk.h",
+      "evidence": [
+        {
+          "line": 1,
+          "path": "main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:0d3f61f9ef82e0dd",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:main.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:libs/sdk/include/sdk_more.h",
+      "evidence": [
+        {
+          "line": 1,
+          "path": "src/x.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:1c74cf58c7771a7f",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:src/x.cpp"
+    },
+    {
+      "count": 1,
+      "dst": "miss:web/logo.png",
+      "evidence": [
+        {
+          "line": 2,
+          "path": "web/index.html",
+          "resolution": "exact",
+          "type": "site"
+        }
+      ],
+      "id": "e:5668b4533148c130",
+      "kind": "reference",
+      "provenance": "static",
+      "src": "file:web/index.html"
+    },
+    {
+      "count": 1,
+      "dst": "miss:missing_here.h",
+      "evidence": [
+        {
+          "line": 2,
+          "path": "main.cpp",
+          "resolution": "syntactic",
+          "type": "site"
+        }
+      ],
+      "id": "e:eb81cfe193dfa4df",
+      "kind": "include",
+      "provenance": "static",
+      "src": "file:main.cpp"
+    }
+  ],
+  "nodes": [
+    {
+      "hash": "sha256:1c68b696b5efc8153aa46b34e0f6879ffd9201a63354a09c1b5320101176b5c3",
+      "id": "file:.gitmodules",
+      "kind": "file",
+      "lang": "text",
+      "loc": 3,
+      "path": ".gitmodules",
+      "role": "build",
+      "roleRule": "default:path/root-dotfile"
+    },
+    {
+      "hash": "sha256:cf1295140478b74b7d143a31c59a38e16dac2063e136911c2d14ba89ec47aec8",
+      "id": "file:README.md",
+      "kind": "file",
+      "lang": "markdown",
+      "loc": 5,
+      "path": "README.md",
+      "role": "doc",
+      "roleRule": "default:path/doc-ext"
+    },
+    {
+      "hash": "sha256:1530d19d15a678b9027c32d3c3235c0ec3ddda29cab9e312a022056e28e502ed",
+      "id": "file:main.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 3,
+      "path": "main.cpp"
+    },
+    {
+      "hash": "sha256:3d62497258fc64bfc3eb076f8c5884bb628c019ad7aa1d03590a27b12fce35e6",
+      "id": "file:src/x.cpp",
+      "kind": "file",
+      "lang": "cpp",
+      "loc": 1,
+      "path": "src/x.cpp",
+      "role": "product",
+      "roleRule": "default:path/source-dir"
+    },
+    {
+      "hash": "sha256:54b94c72eb2db9722c496d741da2d7b7622e648fad0147da04fdb1c508394d61",
+      "id": "file:web/index.html",
+      "kind": "file",
+      "lang": "html",
+      "loc": 2,
+      "path": "web/index.html"
+    },
+    {
+      "hash": "none",
+      "id": "miss:libs/sdk/include/sdk_more.h",
+      "kind": "missing",
+      "missing": {
+        "note": "inside the submodule libs/sdk (not crawled)",
+        "reason": "external"
+      },
+      "path": "libs/sdk/include/sdk_more.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:libs/sdk/sdk.h",
+      "kind": "missing",
+      "missing": {
+        "note": "inside the submodule libs/sdk (not crawled)",
+        "reason": "external"
+      },
+      "path": "libs/sdk/sdk.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:missing_here.h",
+      "kind": "missing",
+      "missing": {
+        "note": "not found next to the file or on any include path",
+        "reason": "unknown"
+      },
+      "path": "missing_here.h"
+    },
+    {
+      "hash": "none",
+      "id": "miss:web/logo.png",
+      "kind": "missing",
+      "missing": {
+        "note": "a tracked binary file: counted in the inventory, not a node",
+        "reason": "binary"
+      },
+      "path": "web/logo.png"
+    }
+  ],
+  "schema": "loupe.graph/0.3.3",
+  "source": {
+    "commit": "pinned-by-test",
+    "commitTime": "pinned-by-test",
+    "dirty": false,
+    "repo": "pinned-by-test"
+  }
+}

@@ -827,6 +827,35 @@ Each gate is a checkable condition. A phase is done when its gate passes in
      view and the dialogue check are carried onto the new graph. Any re-baselining is a visible edit of the pinned
      digest in `tools/dialogue.test.mjs`, with the reason in the trace.
 
+- **Criteria 1 and 2 built 2026-12-09** (traces 2026-12-08-q046-unreached-cmake.md, 2026-12-09-q046-rework-schema-033.md,
+  2026-12-09-q046-rework-round2.md). Critic: REWORK twice, then ACCEPT on d8266b8. Schema 0.3.3 as Julian approved
+  (2026-12-08): `binary` in `missing.reason`, and an optional `from` on a site, only with `syntactic` (Julian's poll,
+  2026-12-08, replacing a note per site in `notEvaluated`). Not allowed in 0.4. `syntactic` with `from` ranks above
+  `search` in conformance, because it rests on an include dir the CMakeLists states. Read of criterion 1, recorded here:
+  `CMAKE_BINARY_DIR` of a text-read project is `${build}/<project dir>`, its own build tree, so its outputs never take a
+  root output's id. Julian (2026-12-08): only `CMAKE_CURRENT_SOURCE_DIR` and `CMAKE_BINARY_DIR` are expanded, not their
+  equivalents. `horde-crawl` was regenerated at d412a28 (`engine2/CMakeLists.txt` is a project the root configure never
+  reaches: two sites are now `syntactic` from it, plus two `notEvaluated` entries); `./verify full` exit 0. At 8c9521db
+  the gate's unknown missing fell from 13 to 9: `flush_to_zero.h`, `preview_page.h` and `bank_embedded.inc` resolve
+  through the text read, and the logo is `binary`. Lost probe edges: 24.
+- **Open for Julian (Q-046):** (1) `choc/text/choc_JSON.h`: engine-preview includes it from a configure-time copy of the
+  `libs/choc` submodule (`execute_process`, its CMakeLists lines 72–77). Infer the origin from that copy and mark it
+  `external` naming the submodule, or keep it `unknown` with its (now true) note? (2) The text read trusts a literal
+  variable after `include()`, `add_subdirectory()` or `find_package()` (each is listed in `notEvaluated`). Without this,
+  HORDE's three engine-preview includes don't resolve, and the trade narrows "never guessed": the implementer's choice,
+  to be ratified. (3) The bare-name engine includes (`horde_engine.h`, `bank.h`, `pf3_chord.h`) cannot be expressed as
+  folder-prefix `siblings`; proposed: `siblings` may name a CMake variable (`${HORDE_ENGINE2_DIR}`), a change to the
+  config contract. Brief loupe-006 waits on (3).
+- **Known small gaps (critic, LOW, not blocking):** `#include_next` in a text-read context still uses the merged list's
+  order; a write through a computed name that cannot be expanded, in a command other than set, unset, foreach, list or
+  this file's own functions, is silent; a missing node keeps the first include's note only.
+
+### Q-047 — The viewer's `binary` chip (from Q-046)
+- **Status:** open (2026-12-09). `design/prototype/render.js:44` (`MISSING_CHIP`) has no entry for the 0.3.3 missing
+  reason `binary`, so a tracked binary shows the generic chip and the title "Referenced by the code, not in the tree",
+  which is false. A visual change: critic review with screenshots.
+- **Acceptance criteria:** to be agreed with Julian.
+
 ### Q-045 — Nested section labels overlap on the overview (from Q-044)
 - **Status:** open (2026-11-11). On `horde-structure`, the first nested view of a real repo, the default frame draws each
   top-level section as a tall column whose rotated label overlaps its first child's ("LHYPERSAW plug", "hh2/: compo… er
