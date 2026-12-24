@@ -23,7 +23,13 @@
     `accept=`; line 1597 is `$('#xy-import').onchange`.
   - tools/module_neutral_check.py → CMakeLists.txt: probe error. Line 55 compares a file name inside tools/rack/.
   - Seven real includes the crawler should recover, not explain: five in tools/rack/, two of bridge_ext.h.
-- **Verify:** `./verify full` exit 0 on the tree committed as 7d06445 (all seven gates true at d412a28); after it, only a count
-  in ROADMAP.md and this line changed. A first `full` run failed "every scratch directory is deleted after the crawl": it
-  counts `loupe-build-*` in the shared temp dir, and a trial crawl was running beside it. Rerun with its own TMPDIR.
+- **Critic (Opus, on ee0a2e8): REWORK, small; all findings taken.** The crawler logic was right. Fixed: each safety
+  condition (still `unknown`; not tracked) now has a test of its own, where before removing either one passed; overlapping
+  entries are no longer called stale; `*`, `?` and `./` are refused in exact names; the brief's role for h2/cores/ is
+  `test`, as HORDE's docs/armor/engines.json says, not `product`; two includers it missed are named. Shown by mutation:
+  removing either guard now fails graph.test.
+- **Verify:** `./verify full` exit 0 on this tree (all seven gates true at d412a28), before only this line was written. An earlier
+  `full` failed "every scratch directory is deleted after the crawl": it counts `loupe-build-*` in the shared temp dir and
+  a trial crawl was running beside it; rerun with its own TMPDIR. The final brief config was tried at 2738a3d2: every file
+  has a role, no existing role changed, and only the five includes above stay unknown (that trial exits 1, as expected).
 - **Open questions:** how far the text read goes for the five HORDE-owned includes (Julian); HORDE's answer to loupe-006.

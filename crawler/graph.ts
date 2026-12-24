@@ -257,8 +257,8 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   // nothing is said, so a stale config shows.
   const usedPrefix = new Set<string>(), trackedPaths = new Set(tracked);
   for (const n of [...nodes.values()].sort((a, b) => by(a.id, b.id))) if (n.kind === 'missing' && n.missing.reason === 'unknown' && !trackedPaths.has(n.path)) {
-    const sib = rc.siblings.find((x) => (x.endsWith('/') ? n.path.startsWith(x) : n.path === x));
-    if (sib) { n.missing = { reason: 'sibling', note: `${sib.endsWith('/') ? `a sibling repo under ${sib}` : `a sibling repo's file, named exactly`} (the repo's .loupe/config.json, siblings)` }; usedPrefix.add(sib); }
+    const hits = rc.siblings.filter((x) => (x.endsWith('/') ? n.path.startsWith(x) : n.path === x)), sib = hits[0];
+    if (sib) { n.missing = { reason: 'sibling', note: `${sib.endsWith('/') ? `a sibling repo under ${sib}` : `a sibling repo's file, named exactly`} (the repo's .loupe/config.json, siblings)` }; for (const x of hits) usedPrefix.add(x); } // every match counts as used: an overlap is not stale
   }
   for (const k of rc.siblings) if (!usedPrefix.has(k)) notEvaluated.push({ what: '.loupe/config.json', reason: `siblings ${k.endsWith('/') ? 'prefix' : 'file name'} ${k} matched no missing file` });
   if (opts.dialect && !DIALECTS[opts.dialect]) throw new Error(`crawl: unknown dialect "${opts.dialect}" (have: ${Object.keys(DIALECTS).join(', ')})`);

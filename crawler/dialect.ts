@@ -86,8 +86,9 @@ export function readRoleConfig(repo: string): RepoLoupeConfig {
     else out.roles.push({ match: r.match, role: r.role });
   });
   // An entry without a trailing `/` matches one whole path, never a prefix: "e" would otherwise claim engine2/...
-  // (critic M6). It must look like a file name (an extension), so a folder missing its slash is reported, not inert.
-  const sibling = (x: any) => typeof x === 'string' && /^[^/](.*\/|.*\.[^./]+)$/.test(x) && !x.split('/').includes('..');
+  // (critic M6). It must look like a file name (an extension), so a folder missing its slash is reported, not inert;
+  // `*`, `?` and `./` are refused there because names are literal here, unlike the globs in `roles`.
+  const sibling = (x: any) => typeof x === 'string' && !x.split('/').includes('..') && (/^[^/].*\/$/.test(x) || (/^[^/].*\.[^./]+$/.test(x) && !/[*?]|^\.\//.test(x)));
   if (cfg.siblings != null && (!Array.isArray(cfg.siblings) || !cfg.siblings.every(sibling)))
     out.problems.push('.loupe/config.json "siblings" must be a list of folder prefixes ending in "/" or exact file names, e.g. ["foundations/", "bank.h"]');
   else if (cfg.siblings) out.siblings = [...cfg.siblings].sort();

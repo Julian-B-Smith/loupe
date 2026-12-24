@@ -855,7 +855,8 @@ Each gate is a checkable condition. A phase is done when its gate passes in
     `test_bank_fx.inc` (`file(WRITE)` at configure time). Lost probe edges there: 30.
   - Those five are what criterion 1's "literal only, never guessed" drops on purpose. **Open for Julian:** how far the
     text read should go for them. Criteria 4 and 5 wait on this and on HORDE's answer.
-- **Criterion 3:** brief loupe-006 (seq 16) written 2026-12-23 to HORDE's `integrations/loupe/`; waits on HORDE.
+- **Criterion 3:** brief loupe-006 (seq 16) drafted 2026-12-23 and critic-reviewed; delivered to HORDE's
+  `integrations/loupe/` once this change is pushed, then waits on HORDE.
 - **Known small gaps (critic, LOW, not blocking):** `#include_next` in a text-read context still uses the merged list's
   order; a write through a computed name that cannot be expanded, in a command other than set, unset, foreach, list or
   this file's own functions, is silent; a missing node keeps the first include's note only.
