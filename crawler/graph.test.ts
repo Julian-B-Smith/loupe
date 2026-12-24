@@ -86,6 +86,7 @@ check('the testbench snapshot cmake-basic-crawl equals the crawler\'s output (re
   check('crawls emit loupe.graph/0.3.3', UG2.schema === 'loupe.graph/0.3.3');
   const outs = ['${build}/tools/preview/generated/bank.inc', '${build}/tools/preview/generated/page.h', '${build}/tools/preview/stamp.h'];
   check('every text-read OUTPUT is a generated missing node naming its CMakeLists and line', outs.every((o) => node('miss:' + o)?.missing.reason === 'generated' && /^an OUTPUT of add_custom_command at tools\/preview\/CMakeLists\.txt line \d+/.test(node('miss:' + o)?.missing.note)));
+  check('a file(WRITE) output says it was written, not an OUTPUT', node('miss:${build}/tools/preview/generated/written.h')?.missing.reason === 'generated' && /^written by file\(WRITE\) at tools\/preview\/CMakeLists\.txt line \d+/.test(node('miss:${build}/tools/preview/generated/written.h')?.missing.note));
   check('a text-read OUTPUT that is a tracked file is that file: no second, miss: node (critic M2)', !!node('file:tools/preview/checked_in.h') && !node('miss:tools/preview/checked_in.h'));
   check('a text-read OUTPUT outside the repo is external, naming its CMakeLists', node('miss:${external}/outside_out.h')?.missing.reason === 'external' && /tools\/preview\/CMakeLists\.txt line 53/.test(node('miss:${external}/outside_out.h')?.missing.note));
   const e = UG2.edges.find((x: any) => x.kind === 'include' && x.src === 'file:tools/preview/main.cpp' && x.dst === 'file:shared/shared_util.h');
@@ -198,7 +199,7 @@ const noBuild = { configurations: [{ name: 'default', args: [] }], declared: fal
   const F: any = { ...noBuild, configurations: [{ name: 'default', args: [] }], unreached: [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/a', line: 2 }, { path: 'p/b', line: 2 }], outputs: [], notEvaluated: [] }] };
   const g = await crawlTree({ 'p/CMakeLists.txt': 'project(p)\ninclude_directories(a b)\n', 'p/m.cpp': '#include "x.h"\n', 'p/a/x.h': '', 'p/b/x.h': '' }, F);
   check('M2: an ambiguous include is listed with both candidates and resolves to an unknown miss',
-    g.crawler.notEvaluated.some((n: any) => n.what === 'p/m.cpp:1' && /^ambiguous: include "x.h" .* \(p\/a\/x\.h, p\/b\/x\.h\): resolved to none$/.test(n.reason))
+    g.crawler.notEvaluated.some((n: any) => n.what === 'p/m.cpp:1' && /^ambiguous: include "x.h" .* \(p\/a\/x\.h, p\/b\/x\.h\): not resolved through them$/.test(n.reason))
     && g.nodes.find((n: any) => n.id === 'miss:x.h')?.missing.reason === 'unknown');
 }
 {

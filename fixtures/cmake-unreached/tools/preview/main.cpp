@@ -9,3 +9,7 @@
 #include "s2.h"
 #include "after.h"
 int main() { return shared_util(); }
+#include "written.h"
+#include "appended.h"
+#include "handed_only.h"
+#include "hidden_only.h"

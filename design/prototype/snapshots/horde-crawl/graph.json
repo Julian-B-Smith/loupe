@@ -82,11 +82,15 @@
         "what": "docs/design/logo/text_distortion.hpp"
       },
       {
-        "reason": "a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic",
+        "reason": "a CMake project the root configure does not reach: read as text, never configured; its include dirs, add_custom_command OUTPUTs and file(WRITE) files are syntactic",
         "what": "engine2/CMakeLists.txt"
       },
       {
-        "reason": "add_subdirectory(): the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
+        "reason": "add_executable: the source ${ENGINE2_SUITE_ITEMS} cannot be expanded (not set by a literal top-level set() earlier in this file): not read as one of its sources",
+        "what": "engine2/CMakeLists.txt:32"
+      },
+      {
+        "reason": "add_subdirectory() inside if() at line 47: engine2/wasm/CMakeLists.txt is read as text with this project",
         "what": "engine2/CMakeLists.txt:48"
       },
       {

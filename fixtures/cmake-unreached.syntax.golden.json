@@ -5,6 +5,12 @@
       "grammar": "cpp",
       "inCompile": false,
       "parseErrors": 0,
+      "path": "addon_inc/addon_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
       "path": "after_return/after.h"
     },
     {
@@ -16,6 +22,24 @@
       "grammar": "cpp",
       "parseErrors": 0,
       "path": "core/core.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "fn_inc/fn_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "handed/handed_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "hidden/hidden_only.h"
     },
     {
       "grammar": "cpp",
@@ -32,6 +56,12 @@
       "grammar": "cpp",
       "inCompile": false,
       "parseErrors": 0,
+      "path": "one/param_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
       "path": "shared/shared_util.h"
     },
     {
@@ -42,8 +72,31 @@
     },
     {
       "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/addon/addon.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/bench.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "parseErrors": 0,
+      "path": "tools/bench_both.cpp"
+    },
+    {
+      "grammar": "cpp",
       "parseErrors": 0,
       "path": "tools/preview/both.cpp"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "tools/preview/bridge.h"
     },
     {
       "grammar": "cpp",
@@ -92,6 +145,12 @@
       "inCompile": false,
       "parseErrors": 0,
       "path": "tools/preview/wrapper/include/wrapper_only.h"
+    },
+    {
+      "grammar": "cpp",
+      "inCompile": false,
+      "parseErrors": 0,
+      "path": "uncalled/uncalled_only.h"
     }
   ],
   "grammars": {
@@ -125,6 +184,87 @@
       "resolution": "syntactic",
       "spelled": "page.h",
       "to": "miss:page.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/addon/addon.cpp",
+      "line": 1,
+      "listfile": "tools/preview/CMakeLists.txt",
+      "resolution": "syntactic",
+      "spelled": "addon_only.h",
+      "to": "file:addon_inc/addon_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/addon/addon.cpp",
+      "line": 2,
+      "listfile": "tools/preview/CMakeLists.txt",
+      "resolution": "syntactic",
+      "spelled": "fn_only.h",
+      "to": "file:fn_inc/fn_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/addon/addon.cpp",
+      "line": 3,
+      "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+      "resolution": "syntactic",
+      "spelled": "uncalled_only.h",
+      "to": "miss:uncalled_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/addon/addon.cpp",
+      "line": 4,
+      "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+      "resolution": "syntactic",
+      "spelled": "param_only.h",
+      "to": "miss:param_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/bench.cpp",
+      "line": 1,
+      "listfile": "tools/preview/CMakeLists.txt",
+      "resolution": "syntactic",
+      "spelled": "bridge.h",
+      "to": "file:tools/preview/bridge.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/bench_both.cpp",
+      "line": 1,
+      "resolution": "build",
+      "spelled": "core.h",
+      "to": "file:core/core.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/bench_both.cpp",
+      "line": 2,
+      "listfile": "tools/preview/CMakeLists.txt",
+      "resolution": "syntactic",
+      "spelled": "bridge.h",
+      "to": "file:tools/preview/bridge.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/bench_both.cpp",
+      "line": 3,
+      "missing": "unknown",
+      "resolution": "syntactic",
+      "spelled": "nowhere.h",
+      "to": "miss:nowhere.h"
     },
     {
       "angle": false,
@@ -235,11 +375,10 @@
       "directive": "include",
       "from": "tools/preview/main.cpp",
       "line": 7,
-      "missing": "unknown",
-      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+      "listfile": "tools/preview/CMakeLists.txt",
       "resolution": "syntactic",
       "spelled": "mac_only.h",
-      "to": "miss:mac_only.h"
+      "to": "file:mac/mac_only.h"
     },
     {
       "angle": false,
@@ -273,6 +412,50 @@
       "resolution": "syntactic",
       "spelled": "after.h",
       "to": "miss:after.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 12,
+      "listfile": "tools/preview/CMakeLists.txt",
+      "missing": "generated",
+      "note": "found through include dirs read as text from tools/preview/CMakeLists.txt, a CMake project the root configure does not reach",
+      "resolution": "syntactic",
+      "spelled": "written.h",
+      "to": "miss:${build}/tools/preview/generated/written.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 13,
+      "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+      "resolution": "syntactic",
+      "spelled": "appended.h",
+      "to": "miss:appended.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 14,
+      "listfile": "tools/preview/CMakeLists.txt",
+      "resolution": "syntactic",
+      "spelled": "handed_only.h",
+      "to": "file:handed/handed_only.h"
+    },
+    {
+      "angle": false,
+      "directive": "include",
+      "from": "tools/preview/main.cpp",
+      "line": 15,
+      "missing": "unknown",
+      "note": "not found next to the file or on the include dirs read as text from tools/preview/CMakeLists.txt; may be in ${build}/tools/preview/generated, filled at configure time, which the text read cannot see",
+      "resolution": "syntactic",
+      "spelled": "hidden_only.h",
+      "to": "miss:hidden_only.h"
     },
     {
       "angle": false,

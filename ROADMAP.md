@@ -853,13 +853,27 @@ Each gate is a checkable condition. A phase is done when its gate passes in
     to brief loupe-006. Five are Loupe's: `flush_to_zero.h` and `module.h` in tools/rack (`HORDE_RACK_ROOT` is not a
     literal `set()`), `bridge_ext.h` and `detail/auv2/auv2_shared.h` (include dirs set inside `if()`), and
     `test_bank_fx.inc` (`file(WRITE)` at configure time). Lost probe edges there: 30.
-  - Those five are what criterion 1's "literal only, never guessed" drops on purpose. **Open for Julian:** how far the
-    text read should go for them. Criteria 4 and 5 wait on this and on HORDE's answer.
-- **Criterion 3:** brief loupe-006 (seq 16) drafted 2026-12-23 and critic-reviewed; delivered to HORDE's
-  `integrations/loupe/` once this change is pushed, then waits on HORDE.
+  - Those five are what criterion 1's "literal only, never guessed" drops on purpose.
+- **Julian (2026-12-23, "extend the text read"): criterion 1's "expands only literal `set()` variables" is widened to what
+  the CMake text states outright, still never guessed.** Tested by `crawler/cmake-differential.ts`, which runs each case
+  through the real cmake: in those cases the read reports no include dir cmake does not use. That bounds the listed cases,
+  not all of CMake; known gaps are below. Added: `get_filename_component()` of one known path;
+  `add_subdirectory()` followed inside the repo, with `PARENT_SCOPE`; a function's include dirs, read at each call;
+  `file(WRITE)` into the build tree as a generated file; a path inside an `if()` or loop taken on its own and said to be
+  conditional (before, one bad path dropped the whole command); a project's include dirs applied to the sources its
+  targets list outside its folder. Where a root compile also reaches such a source, the text read answers only an include
+  every real compile leaves unknown. `auv2_shared.h` stays HORDE's to declare, by exact name.
+  - Trial at HORDE's main (96be35ad) with the brief's config: **0 unknown**, 23 lost probe edges (15 explained at d412a28,
+    8 explained in traces/2026-12-23-q046-sibling-names.md). Probe parity is criterion 4's. At d412a28 no node or edge
+    changed, only `notEvaluated`; `horde-crawl` regenerated.
+  - Criteria 4 and 5 now wait only on HORDE's response-006.
+- **Criterion 3:** brief loupe-006 (seq 16) drafted 2026-12-23 and critic-reviewed; in HORDE's `integrations/loupe/`,
+  corrected the same day (`auv2_shared.h` added). Waits on HORDE.
 - **Known small gaps (critic, LOW, not blocking):** `#include_next` in a text-read context still uses the merged list's
   order; a write through a computed name that cannot be expanded, in a command other than set, unset, foreach, list or
-  this file's own functions, is silent; a missing node keeps the first include's note only.
+  this file's own functions, is silent; a missing node keeps the first include's note only; a function or macro
+  that itself calls `add_subdirectory()` may change variables this read keeps (the call is listed); sources and outputs of the
+  text read are not held against the real cmake, only include dirs are.
 
 ### Q-047 — The viewer's `binary` chip (from Q-046)
 - **Status:** open (2026-12-09). `design/prototype/render.js:44` (`MISSING_CHIP`) has no entry for the 0.3.3 missing

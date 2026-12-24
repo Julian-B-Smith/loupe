@@ -2,6 +2,7 @@
 // Run: node crawler/build.test.ts            (compare with the golden)
 //      node crawler/build.test.ts --update   (rewrite the golden; a reviewed change only)
 // Every case named "(critic)" holds a finding of the 2026-10-16 review, so the fix cannot silently regress.
+import { differential } from './cmake-differential.ts';
 import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -129,20 +130,31 @@ try {
   check('a literal set() chain expands: CMAKE_CURRENT_SOURCE_DIR/../.. then a CACHE default', dirsOf.includes('shared'));
   check("CMAKE_BINARY_DIR is the project's own build tree, ${build}/<project dir>", dirsOf[0] === '${build}/tools/preview/generated' && !u1.includes('"${build}/generated'));
   check('outputs: through a variable, in both branches of an if() (once), relative, a tracked file, above the repo root',
-    JSON.stringify(P.outputs.map((o: any) => o.path)) === '["${build}/tools/preview/generated/bank.inc","${build}/tools/preview/generated/page.h","${build}/tools/preview/stamp.h","${external}/outside_out.h","tools/preview/checked_in.h"]');
+    JSON.stringify(P.outputs.map((o: any) => o.path)) === '["${build}/tools/preview/generated/bank.inc","${build}/tools/preview/generated/page.h","${build}/tools/preview/generated/written.h","${build}/tools/preview/stamp.h","${external}/outside_out.h","tools/preview/checked_in.h"]');
   check('a path above the repo root is external', dirsOf.includes('${external}/outside'));
-  check('the include dirs are exactly these (nothing guessed from a dropped path)', JSON.stringify(dirsOf) === '["${build}/tools/preview/generated","tools/preview","shared","${external}/outside"]');
+  check('the include dirs are exactly these (nothing guessed from a dropped path)', JSON.stringify(dirsOf) === '["${build}/tools/preview/generated","tools/preview","shared","${external}/outside","mac","tools/preview/inner/inner_inc","addon_inc","fn_inc","handed"]');
   const ne = (re: RegExp) => P.notEvaluated.some((n: any) => re.test(n.reason));
   check('$ENV{} is not expanded: listed, the path dropped', ne(/\$ENV\{SDK_SUFFIX\} cannot be expanded.*path dropped/));
   check('a variable set only in control flow is not expanded', ne(/\$\{WRAPPER\} cannot be expanded \(set or changed inside if\(\) at line 23\)/));
   check('an empty CACHE default is not expanded, never ${external}/extra (critic M1)', ne(/\$\{EXTRA_DIR\} cannot be expanded \(an empty value/) && !dirsOf.some((d: string) => /extra$/.test(d)));
-  check('a nested command with one unexpandable path is dropped whole (mac/ is not an include dir)', ne(/inside if\(\) at line 37: \$\{NEVER_SET\}.*whole command dropped/) && !dirsOf.includes('mac'));
+  check('a nested command keeps the path that expands, said to be conditional, and drops the one that does not', ne(/inside if\(\) at line 37: \$\{NEVER_SET\}.*path dropped, not guessed/) && ne(/^target_include_directories inside if\(\) at line 37: conditional/) && dirsOf.includes('mac'));
   check('a function of this file is applied at its CALL: a variable set after the definition is unknown after the call (critic H1)', ne(/\$\{SHARED2\} cannot be expanded \(may be changed by point_elsewhere\(\) called at line 46/) && !dirsOf.includes('shared2'));
-  check('include() and add_subdirectory() each get an entry saying they are not followed (critic H1)', P.notEvaluated.some((n: any) => n.what.endsWith(':49') && /^include\(\): .*not followed/.test(n.reason))
-    && P.notEvaluated.some((n: any) => n.what.endsWith(':50') && /^add_subdirectory\(\): .*not followed/.test(n.reason)));
+  check('include() gets an entry saying it is not followed (critic H1); a followed add_subdirectory() says what it read', P.notEvaluated.some((n: any) => n.what.endsWith(':49') && /^include\(\): .*not followed/.test(n.reason))
+    && P.notEvaluated.some((n: any) => n.what.endsWith(':50') && /^add_subdirectory\(\): tools\/preview\/inner\/CMakeLists\.txt is read as text with this project$/.test(n.reason)));
   check('a CACHE default used as the value says the command line could replace it', ne(/^set\(SHARED_DIR \.\.\. CACHE\): its default is used/));
   check('nothing after a top-level return() is read (critic L2)', !u1.includes('after_return'));
   check('a function body is not read, and says so', ne(/inside function\(\) at line 55: runs only when called/) && !dirsOf.includes('never'));
+
+  // The extension of 2026-12-23: what the text states outright, still never guessed.
+  const dirAt = (p: string) => P.includeDirs.find((d: any) => d.path === p);
+  check('a subdirectory with no project() is read with the project that adds it, and its dirs name its own CMakeLists', dirAt('addon_inc')?.file === 'tools/addon/CMakeLists.txt' && JSON.stringify(P.covers) === '["tools/addon","tools/preview/inner"]');
+  check("a function's include dir is read at its call; an uncalled one's is not, and is listed", dirAt('fn_inc')?.file === 'tools/addon/CMakeLists.txt' && !dirsOf.includes('uncalled')
+    && P.notEvaluated.some((n: any) => n.what.startsWith('tools/addon/') && /inside function\(\) at line \d+: runs only when called, not read/.test(n.reason)));
+  check('a parameter inside a function is never expanded', !dirsOf.includes('one') && P.notEvaluated.some((n: any) => /\$\{name\} cannot be expanded \(a parameter of addon_library\(\)/.test(n.reason)));
+  check('a variable handed up with PARENT_SCOPE is known to the adding project; one not handed up is not', dirsOf.includes('handed') && !dirsOf.includes('hidden') && ne(/\$\{ADDON_HIDDEN\} cannot be expanded/));
+  const wr = P.outputs.find((o: any) => o.path === '${build}/tools/preview/generated/written.h');
+  check('file(WRITE) into the build tree is an output that says how; file(APPEND) is only listed', wr?.how === 'file(WRITE)' && !u1.includes('appended.h') && ne(/^file\(APPEND\): makes files/));
+  check('sources the targets list are named, also outside the folder and inside an if()', ['tools/bench.cpp', 'tools/bench_both.cpp', 'tools/preview/main.cpp'].every((s) => P.sources.includes(s)) && !P.sources.some((s: string) => /STATIC|PRIVATE/.test(s)));
 
   // Planted changes: an unmutated copy equals the golden (the control), each plant does not, and fails its own check.
   const plant = (edit: ((t: string) => string) | null) => {
@@ -201,6 +213,42 @@ try {
   check('a quoted \\; is not a list separator (critic L1)', dirs('include_directories("a\\;b")') === 'p/a;b' && dirs('include_directories("a;b")') === 'p/a,p/b');
   check('a bracket argument is never expanded', dirs('include_directories([[a${X}]])') === 'p/a${X}');
   check('a computed variable name is listed', R('set(${N} x)').notEvaluated.some((n) => /\$\{N\} is a variable name that does not expand/.test(n.reason)));
+  // Working out paths, following subdirectories, reading calls (2026-12-23)
+  const gfc = (rest: string) => dirs(`get_filename_component(D ${rest})\ninclude_directories(\${D}/x)`);
+  check('get_filename_component: ABSOLUTE and REALPATH fold "..", DIRECTORY takes the parent', gfc('${CMAKE_CURRENT_SOURCE_DIR}/a/../b ABSOLUTE') === 'p/b/x' && gfc('"${CMAKE_CURRENT_SOURCE_DIR}/.." REALPATH') === 'x' && gfc('${CMAKE_CURRENT_SOURCE_DIR}/a/f.h DIRECTORY') === 'p/a/x');
+  check('get_filename_component is not worked out for NAME, extra arguments, a relative or an unknown value', ['${CMAKE_CURRENT_SOURCE_DIR}/a NAME', 'a ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR}', 'a ABSOLUTE', '${NOPE}/a ABSOLUTE'].every((r) => gfc(r) === ''));
+  check('REALPATH through a symlink is unknown, ABSOLUTE is not', (() => {
+    const L = (m: string) => readUnreachedCMake('p/CMakeLists.txt', `project(p)\nget_filename_component(D \${CMAKE_CURRENT_SOURCE_DIR}/ln ${m})\ninclude_directories(\${D})`, { follow: () => null, linked: (r) => r === 'p/ln' })!.includeDirs.length;
+    return L('REALPATH') === 0 && L('ABSOLUTE') === 1; })());
+  const RR = (txt: string, files: Record<string, string>) => readUnreachedCMake('p/CMakeLists.txt', 'project(p)\n' + txt, { follow: (f) => files[f] ?? null, linked: () => false })!;
+  const ddirs = (txt: string, files: Record<string, string>) => RR(txt, files).includeDirs.map((d) => d.path).join();
+  check("a subdirectory's own set() does not leak into its parent; PARENT_SCOPE does", ddirs('set(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\nadd_subdirectory(s)\ninclude_directories(${D})', { 'p/s/CMakeLists.txt': 'set(D ${CMAKE_CURRENT_SOURCE_DIR}/b)' }) === 'p/a'
+    && ddirs('set(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\nadd_subdirectory(s)\ninclude_directories(${D})', { 'p/s/CMakeLists.txt': 'set(D ${CMAKE_CURRENT_SOURCE_DIR}/b PARENT_SCOPE)' }) === 'p/s/b');
+  check('a PARENT_SCOPE set inside an if(), or by a subdirectory added inside one, leaves the variable unknown', ['add_subdirectory(s)', 'if(X)\nadd_subdirectory(s)\nendif()'].every((a, k) => ddirs(`set(D \${CMAKE_CURRENT_SOURCE_DIR}/a)\n${a}\ninclude_directories(\${D})`,
+    { 'p/s/CMakeLists.txt': k ? 'set(D ${CMAKE_CURRENT_SOURCE_DIR}/b PARENT_SCOPE)' : 'if(Y)\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/b PARENT_SCOPE)\nendif()' }) === ''));
+  check('a subdirectory adding itself, or one the root reaches (follow says no), is not followed', RR('add_subdirectory(.)', { 'p/CMakeLists.txt': 'x()' }).covers === undefined && RR('add_subdirectory(s)', {}).notEvaluated.some((n) => /not followed/.test(n.reason)));
+  check("a relative OUTPUT in a subdirectory is not placed in the project's own build dir", RR('add_subdirectory(s)', { 'p/s/CMakeLists.txt': 'add_custom_command(OUTPUT g.h COMMAND x)' }).outputs.length === 0);
+  check("a function body reads the caller's value at the call, and what the body sets is unknown in it", dirs('function(f)\n  include_directories(${D})\nendfunction()\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\nf()\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/b)\nf()') === 'p/a,p/b'
+    && dirs('function(f)\n  set(D x)\n  include_directories(${D})\nendfunction()\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\nf()') === '');
+  check('a function that calls itself ends', dirs('function(f)\n  f()\n  include_directories(a)\nendfunction()\nf()') === 'p/a');
+  check('file(WRITE) outside the build tree, or to a path that does not expand, is no output', R('file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/g.h x)\nfile(WRITE ${NOPE}/g.h x)').outputs.length === 0);
+  check('an ALIAS or IMPORTED target lists no sources', R('add_library(a::b ALIAS b)\nadd_library(c SHARED IMPORTED)').sources === undefined);
+  // Against the real cmake (critic, 2026-12-23): never a dir cmake does not use, and exactly what the table says
+  const df = await differential();
+  for (const x of [...df.bad, ...df.off]) console.log(`   ${x}`);
+  check(`differential: ${df.ran} projects, no dir reported that the real cmake does not use`, df.ran > 40 && df.bad.length === 0);
+  check('differential: each case reports exactly what its table row says', df.off.length === 0);
+  const srcs = (txt: string, files: Record<string, string> = {}, min = '3.20') => (readUnreachedCMake('p/CMakeLists.txt', `cmake_minimum_required(VERSION ${min})\nproject(p)\n${txt}`, { follow: (f) => files[f] ?? null, linked: () => false })!.sources || []).join();
+  check('source keywords are not sources; a FILE_SET is not read', srcs('add_library(l STATIC EXCLUDE_FROM_ALL a.cpp)\ntarget_sources(l PRIVATE b.cpp)') === 'p/a.cpp,p/b.cpp' && srcs('target_sources(l PUBLIC FILE_SET HEADERS BASE_DIRS inc FILES inc/x.h)') === ''
+    && R('target_sources(l PUBLIC FILE_SET HEADERS FILES x.h)').notEvaluated.some((n) => /has a FILE_SET/.test(n.reason)));
+  check("a relative target_sources() in a subdirectory is not placed below 3.13", srcs('add_subdirectory(s)', { 'p/s/CMakeLists.txt': 'target_sources(l PRIVATE b.cpp)' }) === 'p/s/b.cpp' && srcs('add_subdirectory(s)', { 'p/s/CMakeLists.txt': 'target_sources(l PRIVATE b.cpp)' }, '3.10') === '');
+  check('target_sources() policy is the file\'s own (critic F5)', srcs('add_subdirectory(s)', { 'p/s/CMakeLists.txt': 'cmake_minimum_required(VERSION 3.10)\ntarget_sources(l PRIVATE b.cpp)' }) === '' && srcs('target_sources(u PRIVATE b.cpp)', {}, '3.10') === '' && srcs('add_library(u a.cpp)\ntarget_sources(u PRIVATE b.cpp)', {}, '3.10') === 'p/a.cpp,p/b.cpp');
+  check('a file(WRITE) in a subdirectory added inside an if() is said to be conditional (critic F6)', RR('if(X)\nadd_subdirectory(s)\nendif()', { 'p/s/CMakeLists.txt': 'file(WRITE ${CMAKE_BINARY_DIR}/g.h x)' }).notEvaluated.some((n) => /^file\(WRITE\) inside if\(\) at line 2 of p\/CMakeLists\.txt: conditional/.test(n.reason)));
+  check('a dir read at a call in a subdirectory added inside an if() is said to be conditional', RR('if(X)\nadd_subdirectory(s)\nendif()', { 'p/s/CMakeLists.txt': 'function(f)\ninclude_directories(a)\nendfunction()\nf()' }).notEvaluated.some((n) => /in f\(\), called at .* inside if\(\) at line 2 of p\/CMakeLists\.txt: conditional/.test(n.reason)));
+  check('a source that does not expand is listed', R('add_executable(e ${NOPE}/a.cpp)').notEvaluated.some((n) => /the source \$\{NOPE\} cannot be expanded/.test(n.reason)));
+  check('conditional is said of a file(WRITE), of a dir in a called body, and of a dir in a subdirectory added inside an if()', R('if(X)\nfile(WRITE ${CMAKE_BINARY_DIR}/g.h x)\nendif()').notEvaluated.some((n) => /^file\(WRITE\) inside if\(\) at line 2: conditional/.test(n.reason))
+    && R('function(f)\nif(X)\ninclude_directories(a)\nendif()\nendfunction()\nf()').notEvaluated.some((n) => /in f\(\), called at .* inside if\(\) at line 3: conditional/.test(n.reason))
+    && RR('if(X)\nadd_subdirectory(s)\nendif()', { 'p/s/CMakeLists.txt': 'include_directories(a)' }).notEvaluated.some((n) => n.what === 'p/s/CMakeLists.txt:1' && /inside if\(\) at line 2 of p\/CMakeLists\.txt: conditional/.test(n.reason)));
   // Second critic round (2026-12-09)
   check('H2a: a function defined inside an if() taints at its call', dirs('if(X)\n  function(f)\n    set(D x PARENT_SCOPE)\n  endfunction()\nendif()\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ninclude_directories(${D})\nf()\ninclude_directories(${D}/b)') === 'p/a');
   check('H2b: cmake_language() is listed and taken to write every defined variable', dirs('set(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ncmake_language(CALL g)\ninclude_directories(${D})') === ''

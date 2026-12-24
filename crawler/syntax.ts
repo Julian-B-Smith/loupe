@@ -43,7 +43,7 @@ type BuildFacts = {
   perConfiguration: { name: string; targets: { name: string; sources: { path: string }[];
     compileGroups: { includes: string[]; sources: string[] }[] }[];
     customCommands: { outputs: string[]; byproducts: string[] }[]; fetched?: string[] }[];
-  unreached?: { file: string; dir: string; includeDirs: { path: string }[]; outputs: { path: string }[] }[];
+  unreached?: { file: string; dir: string; includeDirs: { path: string }[]; outputs: { path: string }[]; covers?: string[]; sources?: string[] }[];
 };
 export type Include = { from: string; line: number; directive: string; spelled: string; angle: boolean; guard?: string;
   to: string; resolution: 'exact' | 'build' | 'search' | 'syntactic'; missing?: 'generated' | 'external' | 'unknown';
@@ -230,10 +230,16 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   // compile or target fallback reaches (real configure facts always win). The innermost project owns a file. Its dirs
   // are the union of every include dir the project names, in file order: which target compiles which file would need
   // add_executable's source lists, loops and variables evaluated, so the per-target split is not attempted. The context
-  // is not spread to the headers it reaches (they keep their own contexts): only the project's own files use it.
-  const unreachedCtx = (build.unreached || []).map((u) => ({ dir: u.dir, ctx: { key: `(read as text) ${u.file}`, config: '', includes: u.includeDirs.map((d) => d.path), root: null,
+  // is not spread to the headers it reaches (they keep their own contexts): only the project's own files use it. Its own
+  // files are those in its directory tree; failing that, a file in a subdirectory it adds, or one its targets list, uses
+  // EVERY project that does so (HORDE's tools/rack is added by two), as two compiles would be two contexts.
+  const unreachedCtx = (build.unreached || []).map((u) => ({ dir: u.dir, covers: u.covers || [], sources: new Set(u.sources || []), ctx: { key: `(read as text) ${u.file}`, config: '', includes: u.includeDirs.map((d) => d.path), root: null,
     listfile: u.file, outputs: new Set(u.outputs.map((o) => o.path)) } as Ctx })).sort((a, b) => b.dir.length - a.dir.length || by(a.dir, b.dir));
-  const textCtxOf = (f: string) => unreachedCtx.find((u) => f.startsWith(u.dir + '/'))?.ctx ?? null;
+  const statedCtxs = (f: string): Ctx[] => unreachedCtx.filter((u) => u.sources.has(f)).map((u) => u.ctx).sort((a, b) => by(a.key, b.key));
+  const textCtxsOf = (f: string): Ctx[] => {
+    const own = unreachedCtx.find((u) => f.startsWith(u.dir + '/'));
+    return own ? [own.ctx] : unreachedCtx.filter((u) => u.sources.has(f) || u.covers.some((d) => f.startsWith(d + '/'))).map((u) => u.ctx).sort((a, b) => by(a.key, b.key));
+  };
 
   // Roots: one context per (configuration, compiled source), with that compile group's include dirs. Fallbacks: a
   // listed but uncompiled file gets its target's include dirs, used only if no compile reaches it.
@@ -375,14 +381,25 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   for (const [f, cs] of fallback) for (const c of cs) if (!reachedIn(f, c.config)) add(fb, f, c);
   spread(fb, fb, (f, c) => !reachedIn(f, c.config));
   const ctxOf = (f: string) => [...(reached.get(f) || []), ...(fb.get(f) || [])];
-  // The contexts an include of `f` is resolved in: the real ones; else its unreached project's text-read one; else none.
-  const resolveCtxs = (f: string): (Ctx | null)[] => { const cs = ctxOf(f); if (cs.length) return cs; const t = textCtxOf(f); return [t]; };
+  // The contexts an include of `f` is resolved in: the real ones; else its unreached projects' text-read ones; else none.
+  const resolveCtxs = (f: string): (Ctx | null)[] => { const cs = ctxOf(f); if (cs.length) return cs; const t = textCtxsOf(f); return t.length ? t : [null]; };
+  // One include of `f`, in every context. Between text-read projects a hit beats another's miss: each builds the
+  // file its own way. An ambiguity in one stays listed beside the other's edge (critic M1). A real compile is never overridden: only when EVERY one leaves the include unknown
+  // is a text-read project that lists `f` as its source asked (HORDE's vst3_save_bench.cpp, compiled by both builds).
+  const resolveAll = (f: string, inc: RawInclude): { c: Ctx | null; one: One }[] => {
+    const all = resolveCtxs(f).map((c) => ({ c, one: resolveIn(f, inc, c) }));
+    const real = ctxOf(f).length > 0;
+    if (real && !all.every((x) => x.one.missing === 'unknown')) return all;
+    const text = real ? statedCtxs(f).map((c) => ({ c, one: resolveIn(f, inc, c) })) : all;
+    const hits = text.filter((x) => x.one.listfile);
+    if (!hits.length) return all;
+    return hits;
+  };
   // Reach: every tracked file any include resolves to is read, also from files no compile reaches (critic H3).
   for (let grew = true; grew;) {
     grew = false;
     for (const p of [...read.values()]) for (const inc of p.includes) if (!inc.computed)
-      for (const c of resolveCtxs(p.path)) {
-        const res = resolveIn(p.path, inc, c);
+      for (const { one: res } of resolveAll(p.path, inc)) {
         if (res.to.startsWith('file:') && !read.has(res.to.slice(5))) { readFile(res.to.slice(5)); grew = true; }
       }
   }
@@ -396,8 +413,8 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     for (const inc of p.includes) {
       if (inc.computed) { computed.push({ from: p.path, line: inc.line, text: redactText(inc.spelled), ...(inc.guard ? { guard: inc.guard } : {}) }); continue; }
       const groups = new Map<string, { one: One; configs: Set<string>; via: Set<string> }>();
-      for (const c of resolveCtxs(p.path)) {
-        const one = resolveIn(p.path, inc, c), k = one.to + '\u0000' + one.resolution;
+      for (const { c, one } of resolveAll(p.path, inc)) {
+        const k = one.to + '\u0000' + one.resolution;
         const gr = groups.get(k) || { one, configs: new Set<string>(), via: new Set<string>() };
         if (c && !c.listfile) { gr.configs.add(c.config); if (one.resolution === 'build' && c.root && c.root !== p.path) gr.via.add(c.root); }
         groups.set(k, gr);

@@ -29,6 +29,14 @@
         "default"
       ],
       "generated": false,
+      "source": "tools/bench_both.cpp",
+      "target": "core"
+    },
+    {
+      "configs": [
+        "default"
+      ],
+      "generated": false,
       "source": "tools/preview/both.cpp",
       "target": "core"
     }
@@ -52,7 +60,7 @@
           ],
           "depends": [],
           "file": "CMakeLists.txt",
-          "line": 14,
+          "line": 16,
           "outputs": [
             "${build}/root_gen/stamp.h"
           ],
@@ -73,6 +81,7 @@
               "language": "CXX",
               "sources": [
                 "core/core.cpp",
+                "tools/bench_both.cpp",
                 "tools/preview/both.cpp"
               ]
             }
@@ -89,6 +98,12 @@
               "generated": false,
               "language": "CXX",
               "path": "core/core.cpp"
+            },
+            {
+              "compiled": true,
+              "generated": false,
+              "language": "CXX",
+              "path": "tools/bench_both.cpp"
             },
             {
               "compiled": true,
@@ -133,12 +148,18 @@
   ],
   "schema": "loupe.buildfacts/0.0-internal",
   "unclaimedSources": [
+    "tools/addon/addon.cpp",
+    "tools/bench.cpp",
     "tools/preview/inner/inner.cpp",
     "tools/preview/main.cpp",
     "tools/preview/sub/helper.cpp"
   ],
   "unreached": [
     {
+      "covers": [
+        "tools/addon",
+        "tools/preview/inner"
+      ],
       "dir": "tools/preview",
       "file": "tools/preview/CMakeLists.txt",
       "includeDirs": [
@@ -157,12 +178,43 @@
         {
           "line": 35,
           "path": "${external}/outside"
+        },
+        {
+          "line": 38,
+          "path": "mac"
+        },
+        {
+          "file": "tools/preview/inner/CMakeLists.txt",
+          "line": 4,
+          "path": "tools/preview/inner/inner_inc"
+        },
+        {
+          "file": "tools/addon/CMakeLists.txt",
+          "line": 4,
+          "path": "addon_inc"
+        },
+        {
+          "file": "tools/addon/CMakeLists.txt",
+          "line": 8,
+          "path": "fn_inc"
+        },
+        {
+          "line": 65,
+          "path": "handed"
         }
       ],
       "notEvaluated": [
         {
           "reason": "set(SHARED_DIR ... CACHE): its default is used; a -D on the command line would replace it",
           "what": "tools/preview/CMakeLists.txt:9"
+        },
+        {
+          "reason": "add_custom_command inside if() at line 15: conditional: its paths are taken, whichever branch would run",
+          "what": "tools/preview/CMakeLists.txt:16"
+        },
+        {
+          "reason": "add_custom_command inside if() at line 15: conditional: its paths are taken, whichever branch would run",
+          "what": "tools/preview/CMakeLists.txt:18"
         },
         {
           "reason": "target_include_directories: $ENV{SDK_SUFFIX} cannot be expanded (an environment variable, not text): path dropped, not guessed",
@@ -181,7 +233,11 @@
           "what": "tools/preview/CMakeLists.txt:33"
         },
         {
-          "reason": "target_include_directories inside if() at line 37: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): the whole command dropped, not guessed",
+          "reason": "target_include_directories inside if() at line 37: ${NEVER_SET} cannot be expanded (not set by a literal top-level set() earlier in this file): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:38"
+        },
+        {
+          "reason": "target_include_directories inside if() at line 37: conditional: its paths are taken, whichever branch would run",
           "what": "tools/preview/CMakeLists.txt:38"
         },
         {
@@ -193,7 +249,7 @@
           "what": "tools/preview/CMakeLists.txt:49"
         },
         {
-          "reason": "add_subdirectory(): the subdirectory's CMakeLists.txt is not followed: its include dirs, outputs and PARENT_SCOPE variables are not seen",
+          "reason": "add_subdirectory(): tools/preview/inner/CMakeLists.txt is read as text with this project",
           "what": "tools/preview/CMakeLists.txt:50"
         },
         {
@@ -207,6 +263,26 @@
         {
           "reason": "file(COPY): makes files in the build tree at configure time, not read",
           "what": "tools/preview/CMakeLists.txt:60"
+        },
+        {
+          "reason": "add_subdirectory(): tools/addon/CMakeLists.txt is read as text with this project",
+          "what": "tools/preview/CMakeLists.txt:62"
+        },
+        {
+          "reason": "target_include_directories: ${ADDON_HIDDEN} cannot be expanded (not set by a literal top-level set() earlier in this file): path dropped, not guessed",
+          "what": "tools/preview/CMakeLists.txt:65"
+        },
+        {
+          "reason": "file(APPEND): makes files in the build tree at configure time, not read",
+          "what": "tools/preview/CMakeLists.txt:68"
+        },
+        {
+          "reason": "target_include_directories in addon_library(), called at tools/preview/CMakeLists.txt:63: ${name} cannot be expanded (a parameter of addon_library(), or a variable it sets): path dropped, not guessed",
+          "what": "tools/addon/CMakeLists.txt:8"
+        },
+        {
+          "reason": "target_include_directories inside function() at line 10: runs only when called, not read",
+          "what": "tools/addon/CMakeLists.txt:11"
         }
       ],
       "outputs": [
@@ -217,6 +293,11 @@
         {
           "line": 12,
           "path": "${build}/tools/preview/generated/page.h"
+        },
+        {
+          "how": "file(WRITE)",
+          "line": 67,
+          "path": "${build}/tools/preview/generated/written.h"
         },
         {
           "line": 21,
@@ -230,6 +311,12 @@
           "line": 52,
           "path": "tools/preview/checked_in.h"
         }
+      ],
+      "sources": [
+        "tools/bench.cpp",
+        "tools/bench_both.cpp",
+        "tools/preview/main.cpp",
+        "tools/preview/sub/helper.cpp"
       ]
     },
     {
