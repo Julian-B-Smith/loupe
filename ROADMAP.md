@@ -855,8 +855,9 @@ Each gate is a checkable condition. A phase is done when its gate passes in
     `test_bank_fx.inc` (`file(WRITE)` at configure time). Lost probe edges there: 30.
   - Those five are what criterion 1's "literal only, never guessed" drops on purpose.
 - **Julian (2026-12-23, "extend the text read"): criterion 1's "expands only literal `set()` variables" is widened to what
-  the CMake text states outright, still never guessed.** Held to that by `crawler/cmake-differential.ts`, which runs each case
-  through the real cmake: the read may report less, never a dir cmake does not use. Added: `get_filename_component()` of one known path;
+  the CMake text states outright, still never guessed.** Tested by `crawler/cmake-differential.ts`, which runs each case
+  through the real cmake: in those cases the read reports no include dir cmake does not use. That bounds the listed cases,
+  not all of CMake; known gaps are below. Added: `get_filename_component()` of one known path;
   `add_subdirectory()` followed inside the repo, with `PARENT_SCOPE`; a function's include dirs, read at each call;
   `file(WRITE)` into the build tree as a generated file; a path inside an `if()` or loop taken on its own and said to be
   conditional (before, one bad path dropped the whole command); a project's include dirs applied to the sources its
@@ -870,7 +871,9 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   corrected the same day (`auv2_shared.h` added). Waits on HORDE.
 - **Known small gaps (critic, LOW, not blocking):** `#include_next` in a text-read context still uses the merged list's
   order; a write through a computed name that cannot be expanded, in a command other than set, unset, foreach, list or
-  this file's own functions, is silent; a missing node keeps the first include's note only.
+  this file's own functions, is silent; a missing node keeps the first include's note only; a function or macro
+  that itself calls `add_subdirectory()` may change variables this read keeps (the call is listed); sources and outputs of the
+  text read are not held against the real cmake, only include dirs are.
 
 ### Q-047 — The viewer's `binary` chip (from Q-046)
 - **Status:** open (2026-12-09). `design/prototype/render.js:44` (`MISSING_CHIP`) has no entry for the 0.3.3 missing

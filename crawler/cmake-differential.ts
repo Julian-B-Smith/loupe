@@ -60,6 +60,23 @@ export const CASES: [string, string, string, Record<string, string>?, string?][]
   ['a body writing through a name set after its definition', `function(f)\nset(\${N} ${C}/b PARENT_SCOPE)\nendfunction()\nset(N D)\n${A}f()\n${USE}`, ''],
   ["a subdirectory's function that changes its caller's variable", `${SUB}${A}f()\n${USE}`, '', { s: `function(f)\nset(D ${C}/b PARENT_SCOPE)\nendfunction()` }],
   ['a computed PARENT_SCOPE name', A + SUB + USE, '', { s: `set(N D)\nset(\${N} ${C}/b PARENT_SCOPE)` }],
+  // Second pass (critic, 2026-12-23)
+  ['a function cached the name before the subdirectory', `function(f n)\nset(\${n} ${C}/a CACHE INTERNAL "")\nendfunction()\nf(D)\n${SUB}`, '', { s: `set(D ${C}/dflt CACHE PATH "")\n${USE}` }],
+  ['a loop cached the name before the subdirectory', `foreach(v D)\nset(\${v} ${C}/a CACHE PATH "")\nendforeach()\n${SUB}`, '', { s: `set(D ${C}/dflt CACHE PATH "")\n${USE}` }],
+  ['option() cached the name before the subdirectory', `option(D "x" ON)\n${SUB}`, '', { s: `set(D ${C}/dflt CACHE PATH "")\n${USE}` }],
+  ['set_property(CACHE) in a subdirectory', CACHE_A + SUB + USE, '', { s: `set_property(CACHE D PROPERTY VALUE ${C}/b)` }],
+  ["cmake_language() in a grandchild's function", CACHE_A + SUB + USE, '', { s: 'add_subdirectory(g)', 's/g': `function(f)\ncmake_language(EVAL CODE "set(D ${C}/b CACHE INTERNAL \\"\\")")\nendfunction()\nf()` }],
+  ['PARENT_SCOPE passed to a macro', A + SUB + USE, '', { s: `macro(m k)\nset(D ${C}/b \${k})\nendmacro()\nm(PARENT_SCOPE)` }],
+  ['text joined to the build root', 'set(D ${CMAKE_BINARY_DIR}_gen)\n' + USE, ''],
+  ['text joined to the repo root', `get_filename_component(R ${C}/.. ABSOLUTE)\nset(D \${R}-sib/inc)\n${USE}`, ''],
+  ['DIRECTORY of text joined to the build root', 'get_filename_component(D ${CMAKE_BINARY_DIR}_gen/x DIRECTORY)\n' + USE, ''],
+  ['a body computes a name its caller sets', `function(g)\nset(\${N} ${C}/b PARENT_SCOPE)\nendfunction()\nset(N E)\nset(E x)\n${A}function(o)\nset(N D)\ng()\n${USE}endfunction()\no()\n`, ''],
+  ['the same, inside an if()', `function(g)\nset(\${N} ${C}/b PARENT_SCOPE)\nendfunction()\nset(N E)\nset(E x)\n${A}if(1)\nset(N D)\ng()\nendif()\n${USE}`, ''],
+  ['a name built from a parameter, read in the body', `set(X_DIR ${C}/a)\nfunction(f v)\nset(\${v}_DIR ${C}/b)\ntarget_include_directories(t INTERFACE \${X_DIR})\nendfunction()\nf(X)\n`, ''],
+  ['a name built from a parameter, handed up', `set(X_DIR ${C}/a)\nfunction(f v)\nset(\${v}_DIR ${C}/b PARENT_SCOPE)\nendfunction()\nf(X)\ntarget_include_directories(t INTERFACE \${X_DIR})\n`, ''],
+  ['control: a function writing a local through its parameter leaves other variables alone', `${A}function(f v)\nset(\${v} x)\n${USE}endfunction()\nf(Q)\n`, 'p/a'],
+  ['a loop writing through its variable', `${A}foreach(v D)\nset(\${v} ${C}/b)\nendforeach()\n${USE}`, ''],
+  ["the project's own include_directories()", `function(include_directories)\nendfunction()\nset(D ${C}/a)\ninclude_directories(\${D})\n`, ''],
 ];
 
 // Runs every case through both. `bad`: cases where the read reports a dir cmake does not use; `off`: where it does not
