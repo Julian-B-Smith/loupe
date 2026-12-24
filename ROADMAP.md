@@ -838,14 +838,24 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   reaches: two sites are now `syntactic` from it, plus two `notEvaluated` entries); `./verify full` exit 0. At 8c9521db
   the gate's unknown missing fell from 13 to 9: `flush_to_zero.h`, `preview_page.h` and `bank_embedded.inc` resolve
   through the text read, and the logo is `binary`. Lost probe edges: 24.
-- **Open for Julian (Q-046):** (1) `choc/text/choc_JSON.h`: engine-preview includes it from a configure-time copy of the
-  `libs/choc` submodule (`execute_process`, its CMakeLists lines 72–77). Infer the origin from that copy and mark it
-  `external` naming the submodule, or keep it `unknown` with its (now true) note? (2) The text read trusts a literal
-  variable after `include()`, `add_subdirectory()` or `find_package()` (each is listed in `notEvaluated`). Without this,
-  HORDE's three engine-preview includes don't resolve, and the trade narrows "never guessed": the implementer's choice,
-  to be ratified. (3) The bare-name engine includes (`horde_engine.h`, `bank.h`, `pf3_chord.h`) cannot be expressed as
-  folder-prefix `siblings`; proposed: `siblings` may name a CMake variable (`${HORDE_ENGINE2_DIR}`), a change to the
-  config contract. Brief loupe-006 waits on (3).
+- **Decided by Julian (Q-046, 2026-12-23), all three as recommended:** (1) `choc/text/choc_JSON.h`: no crawler
+  inference (HORDE's patch step is a custom script, so calling its output a copy of `libs/choc` would be a guess); HORDE
+  is asked to declare `choc/` in `siblings`. (2) The text read keeps trusting a literal variable after `include()`,
+  `add_subdirectory()` or `find_package()`: a known exception to "never guessed", each such call listed in
+  `notEvaluated`. (3) `siblings` in `.loupe/config.json` may also list exact file names (`bank.h`), each matching that
+  one missing path only. The CMake-variable form is rejected: it would label any failed include in those projects, typos
+  included, as a sibling's.
+- **Found 2026-12-23: the move cannot be to 8c9521db.** HORDE's new `siblings` lines can only be on a commit after it, so
+  criterion 5's "HORDE's head then" applies. Trials with `tools/horde-gate.mjs --config` (a proposed config, never a
+  passing run on HORDE's own):
+  - At 8c9521db the approved list clears all 9 unknowns; lost probe edges 24 → 22.
+  - At HORDE's main (2738a3d2) 12 more headers are unknown. Seven are separate repos' (`kiln/`, `mangle/`, `echo/`), added
+    to brief loupe-006. Five are Loupe's: `flush_to_zero.h` and `module.h` in tools/rack (`HORDE_RACK_ROOT` is not a
+    literal `set()`), `bridge_ext.h` and `detail/auv2/auv2_shared.h` (include dirs set inside `if()`), and
+    `test_bank_fx.inc` (`file(WRITE)` at configure time). Lost probe edges there: 30.
+  - Those five are what criterion 1's "literal only, never guessed" drops on purpose. **Open for Julian:** how far the
+    text read should go for them. Criteria 4 and 5 wait on this and on HORDE's answer.
+- **Criterion 3:** brief loupe-006 (seq 16) written 2026-12-23 to HORDE's `integrations/loupe/`; waits on HORDE.
 - **Known small gaps (critic, LOW, not blocking):** `#include_next` in a text-read context still uses the merged list's
   order; a write through a computed name that cannot be expanded, in a command other than set, unset, foreach, list or
   this file's own functions, is silent; a missing node keeps the first include's note only.

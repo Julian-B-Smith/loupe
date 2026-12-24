@@ -69,9 +69,10 @@ export function globRe(glob: string): RegExp {
   return new RegExp('^' + re + '$');
 }
 
-// siblings (Q-025, ADR 0019: a fact the crawler cannot discover, the key HORDE's probe config used): path prefixes,
-// each ending in `/`, that name a sibling repo kept out of this one. Applied only to what the crawl still cannot find
-// and is not tracked, so a config can never hide a file that is there.
+// siblings (Q-025, ADR 0019: a fact the crawler cannot discover, the key HORDE's probe config used): folder
+// prefixes ending in `/`, or exact file names (Q-046: a header found through a sibling's include dir is spelled bare,
+// `bank.h`, so no prefix can name it), that belong to a sibling repo kept out of this one. Applied only to what the
+// crawl still cannot find and is not tracked, so a config can never hide a file that is there.
 export type RepoLoupeConfig = { dialect: string | null; roles: { match: string; role: string }[]; problems: string[]; siblings: string[] };
 export function readRoleConfig(repo: string): RepoLoupeConfig {
   const p = join(repo, '.loupe', 'config.json');
@@ -84,9 +85,11 @@ export function readRoleConfig(repo: string): RepoLoupeConfig {
     if (typeof r?.match !== 'string' || !ROLES.includes(r?.role)) out.problems.push(`.loupe/config.json roles[${i}] needs a "match" glob and a role from: ${ROLES.join(', ')}`);
     else out.roles.push({ match: r.match, role: r.role });
   });
-  // A prefix must end in `/`: "e" would otherwise claim engine2/... (critic M6).
-  if (cfg.siblings != null && (!Array.isArray(cfg.siblings) || cfg.siblings.some((x: any) => typeof x !== 'string' || !/^[^/].*\/$/.test(x) || x.split('/').includes('..'))))
-    out.problems.push('.loupe/config.json "siblings" must be a list of folder prefixes ending in "/", e.g. ["foundations/"]');
+  // An entry without a trailing `/` matches one whole path, never a prefix: "e" would otherwise claim engine2/...
+  // (critic M6). It must look like a file name (an extension), so a folder missing its slash is reported, not inert.
+  const sibling = (x: any) => typeof x === 'string' && /^[^/](.*\/|.*\.[^./]+)$/.test(x) && !x.split('/').includes('..');
+  if (cfg.siblings != null && (!Array.isArray(cfg.siblings) || !cfg.siblings.every(sibling)))
+    out.problems.push('.loupe/config.json "siblings" must be a list of folder prefixes ending in "/" or exact file names, e.g. ["foundations/", "bank.h"]');
   else if (cfg.siblings) out.siblings = [...cfg.siblings].sort();
   return out;
 }
