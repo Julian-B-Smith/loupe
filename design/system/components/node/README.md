@@ -1,7 +1,7 @@
 # Node
 
 A node stands for exactly one node of the graph: usually a crawled file, but also a build target, a file the code
-references that is not in the tree (missing), or a package outside the repo (external). The kinds must never look
+references that is not in the tree or, if binary, is there but was not read (missing), or a package outside the repo (external). The kinds must never look
 alike (ROADMAP Q-019: on the first crawl a target and a file both read "engine", and `<vector>` looked like a file
 that exists).
 
@@ -10,9 +10,13 @@ plain body. A build target is a pill (`kind-target`). A missing node is dashed o
 (`kind-missing`). A package outside the repo is dashed on the nested-group fill (`kind-external`), so it never reads
 as a missing file. An artifact (a set of files read as a whole, in the tree) is solid on the nested-group fill
 (`kind-artifact`). Kinds differ at every zoom by body; a missing node's reason (`generated`, `not found`, `sibling`,
-`external`) and the other kinds' names show as a chip (`kind-chip`) at detail zoom, when the whole label still fits
+`external`, `binary`) and the other kinds' names show as a chip (`kind-chip`) at detail zoom, when the whole label still fits
 beside it and the other marks (Julian, 2026-10-17). A removed or not-yet-added ghost keeps its kind's shape, dashed
 (`ghost`), in the diff colour, so it never reads as a missing node.
+
+**Binary files (Q-047; Julian, 2026-12-24).** A tracked binary the code names keeps the dashed body, because the crawl
+did not look inside it. The dash claims only that its contents were not crawled. Its words say it is in the tree and was
+not read, on the chip, the isolate port, the key and in the inspector; none of them calls it missing.
 
 **Labels.** Two nodes of one kind never share a label: a colliding name keeps its extension, then its parent
 directory. On screen a long label is cut in the middle, keeping its start and its distinguishing end; when two labels

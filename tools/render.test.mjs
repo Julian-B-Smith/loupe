@@ -101,6 +101,61 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   const portG = gen ? (html.split(`data-node="${gen}"`)[1] || '').split('</g>')[0] : '';
   check('an isolate port of a missing node is drawn dashed, not as a file (critic)', !!gen && /stroke-dasharray:2 4/.test(portG));
 }
+// Q-047: a tracked binary the code names (missing.reason `binary`, schema 0.3.3) is in the tree and was not read. Before,
+// the chip fell back to "missing" and its title, the key and the code actions said it was not in the tree. No committed
+// snapshot holds one yet, so this draws the crawler's own fixture golden, homed by a section written here.
+{
+  const { kindStyle } = await import('../design/prototype/render.js');
+  const { codeTarget } = await import('../design/prototype/code.js');
+  const FALSE = /not in the tree|not found|missing/i, logo = 'miss:web/logo.png', page = 'file:web/index.html';
+  const fx = (inSection) => {
+    const base = 'design/prototype/snapshots/cmake-basic-crawl/', view = j(base + 'view.json');
+    view.elements = [{ id: 'sec:web', primitive: 'section', label: 'web', by: 'agent:structure', status: 'proposed', claim: 'test', members: inSection }];
+    return indexSnapshot({ graph: j('fixtures/binary-submodule.graph.golden.json'), overlay: j(base + 'overlay.json'), view, stages: null, diff: null, hashes: {} });
+  };
+  // Just the node's own group, to its matching </g>: the last node is followed by section buttons with titles of their own.
+  const nodeG = (html, id) => {
+    const at = html.indexOf(`<g data-node="${id}"`); if (at < 0) return '';
+    let depth = 0;
+    for (const m of html.slice(at).matchAll(/<g[\s>]|<\/g>/g)) { depth += m[0] === '</g>' ? -1 : 1; if (!depth) return html.slice(at, at + m.index); }
+    return '';
+  };
+  const says = (words) => /in the tree, not read/.test(words) && !FALSE.test(words);
+  const d = fx([page, logo]), state = { view: 'design', stage: 2, settings: {}, zoom: { k: 1.2, x: 0, y: 0 } };
+  // Every tooltip the node carries, in both views: the body's too, because a chip that does not fit is not drawn and
+  // the dashed body alone looks like a file that is not there (critic M1: HORDE's one binary, a long logo name).
+  const titles = (g) => [...g.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+  for (const view of ['design', 'flow']) {
+    const map = render(container, d, { ...state, view }), g = nodeG(svg.innerHTML, logo), tt = titles(g);
+    check(`Q-047 ${view}: a binary node's chip reads "binary"; its body and chip titles say it is in the tree, not read (${tt.length})`, />binary<\/text>/.test(g) && tt.length === 2 && tt.every(says));
+    check(`Q-047 ${view}: it keeps the dashed body of its kind`, /stroke-dasharray:2 4/.test(g) && conserve(d, { ...state, view }, map).status !== 'broken');
+    const long = fx([page, logo]); long.nodes[logo].label = 'mindlathe-saturated-long.png';
+    render(container, long, { ...state, view });
+    const lg = nodeG(svg.innerHTML, logo);
+    check(`Q-047 ${view}: with a name too long for the chip, the body's title still says it`, !!lg && !/>binary<\/text>/.test(lg) && titles(lg).length === 1 && titles(lg).every(says));
+  }
+  render(container, fx([page]), { ...state, isolate: 'sec:web', isoOpen: ['out:s:(none)'] });
+  const port = titles(nodeG(svg.innerHTML, logo));
+  check('Q-047: its isolate port says the same', port.length === 1 && port.every(says));
+  // The page's inline script cannot be imported, so what it shows is built by functions run here, and the page is
+  // checked only for calling them and for importing every declared.js name it uses (critic M2: a dropped import passed).
+  const D = await import('../design/prototype/declared.js');
+  check('Q-047: the inspector says the same, in its path line and its code row', says(D.nodeLine(d.nodes[logo])) && says(codeTarget(d, { type: 'node', id: logo }).why));
+  check('Q-047: the inspector\'s line for other nodes is as before', D.nodeLine({ kind: 'file', path: 'a/b.h', loc: 7, lang: 'cpp' }) === 'a/b.h · 7 lines · cpp' && D.nodeLine({ kind: 'missing', path: 'x.h', missing: { reason: 'unknown' } }) === 'x.h' && D.nodeLine({ kind: 'block', declared: { id: 'osc' } }) === 'block · osc');
+  const rows = D.keyRows(d.nodeIds.map((id) => kindStyle(d.nodes[id]))).map((x) => `${x.words}|${x.ks.chip || ''}`);
+  check(`Q-047: the key gives it its own row and words (${rows.join(', ')})`, JSON.stringify(rows) === JSON.stringify(['file|', 'in the tree, not read|binary', 'not in the tree|external', 'not in the tree|not found']));
+  const src = readFileSync('design/prototype/index.html', 'utf8').replace(/^\s*\/\/.*$/gm, ''), imp = /import \{([^}]*)\} from '\.\/declared\.js';/.exec(src);
+  const names = imp ? imp[1].split(',').map((x) => x.trim()) : [], body = imp ? src.replace(imp[0], '') : '';
+  const unimported = Object.keys(D).filter((x) => new RegExp(`(?<![\\w.$])${x}(?![\\w$])`).test(body) && !names.includes(x));
+  check(`Q-047: the page calls both, and imports every declared.js name it uses${unimported.length ? ' — not imported: ' + unimported.join(', ') : ''}`, body.includes('${esc(nodeLine(n))}') && body.includes('keyRows(data.nodeIds.map(id => kindStyle(data.nodes[id])))') && unimported.length === 0);
+  // The next reason the schema adds must get a chip of its own, or it would repeat this fault. The enum is read, not copied.
+  const reasons = [], walk = (o) => { if (o && typeof o === 'object') { if (o.reason && Array.isArray(o.reason.enum) && o.reason.enum.includes('sibling')) reasons.push(...o.reason.enum); Object.values(o).forEach(walk); } };
+  walk(j('schema/graph.schema.json'));
+  const chips = reasons.map((r) => kindStyle({ kind: 'missing', missing: { reason: r } }).chip);
+  check(`Q-047: each of the schema's ${reasons.length} missing reasons has a chip of its own (${chips.join(', ')})`, reasons.length >= 5 && !chips.includes('missing') && new Set(chips).size === reasons.length);
+  const old = { generated: 'generated', unknown: 'not found', sibling: 'sibling', external: 'external' };
+  check('Q-047: the other reasons read as before', Object.entries(old).every(([r, c]) => { const k = kindStyle({ kind: 'missing', missing: { reason: r } }); return k.chip === c && k.title === `Referenced by the code, not in the tree: ${c}` && !k.name; }));
+}
 // Every component's loupe-spec block validates against schema/loupe-spec.schema.json. design/system/README.md says
 // they are validated; until Q-019 nothing did (the node spec was edited to v3 here, so the gap mattered).
 {

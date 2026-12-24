@@ -704,7 +704,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   directions); this row had left them out. A collector also takes its colour and arrowhead from the first line it
   gathers, so a bar over mixed kinds claims one kind. Rails and collectors are 3 px wide, where runtime's dots leave a
   0.6 px gap, so Q-043's scaling comes first.
-- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+- **Acceptance criteria (agreed 2026-12-24, "approved"):**
   1. A collector bar, its stub into the box, a bus rail and each exit stub take the dash and cap of the least-trusted
      edge they gather (Q-040's rule, the same function). An exit stub gathers only the edges to its own box.
   2. Each one's tooltip counts its edges by provenance, and the counts add up to the number it states.
@@ -723,7 +723,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   config 4). The first draft here, "every gap wider than the line", would fail runtime at detail zoom today, so it
   is replaced below. On `horde-structure`'s default overview, 33 bundle lines are 1.8 to 7 px wide; stretched, the
   annotated pattern would no longer fit once on 2 of them, and declared on 4. No committed snapshot has runtime edges.
-- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+- **Acceptance criteria (agreed 2026-12-24, "approved"):**
   1. On a line wider than 2 px, every length in the pattern is multiplied by width / 2. So a gap is never a smaller
      share of its line than on the 2 px line it was designed for. At 2 px and below nothing changes.
   2. A line too short to show its stretched pattern once is stretched only as far as the pattern fits, and drawn no
@@ -904,12 +904,13 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   HORDE's request; it will name that commit in a notice. HORDE says eight of the eleven inferred edges go with it.
 
 ### Q-047 — The viewer's `binary` chip (from Q-046)
-- **Status:** open (2026-12-09). `design/prototype/render.js:44` (`MISSING_CHIP`) has no entry for the 0.3.3 missing
+- **Status:** built 2026-12-24 (trace: traces/2026-12-24-q047-binary-chip.md; critic: ACCEPT with notes, taken); done
+  when its PR merges. Raised 2026-12-09. `design/prototype/render.js:44` (`MISSING_CHIP`) has no entry for the 0.3.3 missing
   reason `binary`, so a tracked binary shows the generic chip and the title "Referenced by the code, not in the tree",
   which is false. A visual change: critic review with screenshots.
 - **Measured 2026-12-24:** no committed snapshot has a `binary` node yet. `horde-structure` predates 0.3.3, so its logo
   is still `unknown`. The only example is `web/logo.png` in `fixtures/binary-submodule.graph.golden.json`.
-- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+- **Acceptance criteria (agreed 2026-12-24, "approved"):**
   1. A `binary` node's chip reads "binary" and its title says the file is in the tree and was not read. Map, isolate
      port and inspector all say the same; none says "not in the tree" or "missing" of it.
   2. It keeps the dashed body of its kind, because the crawl did not look inside it. The node spec's text, which
@@ -925,7 +926,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Measured 2026-12-24** (664 × 598 px map pane, default frame): of 8 top-level sections, one name is printed over
   its child's ("HYPERSAW 1.0" and "HYPERSAW plugin") and three have no name at all (`gui3`, `reference`, `outside`:
   boxes 17 px wide and about 49 px tall, too small for their names either way up).
-- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+- **Acceptance criteria (agreed 2026-12-24, "approved"):**
   1. On the overview, every top-level section's full name is on screen: inside its box, across or turned, where it
      fits, otherwise beside the box on a leader line, as the count tabs already do.
   2. A nested section's name is drawn only where it covers no other name. Otherwise it is left to the tooltip, which

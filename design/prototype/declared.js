@@ -44,5 +44,16 @@ export function declaredEdgeHtml(e) {
 export const evidenceNote = x => (x.type === 'declaration' ? `declared id ${x.id}` : '');
 // The provenance key (Q-038): a declaration graph's also names `declared`; a crawl's stays the five it has always shown.
 export const provList = data => [...(isDeclaration(data) ? ['declared'] : []), 'static', 'config', 'runtime', 'annotated', 'inferred'];
+// Q-047: a missing node with reason `binary` (schema 0.3.3) is a tracked file the crawl did not read. It is in the tree,
+// so nothing may call it missing or not found: the chip's title, isolate port, key and code actions all say this instead.
+export const isUnread = n => !!(n && n.kind === 'missing' && n.missing && n.missing.reason === 'binary');
+export const UNREAD = 'in the tree, not read';
+// The line under a node's name in the inspector. Here, not in the page, so render.test.mjs runs what the panel shows.
+export const nodeLine = n => `${n.declared ? `${nounOf(n)} · ${n.declared.id}` : n.path}${isUnread(n) ? ` · ${UNREAD}` : ''}${n.loc ? ` · ${n.loc} lines` : ''}${n.lang ? ` · ${n.lang}` : ''}`;
+// The key's rows: one style per kind and reason, so a binary file never shares a row with one that is not there.
+export const keyRows = styles => [...new Map(styles.map(ks => [ks.kind + ':' + (ks.chip || ''), ks])).values()]
+  .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || String(a.chip).localeCompare(String(b.chip)))
+  .map(ks => ({ ks, words: ks.name || NODE_KINDS[ks.kind] }));
 // The key's words for each node kind, in key order.
 export const NODE_KINDS = { file: 'file', target: 'build target', missing: 'not in the tree', external: 'package', artifact: 'artifact', symbol: 'symbol', block: 'block', slot: 'slot: reserved, not built' };
+const ORDER = Object.keys(NODE_KINDS);
