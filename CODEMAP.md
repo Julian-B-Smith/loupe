@@ -86,7 +86,7 @@ Where things are. Moved verbatim from the pre-spinup CLAUDE.md (2026-10-01) and 
   `fixtures/cmake-basic.{facts,syntax,graph,conformance}.golden.json` (rewrite only with
   `--update` on the matching test, reviewed).
 - `fixtures/cmake-unreached/`: crawler fixture for Q-046 criterion 1: a root build beside CMake projects it never reaches
-  (`tools/preview`, nested `tools/preview/inner`), read as text; goldens `fixtures/cmake-unreached.{facts,syntax,graph}.golden.json`.
+  (`tools/preview`, nested `tools/preview/inner`, and `tools/addon`, a fragment it adds), read as text; goldens `fixtures/cmake-unreached.{facts,syntax,graph}.golden.json`.
 - `fixtures/binary-submodule/`: crawler fixture for Q-046 criterion 2 (no build): a tracked binary the code names and a
   submodule only `.gitmodules` declares; golden `fixtures/binary-submodule.graph.golden.json`.
 

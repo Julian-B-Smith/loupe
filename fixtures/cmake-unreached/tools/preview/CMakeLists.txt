@@ -33,7 +33,7 @@ set(EXTRA_DIR "" CACHE PATH "extra headers")
 include_directories(${EXTRA_DIR}/extra)
 # Above the repo root: outside the repo.
 include_directories(${REPO_ROOT}/../outside)
-# Nested, with one unexpandable path: the whole command is dropped, so mac/ is not an include dir.
+# Nested, with one unexpandable path: that path is dropped, mac/ is taken and said to be conditional.
 if(APPLE)
   target_include_directories(preview PRIVATE ${REPO_ROOT}/mac ${NEVER_SET}/x)
 endif()
@@ -58,6 +58,18 @@ endfunction()
 # Files made in the build tree at configure time (HORDE's choc-patched copy): not read, each listed (critic H1).
 execute_process(COMMAND ${CMAKE_COMMAND} -E copy_directory ${REPO_ROOT}/shared ${GEN_DIR}/copied)
 file(COPY ${REPO_ROOT}/shared DESTINATION ${GEN_DIR}/copied2)
+# A subdirectory outside this project's own folder, with no project() of its own (HORDE's tools/rack): read with it.
+add_subdirectory(${REPO_ROOT}/tools/addon ${CMAKE_BINARY_DIR}/addon)
+addon_library(one)
+# ADDON_ROOT was handed up by it; ADDON_HIDDEN was not, so it is unknown here (hidden/hidden.h exists).
+target_include_directories(preview PRIVATE ${ADDON_ROOT}/handed ${ADDON_HIDDEN}/hidden)
+# A file written outright into the build tree is an output; one written elsewhere, or appended to, is only listed.
+file(WRITE ${GEN_DIR}/written.h "#pragma once\n")
+file(APPEND ${GEN_DIR}/appended.h "x")
+# Sources outside the project's folder: its include dirs apply to them. bench_both.cpp is compiled by the root build too.
+if(APPLE)
+  add_executable(bench ${REPO_ROOT}/tools/bench.cpp ${REPO_ROOT}/tools/bench_both.cpp)
+endif()
 # CMake stops at a top-level return(): nothing after it is read (critic L2).
 return()
 include_directories(${REPO_ROOT}/after_return)

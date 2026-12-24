@@ -7,6 +7,8 @@ add_library(core STATIC core/core.cpp)
 target_include_directories(core PUBLIC core)
 # A file inside the unreached project's tree that a REAL compile reaches: its configure facts win over the text read.
 target_sources(core PRIVATE tools/preview/both.cpp)
+# A source both builds compile: only an include EVERY real compile leaves unknown may come from the text read.
+target_sources(core PRIVATE tools/bench_both.cpp)
 # A reached subdirectory with a project() of its own: reached, so never read as text.
 add_subdirectory(lib)
 # A root output sharing a basename with a header the unreached project includes (stamp.h): a text-read file must never

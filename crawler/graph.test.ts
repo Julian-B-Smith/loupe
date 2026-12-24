@@ -86,6 +86,7 @@ check('the testbench snapshot cmake-basic-crawl equals the crawler\'s output (re
   check('crawls emit loupe.graph/0.3.3', UG2.schema === 'loupe.graph/0.3.3');
   const outs = ['${build}/tools/preview/generated/bank.inc', '${build}/tools/preview/generated/page.h', '${build}/tools/preview/stamp.h'];
   check('every text-read OUTPUT is a generated missing node naming its CMakeLists and line', outs.every((o) => node('miss:' + o)?.missing.reason === 'generated' && /^an OUTPUT of add_custom_command at tools\/preview\/CMakeLists\.txt line \d+/.test(node('miss:' + o)?.missing.note)));
+  check('a file(WRITE) output says it was written, not an OUTPUT', node('miss:${build}/tools/preview/generated/written.h')?.missing.reason === 'generated' && /^written by file\(WRITE\) at tools\/preview\/CMakeLists\.txt line \d+/.test(node('miss:${build}/tools/preview/generated/written.h')?.missing.note));
   check('a text-read OUTPUT that is a tracked file is that file: no second, miss: node (critic M2)', !!node('file:tools/preview/checked_in.h') && !node('miss:tools/preview/checked_in.h'));
   check('a text-read OUTPUT outside the repo is external, naming its CMakeLists', node('miss:${external}/outside_out.h')?.missing.reason === 'external' && /tools\/preview\/CMakeLists\.txt line 53/.test(node('miss:${external}/outside_out.h')?.missing.note));
   const e = UG2.edges.find((x: any) => x.kind === 'include' && x.src === 'file:tools/preview/main.cpp' && x.dst === 'file:shared/shared_util.h');

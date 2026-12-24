@@ -234,7 +234,16 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
   const exists = (p: string) => U.files.some((x: any) => x.path === p) || existsSync(join(UF, p));
   check('$ENV{} left unexpanded: sdk_only.h stays unknown though tools/preview/sdk/sdk_only.h exists', only('tools/preview/main.cpp', 'sdk_only.h').missing === 'unknown' && exists('tools/preview/sdk/sdk_only.h'));
   check('a control-flow variable left unexpanded: wrapper_only.h stays unknown though it exists under wrapper/include', only('tools/preview/main.cpp', 'wrapper_only.h').missing === 'unknown' && exists('tools/preview/wrapper/include/wrapper_only.h'));
-  check('the dropped nested command: mac_only.h stays unknown though mac/mac_only.h exists', only('tools/preview/main.cpp', 'mac_only.h').missing === 'unknown' && exists('mac/mac_only.h'));
+  check('a path taken from inside an if() resolves, syntactic', only('tools/preview/main.cpp', 'mac_only.h').to === 'file:mac/mac_only.h' && only('tools/preview/main.cpp', 'mac_only.h').resolution === 'syntactic');
+  // The extension of 2026-12-23, each with its decoy: a header that exists where a guess would find it.
+  const main = (h: string) => only('tools/preview/main.cpp', h), addon = (h: string) => only('tools/addon/addon.cpp', h);
+  check('a file(WRITE) header is a generated miss; an appended one stays unknown', main('written.h').missing === 'generated' && main('written.h').to === 'miss:${build}/tools/preview/generated/written.h' && main('appended.h').missing === 'unknown');
+  check('a handed-up variable resolves; one not handed up stays unknown though hidden/hidden_only.h exists', main('handed_only.h').to === 'file:handed/handed_only.h' && main('hidden_only.h').missing === 'unknown' && exists('hidden/hidden_only.h'));
+  check('a file of an added subdirectory resolves through its dirs and a called function\'s, from the project that adds it', addon('addon_only.h').to === 'file:addon_inc/addon_only.h' && addon('fn_only.h').to === 'file:fn_inc/fn_only.h' && addon('fn_only.h').listfile === LF);
+  check('an uncalled function and a parameter resolve nothing though both headers exist', addon('uncalled_only.h').missing === 'unknown' && addon('param_only.h').missing === 'unknown' && exists('uncalled/uncalled_only.h') && exists('one/param_only.h'));
+  check("a source listed from outside the project's folder uses its dirs", only('tools/bench.cpp', 'bridge.h').to === 'file:tools/preview/bridge.h' && only('tools/bench.cpp', 'bridge.h').listfile === LF);
+  check('a source both builds compile: the real hit is kept, the include every real compile misses comes from the text read, a true miss stays', only('tools/bench_both.cpp', 'core.h').resolution === 'build'
+    && only('tools/bench_both.cpp', 'bridge.h').to === 'file:tools/preview/bridge.h' && only('tools/bench_both.cpp', 'bridge.h').resolution === 'syntactic' && only('tools/bench_both.cpp', 'nowhere.h').missing === 'unknown');
   check('a variable a function call may change: s2.h stays unknown though shared2/s2.h exists', only('tools/preview/main.cpp', 's2.h').missing === 'unknown' && exists('shared2/s2.h'));
   check('a dir after a top-level return(): after.h stays unknown though after_return/after.h exists', only('tools/preview/main.cpp', 'after.h').missing === 'unknown' && exists('after_return/after.h'));
   check("an output on no include dir is never matched by name, not even to the root's ${build}/root_gen/stamp.h (critic M4)",
@@ -256,6 +265,14 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
     const pl = await syntaxLayer(t, buildLayer(t).facts), x = pl.includes.find((i) => i.from === 'tools/preview/main.cpp' && i.spelled === 'shared_util.h');
     check('plant: a dropped include dir fails the golden and leaves the include unknown', canonicalDoc(pl) !== readFileSync(UG, 'utf8') && x?.missing === 'unknown' && !x?.listfile);
   } finally { rmSync(t, { recursive: true, force: true }); }
+}
+{ // a file two text-read projects cover (HORDE's tools/rack): a hit in one beats the other's miss; two hits are two edges
+  const F: any = facts([['a', []]]), pr = (n: string, ds: string[]) => ({ file: `${n}/CMakeLists.txt`, dir: n, includeDirs: ds.map((path) => ({ path })), outputs: [], covers: ['r'] });
+  F.unreached = [pr('p', ['i', 'p/x']), pr('q', ['q/x'])];
+  const { s } = await repo({ 'p/CMakeLists.txt': '', 'q/CMakeLists.txt': '', 'r/r.cpp': '#include "one.h"\n#include "two.h"\n#include "none.h"\n', 'i/one.h': '', 'p/x/two.h': '', 'q/x/two.h': '' }, F);
+  const of = (h: string) => s.includes.filter((i) => i.spelled === h).map((i) => `${i.to} ${i.listfile || ''}`.trim());
+  check('covered by two projects: one hit resolves, two different hits are both kept, no hit is one miss', JSON.stringify([of('one.h'), of('two.h'), of('none.h')])
+    === '[["file:i/one.h p/CMakeLists.txt"],["file:p/x/two.h p/CMakeLists.txt","file:q/x/two.h q/CMakeLists.txt"],["miss:none.h"]]');
 }
 { // #include_next in a text-read context continues after the dir that found the file (critic M4)
   const F: any = facts([['a', []]]);

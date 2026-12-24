@@ -185,18 +185,19 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   // CMake projects the root configure does not reach, read as text (Q-046): each OUTPUT is a generated missing node
   // whose note names the CMakeLists and line (made first, so an include reaching it keeps this fuller note); what the
   // text read could not expand is listed. Never a generates edge: no command line was read, so no program or input.
-  const trackedOut = new Set(tracked);
+  const trackedOut = new Set(tracked), saidByText = new Set<string>();
   for (const u of build.unreached || []) {
-    notEvaluated.push({ what: u.file, reason: 'a CMake project the root configure does not reach: read as text, never configured; its include dirs and add_custom_command OUTPUTs are syntactic' });
+    notEvaluated.push({ what: u.file, reason: 'a CMake project the root configure does not reach: read as text, never configured; its include dirs, add_custom_command OUTPUTs and file(WRITE) files are syntactic' });
     // An OUTPUT that is a tracked file (critic M2) is that file, whatever node or inventory entry it already has: no
     // second, `miss:` node for it. One outside the repo is `external`: made by the build, but not where the crawl reads.
     for (const o of u.outputs) {
-      const how = `an OUTPUT of add_custom_command at ${u.file} line ${o.line}, read as text (a CMake project the root configure does not reach)`;
+      const how = `${o.how ? 'written by ' + o.how : 'an OUTPUT of add_custom_command'} at ${o.file || u.file} line ${o.line}, read as text (a CMake project the root configure does not reach)`;
       if (trackedOut.has(o.path)) continue;
       if (o.path.startsWith('${external}/')) missing(o.path, 'external', how + ', outside the repo');
       else missing(o.path, 'generated', how);
     }
-    for (const n of u.notEvaluated) notEvaluated.push(n);
+    // A subdirectory two projects add is read with each: the same fact is listed once.
+    for (const n of u.notEvaluated) if (!saidByText.has(n.what + '\u0000' + n.reason)) { saidByText.add(n.what + '\u0000' + n.reason); notEvaluated.push(n); }
   }
   const fileInfo = new Map<string, any>((syntax.files || []).map((f: any) => [f.path, f]));
   const textual = new Set<string>();

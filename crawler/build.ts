@@ -15,7 +15,7 @@
 //
 // TypeScript is run by Node's built-in type stripping (no compiler, no dependency): only erasable syntax here.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, realpathSync, existsSync,
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, realpathSync, existsSync, lstatSync,
   openSync, readSync, closeSync } from 'node:fs';
 import { join, relative, isAbsolute, sep, posix, dirname, basename } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -224,21 +224,24 @@ function parseTrace(file: string, repo: string, build: string, normPath: (p: str
 // ---- CMake projects the root configure does not reach, read as TEXT (ROADMAP Q-046 criterion 1; Julian, poll
 // 2026-11-29). HORDE's tools/engine-preview/CMakeLists.txt is a project of its own that FATAL_ERRORs without an
 // external input, so configuring it is not an option; nothing in it is ever executed. From its text alone: the dirs of
-// include_directories and target_include_directories, and the OUTPUT of add_custom_command. Everything learned this
+// include_directories and target_include_directories, the OUTPUT of add_custom_command, and a file(WRITE) into the build
+// tree. A subdirectory it adds is read with it, and a function's include dirs at each call (Julian, 2026-12-23: what the
+// text states outright, still never guessed). A path inside an if() or loop is taken and said to be conditional. Everything learned this
 // way is `syntactic` downstream (a site's `from` names the CMakeLists), never `build`.
 //
 // Variables: only literal top-level set() (CACHE defaults included), evaluated top-down in file order, whose value is
-// literal text and references to CMAKE_CURRENT_SOURCE_DIR, CMAKE_BINARY_DIR or variables already defined this way.
+// literal text and references to CMAKE_CURRENT_SOURCE_DIR, CMAKE_BINARY_DIR or variables already defined this way, and
+// get_filename_component() of one such path (ABSOLUTE, REALPATH, DIRECTORY, PATH).
 // Anything else ($ENV{}, $CACHE{}, generator expressions, an empty value, a variable set in control flow, by another
 // command, by a function or macro of this file when it is called, or from outside) is unexpandable: the path is dropped
 // and listed in `notEvaluated`, never guessed.
 // Known blind spots, each made visible in `notEvaluated` rather than guessed around (critic rounds of 2026-12-09). This
 // list is what the read KNOWS it cannot see; it does not claim to be complete (CMake can change state in more ways):
-//  - include(), add_subdirectory(), find_package() and cmake_language() run CMake code this read does not follow: it
-//    may set variables or define commands. One entry per call. Not followed as "taint everything": HORDE's BANK_INC is
-//    set after its rack macros (defined through add_subdirectory) and would be lost for a risk the entry already states.
+//  - include(), find_package(), cmake_language() and an add_subdirectory() whose path does not expand, is outside the repo
+//    or is reached by the root configure run CMake code this read does not follow: it may set variables or define commands. One entry per call. Not followed as "taint everything": most paths
+//    set after one would be lost for a risk the entry already states.
 //    cmake_language() is the exception: it is taken to write every defined variable (it can call anything by name).
-//  - execute_process(), configure_file() and the file() forms that write make files in the build tree at configure time
+//  - execute_process(), configure_file() and the other file() forms that write make files in the build tree at configure time
 //    (HORDE's choc-patched copy): what they make is not read, so an include dir in the build tree may hold more than
 //    the outputs listed here. One entry per call.
 //  - A CACHE default is used as the value, but a -D on the command line would replace it. One entry per such set().
@@ -346,6 +349,7 @@ const BLOCK_END: Record<string, string> = { if: 'endif', foreach: 'endforeach', 
 const BLOCK_CLOSERS = new Set(Object.values(BLOCK_END));
 // Commands that only read the bare names in their arguments (conditions, loop lists, definitions' parameter lists).
 const READS_NAMES = new Set(['if', 'elseif', 'else', 'endif', 'while', 'endwhile', 'endforeach', 'function', 'endfunction', 'macro', 'endmacro', 'endblock']);
+const SRC_KW = new Set(['STATIC', 'SHARED', 'MODULE', 'OBJECT', 'INTERFACE', 'UNKNOWN', 'EXCLUDE_FROM_ALL', 'WIN32', 'MACOSX_BUNDLE', 'PUBLIC', 'PRIVATE']);
 const TID_KW = new Set(['SYSTEM', 'AFTER', 'BEFORE', 'INTERFACE', 'PUBLIC', 'PRIVATE']);
 const NOT_FOLLOWED: Record<string, string> = {
   include: 'the CMake file it reads is not followed: variables it sets and commands it defines are not seen',
@@ -358,180 +362,306 @@ const NOT_FOLLOWED: Record<string, string> = {
 const MAKES_FILES = new Set(['execute_process', 'configure_file']);
 const FILE_WRITES = new Set(['WRITE', 'APPEND', 'TOUCH', 'TOUCH_NOCREATE', 'GENERATE', 'CONFIGURE', 'COPY', 'INSTALL', 'COPY_FILE', 'RENAME',
   'MAKE_DIRECTORY', 'DOWNLOAD', 'ARCHIVE_EXTRACT', 'ARCHIVE_CREATE', 'CREATE_LINK']);
-type Unreached = { file: string; dir: string; includeDirs: { path: string; line: number }[]; outputs: { path: string; line: number }[];
+// `file` on a dir or output: the CMakeLists.txt that states it, when it is not the project's own (a followed
+// subdirectory). `how`: an output not made by add_custom_command. `covers`: dirs of followed subdirectories.
+// `sources`: repo paths the project's targets list (by text: not checked to exist). The last two only when non-empty.
+type Unreached = { file: string; dir: string; includeDirs: { path: string; line: number; file?: string }[];
+  outputs: { path: string; line: number; file?: string; how?: 'file(WRITE)' }[]; covers?: string[]; sources?: string[];
   notEvaluated: { what: string; reason: string }[] };
+// What the reader may ask about the repo: the text of a CMakeLists.txt it may follow (tracked, and not reached by the
+// root configure: real facts win), or null; and whether a repo path passes through a symlink.
+export type ReadRepo = { follow: (file: string) => string | null; linked: (rel: string) => boolean };
+type FnDef = { file: string; line: number; params: string[]; body: CMakeCommand[] };
 
 const lineOf = (what: string) => Number(what.slice(what.lastIndexOf(':') + 1)) || 0;
-// Reads one unreached CMakeLists.txt. `file` is repo-relative; `dir` its directory.
-export function readUnreachedCMake(file: string, text: string): Unreached | null {
-  const all = cmakeCommands(text);
-  // A top-level return() ends the file for CMake: nothing after it runs, so nothing after it is read (critic L2).
+const fileOf = (what: string) => what.slice(0, what.lastIndexOf(':'));
+// A top-level return() ends the file for CMake: nothing after it runs, so nothing after it is read (critic L2).
+function liveCommands(text: string): CMakeCommand[] {
   const cmds: CMakeCommand[] = [];
-  { let d = 0; for (const c of all) { if (c.name === 'return' && d === 0) break; if (BLOCK_END[c.name]) d++; else if (BLOCK_CLOSERS.has(c.name)) d--; cmds.push(c); } }
+  let d = 0;
+  for (const c of cmakeCommands(text)) { if (c.name === 'return' && d === 0) break; if (BLOCK_END[c.name]) d++; else if (BLOCK_CLOSERS.has(c.name)) d--; cmds.push(c); }
+  return cmds;
+}
+// Reads one unreached CMake project from its CMakeLists.txt. `file` is repo-relative. With `repo`, the subdirectories
+// it adds by a path that expands are read with it (Julian, 2026-12-23), as CMake runs them: with a copy of its
+// variables, handing back only what they set with PARENT_SCOPE, and the functions they define.
+export function readUnreachedCMake(file: string, text: string, repo: ReadRepo | null = null): Unreached | null {
   // "A CMake project" = a project() call outside any function/macro body. Without one it is a fragment of some other
-  // project (an add_subdirectory target nobody reaches), not a build of its own: not read (criterion 1).
+  // project, not a build of its own: read only where a project adds it (criterion 1).
   let fdepth = 0, isProject = false;
-  for (const c of cmds) {
+  for (const c of liveCommands(text)) {
     if (c.name === 'function' || c.name === 'macro') fdepth++;
     else if (c.name === 'endfunction' || c.name === 'endmacro') fdepth--;
     else if (c.name === 'project' && fdepth === 0) isProject = true;
   }
   if (!isProject) return null;
-  const dir = posix.dirname(file);
+  const top = posix.dirname(file);
+  const res: Unreached = { file, dir: top, includeDirs: [], outputs: [], notEvaluated: [] };
+  const covers = new Set<string>(), sources = new Set<string>();
+  // Commands in function bodies, listed at the end unless the function was called and the command read there.
+  const unread: { def: string; what: string; reason: string }[] = [], called = new Set<string>();
   // CMAKE_BINARY_DIR of an unreached project is ITS OWN build tree, never the root's: it is mapped to
   // `${build}/<project dir>`, so its outputs can never take the id of a root output of the same name in `${build}/`.
-  const env = new Map<string, Val>([['CMAKE_CURRENT_SOURCE_DIR', `${SRC_ROOT}/${dir}`], ['CMAKE_BINARY_DIR', BIN_ROOT]]);
-  const defined = new Set<string>(); // names a top-level set() defines anywhere in the file: candidates for tainting
-  { let d = 0; for (const c of cmds) { if (BLOCK_END[c.name]) d++; else if (BLOCK_CLOSERS.has(c.name)) d--; else if (c.name === 'set' && d === 0 && c.args[0]) defined.add(lit(c.args[0].v)); } }
-  // What each function or macro of this file may write when called (its body's writes, PARENT_SCOPE or not, and those
-  // of the functions it calls, to a fixed point). Applied at each CALL, not at the definition (critic H1): a variable
-  // defined between the definition and the call would otherwise keep a value the call changes.
-  // Definitions at ANY depth (critic H2: one inside an if() is still callable); a body includes any definition nested in
-  // it (over-tainting the outer one, the safe side). A name defined twice keeps both bodies' writes.
-  const fnWrites = new Map<string, Set<string>>(), bodies = new Map<string, CMakeCommand[]>(), defLine = new Map<string, number>();
-  for (let k = 0; k < cmds.length; k++) {
-    const c = cmds[k];
-    if ((c.name !== 'function' && c.name !== 'macro') || !c.args[0]) continue;
-    const name = lit(c.args[0].v).toLowerCase(), body = bodies.get(name) || [];
-    for (let j = k + 1, d = 1; j < cmds.length; j++) {
-      const x = cmds[j];
-      if (BLOCK_END[x.name]) d++; else if (BLOCK_CLOSERS.has(x.name) && --d === 0) break;
-      body.push(x);
-    }
-    bodies.set(name, body); if (!defLine.has(name)) defLine.set(name, c.line);
-  }
-  // Names a command may write: set/unset/foreach name theirs first (any argument kind: set("D" x) names D too);
-  // any other command (list, string, option, file, get_filename_component, a call...) is taken to write every literal
-  // argument, quoted or not, that names a defined variable (critic H1: list(APPEND "D" b) writes D). Over-tainting
-  // only drops a path to notEvaluated; under-tainting would guess, so the rule leans this way.
-  // An argument holding `${` (critic H2) is a name only once expanded: written if it expands to a defined variable.
-  const nameOf = (a: CMakeArg): string | null => {
-    if (a.kind === 'bracket' || !a.v.includes('${')) return lit(a.v);
-    const e = expandArg(a, env);
-    return 'ref' in e ? null : lit(e.v);
-  };
-  const writes = (c: CMakeCommand): string[] => {
-    const own = fnWrites.get(c.name);
-    const out = own ? [...own] : [];
-    if (c.name === 'cmake_language') return [...out, ...defined]; // can call or evaluate anything by name
-    if (c.name === 'set' || c.name === 'unset' || c.name === 'foreach') { const n = c.args[0] ? nameOf(c.args[0]) : null; return n ? [...out, n] : out; }
-    if (READS_NAMES.has(c.name)) return out;
-    return [...out, ...c.args.map(nameOf).filter((n): n is string => !!n && defined.has(n))];
-  };
-  // The name positions whose name does not expand: a write this read cannot name (listed, critic H2). Only where an
-  // argument is a name for sure (set/unset/foreach, list's variable) or may be (any argument of this file's function or
-  // macro); elsewhere a `${X}` argument is a value, and listing every one would bury the real cases.
-  const computedNames = (c: CMakeCommand): string[] => {
-    const at = c.name === 'set' || c.name === 'unset' || c.name === 'foreach' ? c.args.slice(0, 1) : c.name === 'list' ? c.args.slice(1, 2) : bodies.has(c.name) ? c.args : [];
-    return at.filter((a) => a.kind !== 'bracket' && a.v.includes('${') && nameOf(a) === null).map((a) => lit(a.v));
-  };
-  for (const k of bodies.keys()) fnWrites.set(k, new Set());
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const [k, body] of bodies) { const s = fnWrites.get(k)!, n0 = s.size; for (const c of body) for (const w of writes(c)) s.add(w); if (s.size > n0) grew = true; }
-  }
-  const res: Unreached = { file, dir, includeDirs: [], outputs: [], notEvaluated: [] };
+  // A subdirectory shares it (CMake's CMAKE_BINARY_DIR is the top project's).
+  readList(file, text, new Map<string, Val>([['CMAKE_BINARY_DIR', BIN_ROOT]]), new Map(), [file]);
+  for (const u of unread) if (!called.has(u.def)) res.notEvaluated.push({ what: u.what, reason: u.reason });
+
   // A value that expanded, made into a path the crawl can name. `base`: where a relative path is taken from (the
-  // source dir for include dirs, the project's binary dir for OUTPUT, as CMake does).
-  const place = (v: string, base: 'src' | 'bin'): { path: string } | { why: string } => {
+  // source dir for include dirs, the project's binary dir for OUTPUT, as CMake does). `cur`: the dir being read.
+  function place(v: string, base: 'src' | 'bin', cur: string): { path: string } | { why: string } {
     if (v.slice(1).includes(SRC_ROOT) || v.slice(1).includes(BIN_ROOT)) return { why: 'a directory variable in the middle of a value is not a path' };
     if (v[0] !== SRC_ROOT && v[0] !== BIN_ROOT) {
       // An absolute literal is outside the repo: its last component only, as the crawler's other external paths.
       if (/^([\\/]|[A-Za-z]:[\\/])/.test(v)) return { path: '${external}/' + posix.basename(v.replace(/\\/g, '/').replace(/\/+$/, '')) };
-      v = (base === 'src' ? `${SRC_ROOT}/${dir}/` : `${BIN_ROOT}/`) + v;
+      if (base === 'bin' && cur !== top) return { why: "it is relative to the subdirectory's own build dir, which is not read" };
+      v = (base === 'src' ? `${SRC_ROOT}/${cur}/` : `${BIN_ROOT}/`) + v;
     }
     const rel = posix.normalize('./' + v.slice(1).replace(/\\/g, '/')).replace(/\/+$/, '');
     if (v[0] === BIN_ROOT) {
       if (rel === '..' || rel.startsWith('../')) return { why: "it leaves the project's own build tree" };
-      return { path: rel === '.' ? `\${build}/${dir}` : `\${build}/${dir}/${rel}` };
+      return { path: rel === '.' ? `\${build}/${top}` : `\${build}/${top}/${rel}` };
     }
     // Above the repo root (HORDE's ${HORDE_REPO_ROOT}/.. ): outside the repo, the crawler's external handling.
     if (rel === '..' || rel.startsWith('../')) return { path: '${external}/' + posix.basename(rel) };
     return { path: rel };
-  };
-  const stack: { name: string; line: number }[] = [];
-  const say = (line: number, reason: string) => res.notEvaluated.push({ what: `${file}:${line}`, reason });
-  for (let k = 0; k < cmds.length; k++) {
-    const c = cmds[k];
-    if (NOT_FOLLOWED[c.name]) say(c.line, `${c.name}(): ${NOT_FOLLOWED[c.name]}`);
-    for (const n of computedNames(c)) say(c.line, `${c.name}(): ${n} is a variable name that does not expand: a write this read cannot name`);
-    if (MAKES_FILES.has(c.name) || (c.name === 'file' && c.args[0] && FILE_WRITES.has(c.args[0].v)))
-      say(c.line, `${c.name}(${c.name === 'file' ? c.args[0].v : ''}): makes files in the build tree at configure time, not read`);
-    if (BLOCK_END[c.name]) {
-      // Entering a top-level if/foreach/while/block: every variable written anywhere in it is unknown from here on, so a
-      // loop's second pass, or code after the block, never sees a value one branch may have changed. A function or
-      // macro body runs only when called: its writes are applied at each call instead (fnWrites).
-      if (!stack.length && c.name !== 'function' && c.name !== 'macro') {
-        let d = 0;
-        for (let j = k; j < cmds.length; j++) {
-          const x = cmds[j];
-          if (BLOCK_END[x.name]) d++; else if (BLOCK_CLOSERS.has(x.name)) d--;
-          for (const w of writes(x)) env.set(w, { why: `set or changed inside ${c.name}() at line ${c.line}` });
-          if (d === 0) break;
+  }
+
+  // One CMakeLists.txt. `inherited`: the variables it starts with (copied); `fns`: the functions defined so far, by
+  // lowercased name, shared by every file of the project as CMake shares them. Returns what it hands to its parent.
+  function readList(file: string, text: string, inherited: Map<string, Val>, fns: Map<string, FnDef[]>, active: string[]): Map<string, Val> {
+    const dir = posix.dirname(file), cmds = liveCommands(text), handed = new Map<string, Val>();
+    const env = new Map(inherited); env.set('CMAKE_CURRENT_SOURCE_DIR', `${SRC_ROOT}/${dir}`);
+    const own = file === res.file ? {} : { file };
+    const say = (line: number, reason: string, f = file) => res.notEvaluated.push({ what: `${f}:${line}`, reason });
+    const defined = new Set<string>(inherited.keys()); // names a top-level set() defines anywhere, or inherited: candidates for tainting
+    { let d = 0; for (const c of cmds) { if (BLOCK_END[c.name]) d++; else if (BLOCK_CLOSERS.has(c.name)) d--; else if ((c.name === 'set' || c.name === 'get_filename_component') && d === 0 && c.args[0]) defined.add(lit(c.args[0].v)); } }
+    // Definitions at ANY depth (critic H2: one inside an if() is still callable); a body includes any definition nested
+    // in it (over-tainting the outer one, the safe side). A name defined twice keeps both bodies.
+    for (let k = 0; k < cmds.length; k++) {
+      const c = cmds[k];
+      if ((c.name !== 'function' && c.name !== 'macro') || !c.args[0]) continue;
+      const name = lit(c.args[0].v).toLowerCase(), body: CMakeCommand[] = [];
+      for (let j = k + 1, d = 1; j < cmds.length; j++) {
+        const x = cmds[j];
+        if (BLOCK_END[x.name]) d++; else if (BLOCK_CLOSERS.has(x.name) && --d === 0) break;
+        body.push(x);
+      }
+      fns.set(name, [...(fns.get(name) || []), { file, line: c.line, params: c.args.slice(1).map((a) => lit(a.v)), body }]);
+    }
+    // Names a command may write: set/unset/foreach name theirs first (any argument kind: set("D" x) names D too);
+    // any other command (list, string, option, file, get_filename_component, a call...) is taken to write every literal
+    // argument, quoted or not, that names a defined variable (critic H1: list(APPEND "D" b) writes D). Over-tainting
+    // only drops a path to notEvaluated; under-tainting would guess, so the rule leans this way.
+    // An argument holding `${` (critic H2) is a name only once expanded: written if it expands to a defined variable.
+    const nameOf = (a: CMakeArg): string | null => {
+      if (a.kind === 'bracket' || !a.v.includes('${')) return lit(a.v);
+      const e = expandArg(a, env);
+      return 'ref' in e ? null : lit(e.v);
+    };
+    // What each function or macro may write when called (its body's writes, PARENT_SCOPE or not, and those of the
+    // functions it calls, to a fixed point). Applied at each CALL, not at the definition (critic H1): a variable
+    // defined between the definition and the call would otherwise keep a value the call changes. Recomputed when a
+    // subdirectory adds functions: which names count as variables depends on the file that calls.
+    let fnWrites = new Map<string, Set<string>>();
+    const writes = (c: CMakeCommand): string[] => {
+      const w = fnWrites.get(c.name), out = w ? [...w] : [];
+      if (c.name === 'cmake_language') return [...out, ...defined]; // can call or evaluate anything by name
+      if (c.name === 'set' || c.name === 'unset' || c.name === 'foreach') { const n = c.args[0] ? nameOf(c.args[0]) : null; return n ? [...out, n] : out; }
+      if (READS_NAMES.has(c.name)) return out;
+      return [...out, ...c.args.map(nameOf).filter((n): n is string => !!n && defined.has(n))];
+    };
+    const learnWrites = () => {
+      fnWrites = new Map([...fns.keys()].map((k) => [k, new Set<string>()]));
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const [k, defs] of fns) { const s = fnWrites.get(k)!, n0 = s.size; for (const f of defs) for (const c of f.body) for (const w of writes(c)) s.add(w); if (s.size > n0) grew = true; }
+      }
+    };
+    learnWrites();
+    // The name positions whose name does not expand: a write this read cannot name (listed, critic H2). Only where an
+    // argument is a name for sure (set/unset/foreach, list's variable) or may be (any argument of this project's
+    // function or macro); elsewhere a `${X}` argument is a value, and listing every one would bury the real cases.
+    const computedNames = (c: CMakeCommand): string[] => {
+      const at = c.name === 'set' || c.name === 'unset' || c.name === 'foreach' ? c.args.slice(0, 1) : c.name === 'list' ? c.args.slice(1, 2) : fns.has(c.name) ? c.args : [];
+      return at.filter((a) => a.kind !== 'bracket' && a.v.includes('${') && nameOf(a) === null).map((a) => lit(a.v));
+    };
+    // foreach(v A B) set(${v} "${${v}}" PARENT_SCOPE) endforeach(): each named variable handed up as it stands
+    // (HORDE's tools/rack hands its root to the project that adds it so). Only this exact shape, over literal names.
+    const handUpLoop = (k: number): string[] | null => {
+      const [f, s, e] = cmds.slice(k, k + 3);
+      if (f.name !== 'foreach' || s?.name !== 'set' || e?.name !== 'endforeach' || f.args.length < 2 || s.args.length !== 3) return null;
+      const v = f.args[0].v, names = f.args.slice(1);
+      if (names.some((a) => a.kind !== 'unquoted' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(a.v)) || ['IN', 'RANGE'].includes(names[0].v)) return null;
+      return s.args[0].v === `\${${v}}` && s.args[1].v === `\${\${${v}}}` && s.args[1].kind !== 'bracket' && s.args[2].v === 'PARENT_SCOPE' ? names.map((a) => a.v) : null;
+    };
+    const dirItems = (c: CMakeCommand): CMakeArg[] | null => {
+      const a = c.name === 'include_directories' ? c.args : c.name === 'target_include_directories' ? c.args.slice(1) : null;
+      return a && a.filter((x) => !(x.kind === 'unquoted' && TID_KW.has(x.v)));
+    };
+    // Takes a command's paths, each on its own: one that expands is taken, one that does not is dropped and listed.
+    // `cond`: the if/foreach/while/block it is in, if any. The graph is the union over configurations (0026), so a
+    // path taken from a branch is said to be conditional, never passed off as always there (Julian, 2026-12-23).
+    const take = (c: CMakeCommand, items: CMakeArg[], base: 'src' | 'bin', vars: Map<string, Val>, cond: { name: string; line: number } | null, at: { file: string; via: string }) => {
+      const into = base === 'bin' ? res.outputs : res.includeDirs, where = at.file === res.file ? {} : { file: at.file };
+      let got = 0;
+      for (const a of items) {
+        const drop = (why: string) => say(c.line, `${c.name}${at.via}${cond ? ` inside ${cond.name}() at line ${cond.line}` : ''}: ${why}: path dropped, not guessed`, at.file);
+        const e = expandArg(a, vars);
+        if ('ref' in e) { drop(`${lit(e.ref)} cannot be expanded (${e.why})`); continue; }
+        for (const v of e.v.split(';').filter(Boolean).map(lit)) {
+          // A variable that expands to a keyword (BEFORE, SYSTEM, PRIVATE...) is the keyword to CMake, not a path (critic LOW b).
+          if (base === 'src' && TID_KW.has(v)) { drop(`${lit(a.v)} expands to the keyword ${v}, not a path`); continue; }
+          const p = place(v, base, posix.dirname(file));
+          if ('why' in p) { drop(`${lit(a.v)} is not placed: ${p.why}`); continue; }
+          got++;
+          if (!into.some((x) => x.path === p.path)) into.push({ path: p.path, line: c.line, ...where });
         }
       }
-      stack.push({ name: c.name, line: c.line });
-      continue;
-    }
-    if (BLOCK_CLOSERS.has(c.name)) { stack.pop(); continue; }
-    const inBody = stack.some((s) => s.name === 'function' || s.name === 'macro');
-    if (!stack.length && c.name === 'set') {
-      if (!c.args[0]) continue;
-      // A computed name is never a literal set(): what it names (if it expands) is only taken as changed.
-      if (c.args[0].kind !== 'bracket' && c.args[0].v.includes('${')) { const n = nameOf(c.args[0]); if (n) env.set(n, { why: `set through a computed name at line ${c.line}` }); continue; }
-      const name = lit(c.args[0].v);
-      if (!name) continue;
-      let vals = c.args.slice(1);
-      const cache = vals.findIndex((a) => a.kind === 'unquoted' && (a.v === 'CACHE' || a.v === 'PARENT_SCOPE'));
-      if (cache >= 0 && vals[cache].v === 'PARENT_SCOPE') { env.set(name, { why: `set with PARENT_SCOPE at line ${c.line}` }); continue; }
-      if (cache >= 0) { vals = vals.slice(0, cache); say(c.line, `set(${name} ... CACHE): its default is used; a -D on the command line would replace it`); }
-      if (!vals.length) { env.set(name, { why: `unset by set() at line ${c.line}` }); continue; }
-      const parts: string[] = [];
-      let bad: { ref: string; why: string } | null = null;
-      for (const a of vals) { const e = expandArg(a, env); if ('ref' in e) { bad = e; break; } parts.push(e.v); }
-      env.set(name, bad ? { why: `its set() at line ${c.line} uses ${lit(bad.ref)} (${bad.why})` } : parts.join(';'));
-      continue;
-    }
-    if (!stack.length) for (const w of writes(c)) env.set(w, { why: fnWrites.has(c.name) ? `may be changed by ${c.name}() called at line ${c.line} (defined at line ${defLine.get(c.name)})` : `changed by ${c.name}() at line ${c.line}` });
-    let items: CMakeArg[] | null = null, base: 'src' | 'bin' = 'src';
-    if (c.name === 'include_directories') items = c.args.filter((a) => !(a.kind === 'unquoted' && TID_KW.has(a.v)));
-    else if (c.name === 'target_include_directories') items = c.args.slice(1).filter((a) => !(a.kind === 'unquoted' && TID_KW.has(a.v)));
-    else if (c.name === 'add_custom_command' && c.args[0]?.v !== 'TARGET') {
-      base = 'bin'; items = [];
-      let on = false;
-      for (const a of c.args) {
-        if (a.kind === 'unquoted' && (FLAG_KW.has(a.v) || ONE_KW.has(a.v) || MULTI_KW.has(a.v))) { on = a.v === 'OUTPUT'; continue; }
-        if (on) items.push(a);
+      if (cond && got) say(c.line, `${c.name}${at.via} inside ${cond.name}() at line ${cond.line}: conditional: its paths are taken, whichever branch would run`, at.file);
+    };
+    // A call of this project's function: its include dirs are read with the CALLER's variables, as CMake runs it, the
+    // parameters and everything the body writes unknown. A body's outputs and sources stay unread (listed).
+    const readCall = (c: CMakeCommand, vars: Map<string, Val>, cond: { name: string; line: number } | null, chain: string[]) => {
+      if (chain.includes(c.name)) return;
+      for (const f of fns.get(c.name) || []) {
+        called.add(`${f.file}:${f.line}`);
+        const inner = new Map(vars), blocks: { name: string; line: number }[] = [];
+        for (const n of [...f.params, ...(fnWrites.get(c.name) || [])]) inner.set(n, { why: `a parameter of ${c.name}(), or a variable it sets` });
+        for (const x of f.body) {
+          if (BLOCK_END[x.name]) { blocks.push({ name: x.name, line: x.line }); continue; }
+          if (BLOCK_CLOSERS.has(x.name)) { blocks.pop(); continue; }
+          if (blocks.some((b) => b.name === 'function' || b.name === 'macro')) continue; // a nested definition runs when it is called
+          const items = dirItems(x), within = blocks[0] || cond;
+          if (items) take(x, items, 'src', inner, within, { file: f.file, via: ` in ${c.name}(), called at ${file}:${c.line}` });
+          else if (fns.has(x.name)) readCall(x, inner, within, [...chain, c.name]);
+        }
       }
-    }
-    if (!items || !items.length) continue;
-    // A function or macro body runs only when called, with arguments a text read cannot know: not read, but said.
-    const fn = inBody ? stack.find((s) => s.name === 'function' || s.name === 'macro')! : null;
-    if (fn) { say(c.line, `${c.name} inside ${fn.name}() at line ${fn.line}: runs only when called, not read`); continue; }
-    // Inside if/foreach/while/block (the graph is the union over configurations, 0026): the command is taken only if
-    // every path in it expands; one that does not drops the whole command, so a branch is never half-read.
-    // At top level each path stands alone.
-    const nested = stack.length ? stack[0] : null;
-    const got: string[] = [], bad: string[] = [];
-    for (const a of items) {
-      const e = expandArg(a, env);
-      if ('ref' in e) { bad.push(`${lit(e.ref)} cannot be expanded (${e.why})`); continue; }
-      for (const v of e.v.split(';').filter(Boolean).map(lit)) {
-        // A variable that expands to a keyword (BEFORE, SYSTEM, PRIVATE...) is the keyword to CMake, not a path (critic LOW b).
-        if (base === 'src' && TID_KW.has(v)) { bad.push(`${lit(a.v)} expands to the keyword ${v}, not a path`); continue; }
-        const p = place(v, base); if ('why' in p) bad.push(`${lit(a.v)} is not placed: ${p.why}`); else got.push(p.path);
+    };
+    const stack: { name: string; line: number }[] = [];
+    let skipTo = -1;
+    for (let k = 0; k < cmds.length; k++) {
+      if (k < skipTo) continue;
+      const c = cmds[k];
+      const inBody = stack.some((s) => s.name === 'function' || s.name === 'macro');
+      if (!stack.length) {
+        const up = handUpLoop(k);
+        if (up) { for (const n of up) handed.set(n, env.get(n) ?? { why: `handed up by ${file}, which does not set it` }); skipTo = k + 3; continue; }
       }
+      // A subdirectory by a path that expands, whose CMakeLists.txt the root configure does not reach, is read here.
+      let followed = false;
+      if (c.name === 'add_subdirectory' && !inBody && repo && c.args[0]) {
+        const e = expandArg(c.args[0], env), p = 'ref' in e ? null : place(lit(e.v), 'src', dir);
+        const sub = p && 'path' in p && !p.path.startsWith('${') ? posix.join(p.path, 'CMakeLists.txt') : null;
+        const subText = sub && !active.includes(sub) ? repo.follow(sub) : null;
+        if (sub && subText !== null) {
+          followed = true;
+          say(c.line, `add_subdirectory()${stack.length ? ` inside ${stack[0].name}() at line ${stack[0].line}` : ''}: ${sub} is read as text with this project`);
+          covers.add(posix.dirname(sub));
+          const up = readList(sub, subText, env, fns, [...active, sub]);
+          // Inside a block the hand-up may not happen: what it names is unknown, as any write in a block is.
+          for (const [n, v] of up) { defined.add(n); env.set(n, stack.length ? { why: `set by ${sub}, added inside ${stack[0].name}() at line ${stack[0].line}` } : v); }
+          learnWrites();
+        }
+      }
+      if (NOT_FOLLOWED[c.name] && !followed) say(c.line, `${c.name}(): ${NOT_FOLLOWED[c.name]}`);
+      for (const n of computedNames(c)) say(c.line, `${c.name}(): ${n} is a variable name that does not expand: a write this read cannot name`);
+      // file(WRITE) of a path in the build tree names one file outright: an output. Any other form, or place, is only listed.
+      let wrote = false;
+      if (c.name === 'file' && c.args[0]?.v === 'WRITE' && c.args[1] && !inBody) {
+        const e = expandArg(c.args[1], env), p = 'ref' in e || lit(e.v).includes(';') ? null : place(lit(e.v), 'src', dir);
+        if (p && 'path' in p && p.path.startsWith('${build}/')) {
+          wrote = true;
+          if (!res.outputs.some((x) => x.path === p.path)) res.outputs.push({ path: p.path, line: c.line, ...own, how: 'file(WRITE)' });
+          if (stack.length) say(c.line, `file(WRITE) inside ${stack[0].name}() at line ${stack[0].line}: conditional: its paths are taken, whichever branch would run`);
+        }
+      }
+      if (!wrote && (MAKES_FILES.has(c.name) || (c.name === 'file' && c.args[0] && FILE_WRITES.has(c.args[0].v))))
+        say(c.line, `${c.name}(${c.name === 'file' ? c.args[0].v : ''}): makes files in the build tree at configure time, not read`);
+      if (BLOCK_END[c.name]) {
+        // Entering a top-level if/foreach/while/block: every variable written anywhere in it is unknown from here on, so
+        // a loop's second pass, or code after the block, never sees a value one branch may have changed. A function or
+        // macro body runs only when called: its writes are applied at each call instead (fnWrites).
+        if (!stack.length && c.name !== 'function' && c.name !== 'macro') {
+          let d = 0;
+          for (let j = k; j < cmds.length; j++) {
+            const x = cmds[j];
+            if (BLOCK_END[x.name]) d++; else if (BLOCK_CLOSERS.has(x.name)) d--;
+            for (const w of writes(x)) env.set(w, { why: `set or changed inside ${c.name}() at line ${c.line}` });
+            if (x.name === 'set' && x.args.some((a) => a.v === 'PARENT_SCOPE') && x.args[0]) { const n = nameOf(x.args[0]); if (n) handed.set(n, { why: `set with PARENT_SCOPE inside ${c.name}() at ${file}:${c.line}` }); }
+            if (d === 0) break;
+          }
+        }
+        stack.push({ name: c.name, line: c.line });
+        continue;
+      }
+      if (BLOCK_CLOSERS.has(c.name)) { stack.pop(); continue; }
+      if (!stack.length && c.name === 'set') {
+        if (!c.args[0]) continue;
+        // A computed name is never a literal set(): what it names (if it expands) is only taken as changed.
+        if (c.args[0].kind !== 'bracket' && c.args[0].v.includes('${')) { const n = nameOf(c.args[0]); if (n) { const w = { why: `set through a computed name at line ${c.line}` }; env.set(n, w); if (c.args.some((a) => a.v === 'PARENT_SCOPE')) handed.set(n, w); } continue; }
+        const name = lit(c.args[0].v);
+        if (!name) continue;
+        let vals = c.args.slice(1);
+        const cache = vals.findIndex((a) => a.kind === 'unquoted' && (a.v === 'CACHE' || a.v === 'PARENT_SCOPE'));
+        const up = cache >= 0 && vals[cache].v === 'PARENT_SCOPE';
+        if (cache >= 0) { vals = vals.slice(0, cache); if (!up) say(c.line, `set(${name} ... CACHE): its default is used; a -D on the command line would replace it`); }
+        const parts: string[] = [];
+        let bad: { ref: string; why: string } | null = null;
+        for (const a of vals) { const e = expandArg(a, env); if ('ref' in e) { bad = e; break; } parts.push(e.v); }
+        const val: Val = !vals.length ? { why: `unset by set() at line ${c.line}` } : bad ? { why: `its set() at line ${c.line} uses ${lit(bad.ref)} (${bad.why})` } : parts.join(';');
+        // PARENT_SCOPE sets the caller's variable, not this file's: handed up, and unknown here (the safe side).
+        if (up) { handed.set(name, val); env.set(name, { why: `set with PARENT_SCOPE at line ${c.line}` }); } else env.set(name, val);
+        continue;
+      }
+      // get_filename_component(VAR <path> ABSOLUTE|REALPATH|DIRECTORY|PATH): a path worked out from text alone. Not with
+      // more arguments (BASE_DIR, CACHE), not from a value that is not under a known root, not through a symlink.
+      if (!stack.length && c.name === 'get_filename_component' && c.args.length === 3 && c.args[0].v && !c.args[0].v.includes('${') && ['ABSOLUTE', 'REALPATH', 'DIRECTORY', 'PATH'].includes(c.args[2].v)) {
+        const e = expandArg(c.args[1], env), root = 'ref' in e ? '' : e.v[0], rest = 'ref' in e ? '' : e.v.slice(1);
+        const why = 'ref' in e ? `uses ${lit(e.ref)} (${e.why})` : (root !== SRC_ROOT && root !== BIN_ROOT) || rest.includes(';') || rest.includes(SRC_ROOT) || rest.includes(BIN_ROOT) ? 'is not of one path under a known directory'
+          : c.args[2].v === 'REALPATH' && root === SRC_ROOT && repo && repo.linked(rest.replace(/^\//, '')) ? 'passes through a symlink' : null;
+        env.set(lit(c.args[0].v), why ? { why: `its get_filename_component() at line ${c.line} ${why}` }
+          : `${root}/${['DIRECTORY', 'PATH'].includes(c.args[2].v) ? posix.dirname('.' + rest) : posix.normalize('.' + (rest || '/'))}`);
+        continue;
+      }
+      if (!inBody && fns.has(c.name)) readCall(c, env, stack[0] || null, []);
+      if (!stack.length) for (const w of writes(c)) env.set(w, { why: fnWrites.has(c.name) ? `may be changed by ${c.name}() called at line ${c.line} (defined at ${fns.get(c.name)![0].file === file ? 'line ' : fns.get(c.name)![0].file + ':'}${fns.get(c.name)![0].line})` : `changed by ${c.name}() at line ${c.line}` });
+      // Files a target lists (HORDE's benches in tools/, outside engine-preview's own dir): the project's include dirs
+      // apply to them too. An ALIAS or IMPORTED target has no sources. Relative to the dir being read; an item that does not expand is listed.
+      if (!inBody && ['add_executable', 'add_library', 'target_sources'].includes(c.name) && !c.args.some((a) => a.v === 'ALIAS' || a.v === 'IMPORTED')) for (const a of c.args.slice(1)) {
+        if (a.kind === 'unquoted' && SRC_KW.has(a.v)) continue;
+        const e = expandArg(a, env);
+        if ('ref' in e) { say(c.line, `${c.name}: the source ${lit(e.ref)} cannot be expanded (${e.why}): not read as one of its sources`); continue; }
+        for (const v of e.v.split(';').filter(Boolean).map(lit)) { const p = place(v, 'src', dir); if ('path' in p && !p.path.startsWith('${')) sources.add(p.path); }
+      }
+      let items = dirItems(c), base: 'src' | 'bin' = 'src';
+      if (c.name === 'add_custom_command' && c.args[0]?.v !== 'TARGET') {
+        base = 'bin'; items = [];
+        let on = false;
+        for (const a of c.args) {
+          if (a.kind === 'unquoted' && (FLAG_KW.has(a.v) || ONE_KW.has(a.v) || MULTI_KW.has(a.v))) { on = a.v === 'OUTPUT'; continue; }
+          if (on) items.push(a);
+        }
+      }
+      if (!items || !items.length) continue;
+      const fn = inBody ? stack.find((s) => s.name === 'function' || s.name === 'macro')! : null;
+      if (fn) {
+        // Read at each call (readCall), so listed only if there is none; an OUTPUT in a body is never read.
+        const u = { what: `${file}:${c.line}`, reason: `${c.name} inside ${fn.name}() at line ${fn.line}: runs only when called, not read` };
+        if (base === 'bin') res.notEvaluated.push(u); else unread.push({ def: `${file}:${fn.line}`, ...u });
+        continue;
+      }
+      take(c, items, base, env, stack[0] || null, { file, via: '' });
     }
-    for (const b of bad) say(c.line, `${c.name}${nested ? ` inside ${nested.name}() at line ${nested.line}` : ''}: ${b}: ${nested ? 'the whole command dropped' : 'path dropped'}, not guessed`);
-    if (nested && bad.length) continue;
-    const into = base === 'bin' ? res.outputs : res.includeDirs;
-    for (const p of got) if (!into.some((x) => x.path === p)) into.push({ path: p, line: c.line });
+    return handed;
   }
   // Include dirs keep file order (their search order); outputs are a set, sorted.
   res.outputs.sort((a, b) => by(a.path, b.path) || a.line - b.line);
-  // One entry per fact: a reference repeated in one command (HORDE's ${AU_BENCH_WRAPPER}/src ${AU_BENCH_WRAPPER}/include) is one.
+  if (covers.size) res.covers = [...covers].sort(by);
+  if (sources.size) res.sources = [...sources].sort(by);
+  // One entry per fact: a reference repeated in one command (HORDE's ${AU_BENCH_WRAPPER}/src ${AU_BENCH_WRAPPER}/include)
+  // is one. The project's own file first, then followed ones, each in line order.
   res.notEvaluated = [...new Map(res.notEvaluated.map((x) => [x.what + '\u0000' + x.reason, x])).values()]
-    .sort((a, b) => lineOf(a.what) - lineOf(b.what) || by(a.reason, b.reason)); // all one file: in line order
+    .sort((a, b) => Number(fileOf(a.what) !== res.file) - Number(fileOf(b.what) !== res.file) || by(fileOf(a.what), fileOf(b.what)) || lineOf(a.what) - lineOf(b.what) || by(a.reason, b.reason));
   return res;
 }
 
@@ -541,10 +671,14 @@ export function readUnreachedCMake(file: string, text: string): Unreached | null
 // reply missing, nothing can be called unreached: said in the notes, nothing read.
 export function unreachedProjects(repo: string, trackedCMake: string[], reachedPerRun: (string[] | null)[]): { unreached: Unreached[]; notes: string[] } {
   if (reachedPerRun.some((r) => r === null)) return { unreached: [], notes: ['cmake wrote no cmakeFiles reply: CMake projects the root configure does not reach could not be found'] };
-  const reached = new Set(reachedPerRun.flatMap((r) => r as string[])), unreached: Unreached[] = [];
+  const reached = new Set(reachedPerRun.flatMap((r) => r as string[])), tracked = new Set(trackedCMake), unreached: Unreached[] = [];
+  const textOf = (f: string) => { try { return readFileSync(join(repo, f), 'utf8'); } catch { return null; } }; // unreadable: graph.ts lists it
+  const ask: ReadRepo = {
+    follow: (f) => (tracked.has(f) && !reached.has(f) ? textOf(f) : null),
+    linked: (rel) => { const parts = rel.split('/'); return parts.some((_, i) => { try { return lstatSync(join(repo, ...parts.slice(0, i + 1))).isSymbolicLink(); } catch { return false; } }); },
+  };
   for (const f of [...trackedCMake].sort(by)) if (!reached.has(f)) {
-    let text: string; try { text = readFileSync(join(repo, f), 'utf8'); } catch { continue; } // unreadable: graph.ts lists it
-    const u = readUnreachedCMake(f, text);
+    const text = textOf(f), u = text === null ? null : readUnreachedCMake(f, text, ask);
     if (u) unreached.push(u);
   }
   return { unreached, notes: [] };
