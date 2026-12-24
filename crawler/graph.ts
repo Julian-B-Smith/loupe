@@ -253,14 +253,14 @@ export function emitGraph(repoIn: string, build: any, syntax: any, opts: { diale
   // ---- dialect (Q-024): chosen by the repo's .loupe/config.json, else by `crawl --dialect` (said so), else none
   const rc = readRoleConfig(repo);
   // The repo's own fact about what lives outside it (Q-025: siblings, ADR 0019), applied last and only to what is still
-  // unknown and is not a tracked path (a binary or symlink is there, never "a sibling repo"); a prefix that matched
+  // unknown and is not a tracked path (a binary or symlink is there, never "a sibling repo"); an entry that matched
   // nothing is said, so a stale config shows.
   const usedPrefix = new Set<string>(), trackedPaths = new Set(tracked);
   for (const n of [...nodes.values()].sort((a, b) => by(a.id, b.id))) if (n.kind === 'missing' && n.missing.reason === 'unknown' && !trackedPaths.has(n.path)) {
-    const sib = rc.siblings.find((x) => n.path.startsWith(x));
-    if (sib) { n.missing = { reason: 'sibling', note: `a sibling repo under ${sib} (the repo's .loupe/config.json, siblings)` }; usedPrefix.add(sib); }
+    const hits = rc.siblings.filter((x) => (x.endsWith('/') ? n.path.startsWith(x) : n.path === x)), sib = hits[0];
+    if (sib) { n.missing = { reason: 'sibling', note: `${sib.endsWith('/') ? `a sibling repo under ${sib}` : `a sibling repo's file, named exactly`} (the repo's .loupe/config.json, siblings)` }; for (const x of hits) usedPrefix.add(x); } // every match counts as used: an overlap is not stale
   }
-  for (const k of rc.siblings) if (!usedPrefix.has(k)) notEvaluated.push({ what: '.loupe/config.json', reason: `siblings prefix ${k} matched no missing file` });
+  for (const k of rc.siblings) if (!usedPrefix.has(k)) notEvaluated.push({ what: '.loupe/config.json', reason: `siblings ${k.endsWith('/') ? 'prefix' : 'file name'} ${k} matched no missing file` });
   if (opts.dialect && !DIALECTS[opts.dialect]) throw new Error(`crawl: unknown dialect "${opts.dialect}" (have: ${Object.keys(DIALECTS).join(', ')})`);
   const dialect = rc.dialect || opts.dialect || 'none';
   if (!rc.dialect && opts.dialect) notEvaluated.push({ what: 'dialect', reason: `${opts.dialect} chosen by crawl --dialect: the target has not declared one in .loupe/config.json` });

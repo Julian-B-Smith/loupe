@@ -444,7 +444,10 @@ const noBuild = { configurations: [{ name: 'default', args: [] }], declared: fal
     W('a/tests/suite.h', '\n');
     W('bench/b.cpp', '#include "sdk/iface.h"\n#include "nowhere.h"\n');     // compiled with a FetchContent include dir
     W('tools/sib.cpp', '#include "foundations/note.h"\n#include "pluginterfaces/x.h"\n'); // config prefix, and one it does not cover
-    W('.loupe/config.json', JSON.stringify({ siblings: ['foundations/', 'stale/'] }));
+    W('.loupe/config.json', JSON.stringify({ siblings: ['foundations/', 'stale/', 'bank.h', 'stale.h', 'data/two.bin', 'foundations/note.h', 'tools/lnk.h', 'zz.h'] }));
+    W('tools/bare.cpp', '#include "bank.h"\n#include "bank.hpp"\n#include "sub/bank.h"\n'); // Q-046: an exact name, and two it must not claim
+    mkdirSync(join(t, 'data')); writeFileSync(join(t, 'data/two.bin'), Buffer.from([0, 1, 2])); W('tools/blob2.py', 'open("data/two.bin", "rb")\n'); // tracked, and named
+    symlinkSync('bare.cpp', join(t, 'tools/lnk.h')); W('tools/guards.cpp', '#include "lnk.h"\n#include <zz.h>\n'); // named exactly, but tracked, and external: each guard alone
     W('tools/both.cpp', '#include <lib/one.h>\n#include "lib/one.h"\n');   // one path, angle (external) and quoted (unknown)
     writeFileSync(join(t, 'foundations.bin'), Buffer.from([0, 1, 2])); mkdirSync(join(t, 'foundations'), { recursive: true });
     writeFileSync(join(t, 'foundations/blob.bin'), Buffer.from([0, 1, 2]));  // tracked binary under a sibling prefix
@@ -478,6 +481,14 @@ const noBuild = { configurations: [{ name: 'default', args: [] }], declared: fal
     const blob = g.edges.find((e: any) => e.src === 'file:tools/blob.py');
     check('a sibling prefix never relabels a tracked binary: it is there, counted, `binary` (0.3.3), not "a sibling repo"', !!blob && M(blob.dst)?.reason === 'binary');
     check('config: a prefix that matched nothing is said, so a stale config shows', g.crawler.notEvaluated.some((x: any) => /siblings prefix stale\/ matched no missing file/.test(x.reason)));
+    check('config: an exact file name makes that missing header sibling, its note saying so (Q-046)', M('miss:bank.h')?.reason === 'sibling' && /named exactly/.test(M('miss:bank.h').note));
+    check('config: an exact name is neither a prefix nor a basename match', M('miss:bank.hpp')?.reason === 'unknown' && M('miss:sub/bank.h')?.reason === 'unknown');
+    const blob2 = g.edges.find((e: any) => e.src === 'file:tools/blob2.py');
+    check('config: an exact name never relabels a tracked binary', !!blob2 && M(blob2.dst)?.reason === 'binary');
+    check('config: a named path that is tracked (a symlink) is never a sibling, whatever its reason', !!M('miss:tools/lnk.h') && M('miss:tools/lnk.h').reason !== 'sibling');
+    check('config: a named header that already has a reason keeps it', M('miss:zz.h')?.reason === 'external');
+    check('config: an entry another entry also covers is not called stale', !g.crawler.notEvaluated.some((x: any) => /foundations\/note\.h matched no/.test(x.reason)));
+    check('config: a file name that matched nothing is said', g.crawler.notEvaluated.some((x: any) => /siblings file name stale\.h matched no missing file/.test(x.reason)));
     check('a header the fetched sources do not have stays unknown: a typo is never taken for an SDK header (critic M2)', M('miss:nowhere.h')?.reason === 'unknown');
   } finally { rmSync(t, { recursive: true, force: true }); }
   // A bare name joined onto a root variable resolves from the repo root (Q-025, Julian: "fix the 4"); onto anything
@@ -516,7 +527,8 @@ const noBuild = { configurations: [{ name: 'default', args: [] }], declared: fal
     check('with no rule to explain it, a missing quoted header is still unknown', g2.nodes.find((n: any) => n.id === 'miss:gone.h')?.missing.reason === 'unknown');
     mkdirSync(join(t2, '.loupe'));
     const bad = (v: string) => { writeFileSync(join(t2, '.loupe/config.json'), v); return readRoleConfig(t2).problems.some((x) => /"siblings" must be a list of folder prefixes/.test(x)); };
-    check('config: siblings must be a list of prefixes ending in "/"; anything else is reported', bad('{"siblings":"foundations/"}') && bad('{"siblings":["e"]}') && !bad('{"siblings":["foundations/"]}'));
+    check('config: siblings must be a list of prefixes ending in "/" or file names; anything else is reported', bad('{"siblings":"foundations/"}') && bad('{"siblings":["e"]}') && !bad('{"siblings":["foundations/"]}')
+      && bad('{"siblings":["foundations"]}') && bad('{"siblings":["../bank.h"]}') && bad('{"siblings":["/bank.h"]}') && bad('{"siblings":[""]}') && bad('{"siblings":["*.h"]}') && bad('{"siblings":["./bank.h"]}') && !bad('{"siblings":["bank.h","a/b.h"]}'));
   } finally { rmSync(t2, { recursive: true, force: true }); }
 }
 // ---- Q-026: TypeScript at file level, on a synthetic project
