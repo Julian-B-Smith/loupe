@@ -700,15 +700,39 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 ### Q-042 — Collector bars and stubs by provenance (from Q-040's critic, M3)
 - **Status:** open (2026-11-06). Julian: a follow-up, not part of Q-040. Collector bars, their stub into the box, and
   bus exit stubs draw solid whatever the lines they gather (known since review v4, item 8).
-- **Acceptance criteria (proposed, to be agreed):** each takes Q-040's rule: the dash and cap of the least-trusted edge
-  it gathers, and its tooltip counts each provenance; a render test planted to fail; a screenshot critic pass.
+- **Measured 2026-12-24:** review v4 names bus rails too, and they are still solid (`render.js`, both rail
+  directions); this row had left them out. A collector also takes its colour and arrowhead from the first line it
+  gathers, so a bar over mixed kinds claims one kind. Rails and collectors are 3 px wide, where runtime's dots leave a
+  0.6 px gap, so Q-043's scaling comes first.
+- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+  1. A collector bar, its stub into the box, a bus rail and each exit stub take the dash and cap of the least-trusted
+     edge they gather (Q-040's rule, the same function). An exit stub gathers only the edges to its own box.
+  2. Each one's tooltip counts its edges by provenance, and the counts add up to the number it states.
+  3. A collector over mixed kinds is drawn in the neutral ink a mixed bundle uses, not in its first line's colour.
+  4. Render tests read the drawn markup, with one `inferred` edge planted among static ones in a collector, a vertical
+     rail and a horizontal rail. Each fails on today's code and asserts how many marks it compared. With nothing
+     planted, all-static marks stay solid. The meter balances throughout.
+  5. Critic review with screenshots; `./verify full` exit 0.
+- **Out of scope:** where bars and rails are placed.
 
 ### Q-043 — Dash patterns that read on the overview's wide lines (from Q-040's critic, M2)
 - **Status:** open (2026-11-06). Julian: scale the dash. Zoomed out, a bundle line is up to 7 px wide, and runtime's round
   dots 3.6 px apart run together into a solid-looking line.
-- **Acceptance criteria (proposed, to be agreed):** on the overview a dash pattern stretches with the line's width so
-  every gap stays wider than the line; a check, like Q-038's "mark still reads", fails a pattern whose gaps close; no
-  change at detail zoom; a screenshot critic pass.
+- **Measured 2026-12-24:** runtime's visible gap is 1.6 px on a 2 px line, 0.6 px at 3 px, and closes at 3.7 px. The
+  other patterns keep their gap at 7 px, but it is narrower than the line (declared 2 px, annotated 3, inferred 3.5,
+  config 4). The first draft here, "every gap wider than the line", would fail runtime at detail zoom today, so it
+  is replaced below. On `horde-structure`'s default overview, 33 bundle lines are 1.8 to 7 px wide; stretched, the
+  annotated pattern would no longer fit once on 2 of them, and declared on 4. No committed snapshot has runtime edges.
+- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+  1. On a line wider than 2 px, every length in the pattern is multiplied by width / 2. So a gap is never a smaller
+     share of its line than on the 2 px line it was designed for. At 2 px and below nothing changes.
+  2. A line too short to show its stretched pattern once is stretched only as far as the pattern fits, and drawn no
+     wider than that scale allows, never below 2 px. Its count, tooltip and pill are unchanged.
+  3. One function computes this for every line that takes a provenance dash, and Q-042 uses it. The matrix's marks do
+     not change. `design/system/README.md`, which now says "Lengths are screen px at every zoom", states the new rule.
+  4. A test reads the drawn markup for all five patterns across the overview's widths, and fails today's runtime at
+     7 px. A second case covers a short line. Detail-zoom markup is byte-identical before and after.
+  5. Critic review with screenshots, including a planted runtime bundle at full width; `./verify full` exit 0.
 
 ### Q-044 — A first dialogue with HORDE, as a test of P3's Dialogue (Julian, 2026-11-06)
 - **Status:** done 2026-11-14, closed by Julian ("close Q-044 without the Layer-E measurement"); merged as PRs #61
@@ -874,18 +898,44 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   this file's own functions, is silent; a missing node keeps the first include's note only; a function or macro
   that itself calls `add_subdirectory()` may change variables this read keeps (the call is listed); sources and outputs of the
   text read are not held against the real cmake, only include dirs are.
+- **HORDE answered 2026-12-24** (response-006, seq 17, in HORDE's PR 1604, not merged when read): every proposed
+  `siblings` and `roles` line taken, three role lines added (config at horde 476be993). HORDE reports no unknown
+  include and no file without a role in its own trial. **Criteria 4 and 5 wait** for the commit that removes `h2/`, at
+  HORDE's request; it will name that commit in a notice. HORDE says eight of the eleven inferred edges go with it.
 
 ### Q-047 — The viewer's `binary` chip (from Q-046)
 - **Status:** open (2026-12-09). `design/prototype/render.js:44` (`MISSING_CHIP`) has no entry for the 0.3.3 missing
   reason `binary`, so a tracked binary shows the generic chip and the title "Referenced by the code, not in the tree",
   which is false. A visual change: critic review with screenshots.
-- **Acceptance criteria:** to be agreed with Julian.
+- **Measured 2026-12-24:** no committed snapshot has a `binary` node yet. `horde-structure` predates 0.3.3, so its logo
+  is still `unknown`. The only example is `web/logo.png` in `fixtures/binary-submodule.graph.golden.json`.
+- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+  1. A `binary` node's chip reads "binary" and its title says the file is in the tree and was not read. Map, isolate
+     port and inspector all say the same; none says "not in the tree" or "missing" of it.
+  2. It keeps the dashed body of its kind, because the crawl did not look inside it. The node spec's text, which
+     defines that body as "not in the tree", is reworded to cover it.
+  3. A test draws the binary fixture and fails on today's code. A second test takes the reasons from
+     `schema/graph.schema.json` and fails if any has no chip of its own, so the next new reason cannot be missed.
+  4. The other reasons' chips and titles are unchanged. Critic review with screenshots; `./verify full` exit 0.
 
 ### Q-045 — Nested section labels overlap on the overview (from Q-044)
 - **Status:** open (2026-11-11). On `horde-structure`, the first nested view of a real repo, the default frame draws each
   top-level section as a tall column whose rotated label overlaps its first child's ("LHYPERSAW plug", "hh2/: compo… er
   gine"). The meter balances; the labels do not read.
-- **Acceptance criteria:** to be agreed with Julian.
+- **Measured 2026-12-24** (664 × 598 px map pane, default frame): of 8 top-level sections, one name is printed over
+  its child's ("HYPERSAW 1.0" and "HYPERSAW plugin") and three have no name at all (`gui3`, `reference`, `outside`:
+  boxes 17 px wide and about 49 px tall, too small for their names either way up).
+- **Acceptance criteria (proposed 2026-12-24, to be agreed):**
+  1. On the overview, every top-level section's full name is on screen: inside its box, across or turned, where it
+     fits, otherwise beside the box on a leader line, as the count tabs already do.
+  2. A nested section's name is drawn only where it covers no other name. Otherwise it is left to the tooltip, which
+     always has the full name and count.
+  3. No section name is covered by, or covers, another name, a count pill, a tab or a pin.
+  4. A geometry check in `./verify fast` covers `horde-structure`, `horde-crawl` and the stress cases at overview zoom,
+     in a wide pane and a 664 px one. It asserts how many names it compared (L0005), measures text at 7.2 px a
+     character (L0006), and fails on today's `horde-structure`.
+  5. The meter balances and every name still opens its section. Critic review with screenshots; `./verify full` exit 0.
+- **Out of scope:** the section layout itself (columns that leave more than half the pane empty).
 
 ### Q-041 — Draw the gaps in HORDE's declaration (dropped)
 - **Status:** dropped 2026-11-03. Julian, through HORDE's session: "No Loupe gaps for now, tell them it reads right"
