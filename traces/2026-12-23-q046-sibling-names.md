@@ -23,5 +23,7 @@
     `accept=`; line 1597 is `$('#xy-import').onchange`.
   - tools/module_neutral_check.py → CMakeLists.txt: probe error. Line 55 compares a file name inside tools/rack/.
   - Seven real includes the crawler should recover, not explain: five in tools/rack/, two of bridge_ext.h.
-- **Verify:** @@VERIFY@@
+- **Verify:** `./verify full` exit 0 on the tree committed as 7d06445 (all seven gates true at d412a28); after it, only a count
+  in ROADMAP.md and this line changed. A first `full` run failed "every scratch directory is deleted after the crawl": it
+  counts `loupe-build-*` in the shared temp dir, and a trial crawl was running beside it. Rerun with its own TMPDIR.
 - **Open questions:** how far the text read goes for the five HORDE-owned includes (Julian); HORDE's answer to loupe-006.
