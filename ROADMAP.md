@@ -855,7 +855,8 @@ Each gate is a checkable condition. A phase is done when its gate passes in
     `test_bank_fx.inc` (`file(WRITE)` at configure time). Lost probe edges there: 30.
   - Those five are what criterion 1's "literal only, never guessed" drops on purpose.
 - **Julian (2026-12-23, "extend the text read"): criterion 1's "expands only literal `set()` variables" is widened to what
-  the CMake text states outright, still never guessed.** Added: `get_filename_component()` of one known path;
+  the CMake text states outright, still never guessed.** Held to that by `crawler/cmake-differential.ts`, which runs each case
+  through the real cmake: the read may report less, never a dir cmake does not use. Added: `get_filename_component()` of one known path;
   `add_subdirectory()` followed inside the repo, with `PARENT_SCOPE`; a function's include dirs, read at each call;
   `file(WRITE)` into the build tree as a generated file; a path inside an `if()` or loop taken on its own and said to be
   conditional (before, one bad path dropped the whole command); a project's include dirs applied to the sources its

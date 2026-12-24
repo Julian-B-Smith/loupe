@@ -274,6 +274,19 @@ const timed = async (ms: number, f: () => Promise<any>) => { const t0 = Date.now
   check('covered by two projects: one hit resolves, two different hits are both kept, no hit is one miss', JSON.stringify([of('one.h'), of('two.h'), of('none.h')])
     === '[["file:i/one.h p/CMakeLists.txt"],["file:p/x/two.h p/CMakeLists.txt","file:q/x/two.h q/CMakeLists.txt"],["miss:none.h"]]');
 }
+{ // an ambiguity in one covering project stays listed though another resolves it (critic M1, 2026-12-23)
+  const F: any = facts([['a', []]]), pr = (n: string, ds: string[]) => ({ file: `${n}/CMakeLists.txt`, dir: n, includeDirs: ds.map((path) => ({ path })), outputs: [], covers: ['r'] });
+  F.unreached = [pr('p', ['i', 'j']), pr('q', ['i'])];
+  const { s } = await repo({ 'p/CMakeLists.txt': '', 'q/CMakeLists.txt': '', 'r/r.cpp': '#include "h.h"\n', 'i/h.h': '', 'j/h.h': '' }, F);
+  check("M1: one project's hit is an edge, the other's ambiguity is still listed", s.includes.length === 1 && s.includes[0].to === 'file:i/h.h' && s.includes[0].listfile === 'q/CMakeLists.txt' && (s as any).ambiguous?.[0]?.listfile === 'p/CMakeLists.txt');
+}
+{ // a real hit in ANY configuration keeps the text read out, though another real compile misses (critic M5, 2026-12-23)
+  const F: any = facts([['a', [tgt('t', [{ includes: ['real'], sources: ['m.cpp'] }])]], ['b', [tgt('t', [{ includes: [], sources: ['m.cpp'] }])]]]);
+  F.unreached = [{ file: 'q/CMakeLists.txt', dir: 'q', includeDirs: [{ path: 'q/inc' }], outputs: [], sources: ['m.cpp'] }];
+  const { s } = await repo({ 'q/CMakeLists.txt': '', 'm.cpp': '#include "h.h"\n', 'real/h.h': '', 'q/inc/h.h': '' }, F);
+  const m = s.includes.filter((i) => i.from === 'm.cpp');
+  check('a source one real compile resolves and another misses never takes the text read\'s answer', m.length === 2 && m.some((i) => i.to === 'file:real/h.h') && !m.some((i) => i.listfile));
+}
 { // #include_next in a text-read context continues after the dir that found the file (critic M4)
   const F: any = facts([['a', []]]);
   F.unreached = [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/compat' }, { path: 'p/sys' }], outputs: [] }];

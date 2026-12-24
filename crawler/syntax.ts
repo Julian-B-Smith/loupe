@@ -383,8 +383,8 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
   const ctxOf = (f: string) => [...(reached.get(f) || []), ...(fb.get(f) || [])];
   // The contexts an include of `f` is resolved in: the real ones; else its unreached projects' text-read ones; else none.
   const resolveCtxs = (f: string): (Ctx | null)[] => { const cs = ctxOf(f); if (cs.length) return cs; const t = textCtxsOf(f); return t.length ? t : [null]; };
-  // One include of `f`, in every context. Between text-read projects a hit beats another's miss: a miss there only says
-  // that text did not state the dir. A real compile is never overridden: only when EVERY one leaves the include unknown
+  // One include of `f`, in every context. Between text-read projects a hit beats another's miss: each builds the
+  // file its own way. An ambiguity in one stays listed beside the other's edge (critic M1). A real compile is never overridden: only when EVERY one leaves the include unknown
   // is a text-read project that lists `f` as its source asked (HORDE's vst3_save_bench.cpp, compiled by both builds).
   const resolveAll = (f: string, inc: RawInclude): { c: Ctx | null; one: One }[] => {
     const all = resolveCtxs(f).map((c) => ({ c, one: resolveIn(f, inc, c) }));
@@ -393,7 +393,6 @@ export async function syntaxLayer(repoIn: string, build: BuildFacts) {
     const text = real ? statedCtxs(f).map((c) => ({ c, one: resolveIn(f, inc, c) })) : all;
     const hits = text.filter((x) => x.one.listfile);
     if (!hits.length) return all;
-    ambiguous.delete(`${f}\u0000${inc.line}`);
     return hits;
   };
   // Reach: every tracked file any include resolves to is read, also from files no compile reaches (critic H3).

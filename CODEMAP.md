@@ -80,7 +80,7 @@ Where things are. Moved verbatim from the pre-spinup CLAUDE.md (2026-10-01) and 
   layer (a line scanner for includes and their `#if` conditions, with a census; tree-sitter for parse-error counts;
   resolution per site); `dialect.ts` assigns file roles (defaults, the dsp-plugin dialect, graph rules, the repo's config) and draws the GUI bridge; `langs.ts` is the languages layer (Python, JS, TypeScript with tsconfig aliases, HTML, shell: imports, references, data and generated files); `graph.ts` emits graph.json (0.3.3) with the inventory;
   `conformance.ts` compares declared target dependencies with observed includes; `cli.ts` (`npm run crawl --
-  build|syntax <repo>` or `crawl <repo> --out <dir>`); `build.test.ts`, `syntax.test.ts`, `graph.test.ts` (gated in `./verify fast`). `grammars/`: the C and C++
+  build|syntax <repo>` or `crawl <repo> --out <dir>`); `cmake-differential.ts` (the text read held against the real cmake, run by `build.test.ts`); `build.test.ts`, `syntax.test.ts`, `graph.test.ts` (gated in `./verify fast`). `grammars/`: the C and C++
   grammar .wasm files, vendored and pinned by sha256 in `GRAMMARS.json` (refresh steps in its README).
 - `fixtures/cmake-basic/`: crawler fixture with two declared configurations; its goldens are
   `fixtures/cmake-basic.{facts,syntax,graph,conformance}.golden.json` (rewrite only with

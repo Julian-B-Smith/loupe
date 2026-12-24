@@ -23,6 +23,18 @@
   disagree on a spelling still resolve it to none.
 - Still not read: outputs and sources inside a function body, and a relative OUTPUT in a subdirectory (listed or unplaced).
 
+## Critic (Opus, 2026-12-23): REWORK, all findings fixed
+
+It ran about 90 small projects through the real cmake and found dirs we reported that no cmake branch uses: the parent of
+the repo root, most ways a subdirectory changes its parent's variables, a CACHE default over an earlier value, a function
+defined twice, a variable written through an argument, code after a `return()`. Each is now dropped and listed, not
+modelled. `unknown` spreads only as far as cmake's own rules let a write reach: a cache write leaves an ordinary variable
+alone, a function's `PARENT_SCOPE` stops at its caller.
+
+Its method is now a test: `crawler/cmake-differential.ts` runs 44 projects through both. The code before these fixes
+reported a wrong dir in 32 of them. It bounds the include dirs of those cases only; it proves nothing about CMake the
+cases do not use.
+
 ## Evidence
 
 - Each new ability has a fixture case and a decoy header placed where a guess would find it; `crawler/build.test.ts`,

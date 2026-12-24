@@ -199,7 +199,7 @@ const noBuild = { configurations: [{ name: 'default', args: [] }], declared: fal
   const F: any = { ...noBuild, configurations: [{ name: 'default', args: [] }], unreached: [{ file: 'p/CMakeLists.txt', dir: 'p', includeDirs: [{ path: 'p/a', line: 2 }, { path: 'p/b', line: 2 }], outputs: [], notEvaluated: [] }] };
   const g = await crawlTree({ 'p/CMakeLists.txt': 'project(p)\ninclude_directories(a b)\n', 'p/m.cpp': '#include "x.h"\n', 'p/a/x.h': '', 'p/b/x.h': '' }, F);
   check('M2: an ambiguous include is listed with both candidates and resolves to an unknown miss',
-    g.crawler.notEvaluated.some((n: any) => n.what === 'p/m.cpp:1' && /^ambiguous: include "x.h" .* \(p\/a\/x\.h, p\/b\/x\.h\): resolved to none$/.test(n.reason))
+    g.crawler.notEvaluated.some((n: any) => n.what === 'p/m.cpp:1' && /^ambiguous: include "x.h" .* \(p\/a\/x\.h, p\/b\/x\.h\): not resolved through them$/.test(n.reason))
     && g.nodes.find((n: any) => n.id === 'miss:x.h')?.missing.reason === 'unknown');
 }
 {

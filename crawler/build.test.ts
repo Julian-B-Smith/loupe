@@ -2,6 +2,7 @@
 // Run: node crawler/build.test.ts            (compare with the golden)
 //      node crawler/build.test.ts --update   (rewrite the golden; a reviewed change only)
 // Every case named "(critic)" holds a finding of the 2026-10-16 review, so the fix cannot silently regress.
+import { differential } from './cmake-differential.ts';
 import { readFileSync, writeFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -232,6 +233,19 @@ try {
   check('a function that calls itself ends', dirs('function(f)\n  f()\n  include_directories(a)\nendfunction()\nf()') === 'p/a');
   check('file(WRITE) outside the build tree, or to a path that does not expand, is no output', R('file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/g.h x)\nfile(WRITE ${NOPE}/g.h x)').outputs.length === 0);
   check('an ALIAS or IMPORTED target lists no sources', R('add_library(a::b ALIAS b)\nadd_library(c SHARED IMPORTED)').sources === undefined);
+  // Against the real cmake (critic, 2026-12-23): never a dir cmake does not use, and exactly what the table says
+  const df = await differential();
+  for (const x of [...df.bad, ...df.off]) console.log(`   ${x}`);
+  check(`differential: ${df.ran} projects, no dir reported that the real cmake does not use`, df.ran > 40 && df.bad.length === 0);
+  check('differential: each case reports exactly what its table row says', df.off.length === 0);
+  const srcs = (txt: string, files: Record<string, string> = {}, min = '3.20') => (readUnreachedCMake('p/CMakeLists.txt', `cmake_minimum_required(VERSION ${min})\nproject(p)\n${txt}`, { follow: (f) => files[f] ?? null, linked: () => false })!.sources || []).join();
+  check('source keywords are not sources; a FILE_SET is not read', srcs('add_library(l STATIC EXCLUDE_FROM_ALL a.cpp)\ntarget_sources(l PRIVATE b.cpp)') === 'p/a.cpp,p/b.cpp' && srcs('target_sources(l PUBLIC FILE_SET HEADERS BASE_DIRS inc FILES inc/x.h)') === ''
+    && R('target_sources(l PUBLIC FILE_SET HEADERS FILES x.h)').notEvaluated.some((n) => /has a FILE_SET/.test(n.reason)));
+  check("a relative target_sources() in a subdirectory is not placed below 3.13", srcs('add_subdirectory(s)', { 'p/s/CMakeLists.txt': 'target_sources(l PRIVATE b.cpp)' }) === 'p/s/b.cpp' && srcs('add_subdirectory(s)', { 'p/s/CMakeLists.txt': 'target_sources(l PRIVATE b.cpp)' }, '3.10') === '');
+  check('a source that does not expand is listed', R('add_executable(e ${NOPE}/a.cpp)').notEvaluated.some((n) => /the source \$\{NOPE\} cannot be expanded/.test(n.reason)));
+  check('conditional is said of a file(WRITE), of a dir in a called body, and of a dir in a subdirectory added inside an if()', R('if(X)\nfile(WRITE ${CMAKE_BINARY_DIR}/g.h x)\nendif()').notEvaluated.some((n) => /^file\(WRITE\) inside if\(\) at line 2: conditional/.test(n.reason))
+    && R('function(f)\nif(X)\ninclude_directories(a)\nendif()\nendfunction()\nf()').notEvaluated.some((n) => /in f\(\), called at .* inside if\(\) at line 3: conditional/.test(n.reason))
+    && RR('if(X)\nadd_subdirectory(s)\nendif()', { 'p/s/CMakeLists.txt': 'include_directories(a)' }).notEvaluated.some((n) => n.what === 'p/s/CMakeLists.txt:1' && /inside if\(\) at line 2 of p\/CMakeLists\.txt: conditional/.test(n.reason)));
   // Second critic round (2026-12-09)
   check('H2a: a function defined inside an if() taints at its call', dirs('if(X)\n  function(f)\n    set(D x PARENT_SCOPE)\n  endfunction()\nendif()\nset(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ninclude_directories(${D})\nf()\ninclude_directories(${D}/b)') === 'p/a');
   check('H2b: cmake_language() is listed and taken to write every defined variable', dirs('set(D ${CMAKE_CURRENT_SOURCE_DIR}/a)\ncmake_language(CALL g)\ninclude_directories(${D})') === ''
