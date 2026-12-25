@@ -41,7 +41,7 @@ Later stages add `audit.json` (findings), `dialogue.json` (questions and answers
 | `role`, `roleRule` | What a file is for (product, gui, test, probe, bench, generator, scratch, data, build, tool, doc) and the deterministic rule that said so. Path rules first, then graph rules (anything that generates a file is a generator) |
 | `missing` | On missing nodes only: `reason` (generated, external, sibling, binary (0.3.3), unknown) and an optional `note` |
 
-A **missing** node is something the code references that is not in the tree. It is never dropped: a build output, a sibling repo's header or an SDK file is part of the structure even when it is absent. A `generated` missing node needs an incoming `generates` edge or a note saying where it comes from.
+A **missing** node is something the code references that is not in the tree, or, with reason `binary`, a tracked file that is there but was not read. It is never dropped: a build output, a sibling repo's header or an SDK file is part of the structure even when it is absent. A `generated` missing node needs an incoming `generates` edge or a note saying where it comes from.
 
 v1 crawls files. Symbol nodes are in the schema now so symbol-level crawling (needed to prove feedback loops) adds data without a schema change.
 

@@ -8,7 +8,7 @@ import { matrixPartition, MX } from './matrix.js';
 import { elementFiles, selectionFiles } from './split.js';
 import { stem, uniqueLabels } from './snapshot.js';
 import { SPECS } from './specs.js';
-import { nodeName } from './declared.js';
+import { nodeName, isUnread, UNREAD } from './declared.js';
 
 export const SPEC = {
   dash: { static: 'none', config: '10 4', runtime: '0.1 3.6', annotated: '9 3 1.5 3', inferred: '4 3.5', gap: '2 4' },
@@ -41,13 +41,16 @@ export const slotOf = e => SPEC.slot.role[e.role] || SPEC.slot.kind[e.kind] || 8
 // so they cannot drift apart (critic: isolate ports drew a missing file as an existing one). Kinds differ at every
 // zoom by body (shape, fill, dash); a missing node's reason is a chip at detail zoom (Julian, 2026-10-17).
 // Token names only: the caller wraps them in var(--loupe-*).
-const MISSING_CHIP = { generated: 'generated', unknown: 'not found', sibling: 'sibling', external: 'external' };
+// Every reason in schema/graph.schema.json needs its own entry (render.test.mjs reads the enum): the fallback once
+// told a reader that a tracked binary was missing (Q-047). `name` replaces the kind's words in the key.
+const MISSING_CHIP = { generated: 'generated', unknown: 'not found', sibling: 'sibling', external: 'external', binary: 'binary' };
 export function kindStyle(n) {
   const kind = (n && n.kind) || 'file', reason = n && n.missing && n.missing.reason;
   switch (kind) {
     case 'target': return { kind, fill: 'surface-group', stroke: 'ink-muted', dash: 'none', pill: true, ink: 'ink', chip: 'target', title: 'A build target' };
     case 'missing': return { kind, fill: 'surface-canvas', stroke: 'ink-faint', dash: SPEC.dash.gap, pill: false, ink: 'ink-muted', chip: MISSING_CHIP[reason] || 'missing',
-      title: 'Referenced by the code, not in the tree: ' + (MISSING_CHIP[reason] || 'missing') };
+      ...(isUnread(n) ? { name: UNREAD, title: `A binary file the code names: ${UNREAD}` }
+        : { title: 'Referenced by the code, not in the tree: ' + (MISSING_CHIP[reason] || 'missing') }) };
     case 'external': return { kind, fill: 'surface-group-nested', stroke: 'ink-muted', dash: SPEC.dash.gap, pill: false, ink: 'ink-muted', chip: 'package', title: 'A package outside the repo' };
     case 'artifact': return { kind, fill: 'surface-group-nested', stroke: 'rule', dash: 'none', pill: false, ink: 'ink', chip: 'artifact', title: 'A set of files the code reads as a whole (in the tree)' };
     case 'block': return { kind, fill: 'surface-node', stroke: 'rule', dash: 'none', pill: false, ink: 'ink', chip: null, title: 'A declared block (not a file)' };
@@ -929,7 +932,7 @@ export function render(container, data, state) {
     // A ghost keeps its kind's shape but takes the diff colour, so it never reads as a missing node (critic).
     const strokeC = sel || hov || relN || (focEl && rel && rel.has(id)) ? 'accent' : ghost ? (dm === 'removed' ? 'diff-removed' : 'diff-added') : hub ? 'hub' : ks.stroke;
     const sw = sel || hov ? v('stroke-hub') : hub ? v('stroke-hub') : v('stroke-group');
-    let g = `<g data-node="${esc(id)}" style="opacity:${dim ? v('opacity-dim') : 1};cursor:pointer"><title>${esc(nodeName(n, id))}${hub ? ' · fan-in ' + fanIn(id) : ''}</title>`;
+    let g = `<g data-node="${esc(id)}" style="opacity:${dim ? v('opacity-dim') : 1};cursor:pointer"><title>${esc(nodeName(n, id) + (ks.name ? '. ' + ks.title : ''))}${hub ? ' · fan-in ' + fanIn(id) : ''}</title>`;
     if (sel) g += `<rect x="${f1(r.x - 4)}" y="${f1(r.y - 4)}" width="${f1(r.w + 8)}" height="${f1(r.h + 8)}" rx="7" style="fill:${v('accent-soft')}"/>`;
     if (hub) g += `<rect x="${f1(r.x - 3.5)}" y="${f1(r.y - 3.5)}" width="${f1(r.w + 7)}" height="${f1(r.h + 7)}" rx="6.5" style="fill:${v('hub-soft')};stroke:${v('hub')};stroke-width:${v('stroke-hub')};opacity:${decor}"/>`;
     if (designish && overlapOf[id] && decor > 0) g += `<rect x="${f1(r.x - 3)}" y="${f1(r.y - 3)}" width="${f1(r.w + 6)}" height="${f1(r.h + 6)}" rx="6" style="fill:${v('set-1')};stroke:${v('set-1')};stroke-width:4px;opacity:${decor}"/>`;
@@ -1134,7 +1137,7 @@ export function render(container, data, state) {
       const dt = map.diffTallies && map.diffTallies[P.key], cnt = `${tail}`, room = r.w - 16 - cnt.length * cw * 0.92 - (mark ? 14 : 0) - (dt && !dt.outside ? dt.w + 6 : 0);
       const held = selFiles.some(f => !iso.inside.has(f) && (iso.portOf.in[f] === P.key || iso.portOf.out[f] === P.key));
       map.drawn.add(P.key);
-      ng.push(`<g ${P.kind === 'file' ? `data-node="${esc(P.file)}"` : `data-port="${esc(P.key)}"`}${P.open ? '' : ` data-holds="p:${esc(P.key)}" data-count="${P.edges}"`} style="cursor:pointer"><title>${esc(`${P.side === 'in' ? 'Input from' : 'Output to'} ${lab}: ${P.edges} edge${P.edges === 1 ? '' : 's'}${P.kind === 'section' ? ', ' + P.files + ' files. Click to ' + (P.open ? 'close' : 'list the files') : ''}${P.open ? '' : '. Right-click to list the edges'}`)}</title><rect x="${f1(r.x)}" y="${f1(r.y)}" width="${f1(r.w)}" height="${f1(r.h)}" rx="${P.kind === 'section' ? 9 : 4}" style="${P.kind === 'file' && pks.pill ? `rx:${v('radius-pill')};` : ''}fill:${v(P.kind === 'section' ? 'surface-panel' : P.kind === 'rest' ? 'surface-group-nested' : pks.fill)};stroke:${v(held ? 'accent' : P.kind === 'file' ? pks.stroke : 'ink-faint')};stroke-width:${v('stroke-group')};stroke-dasharray:${held ? v('dash-holds') : P.kind === 'rest' ? '4 3' : P.kind === 'file' ? pks.dash : 'none'}"/>${r.h >= 12 ? `<text x="${f1(r.x + 8 + (mark ? 12 : 0))}" y="${f1(r.y + r.h / 2 + 3.5)}" style="font:${P.kind === 'section' ? v('type-group-label-compact') : v('type-node-label')};fill:${v('ink')}">${esc(fit(lab, room, P.kind === 'section' ? 6.9 : cw))}</text><text x="${f1(r.x + r.w - 8)}" y="${f1(r.y + r.h / 2 + 3.5)}" text-anchor="end" style="font:${v('type-count')};fill:${v('ink-faint')}">${cnt}</text>${mark ? `<text x="${f1(r.x + 9)}" y="${f1(r.y + r.h / 2 + 4)}" style="font:500 13px/1 ${v('font-ui')};fill:${v('ink-muted')}">${mark}</text>` : ''}` : ''}</g>`);
+      ng.push(`<g ${P.kind === 'file' ? `data-node="${esc(P.file)}"` : `data-port="${esc(P.key)}"`}${P.open ? '' : ` data-holds="p:${esc(P.key)}" data-count="${P.edges}"`} style="cursor:pointer"><title>${esc(`${P.side === 'in' ? 'Input from' : 'Output to'} ${lab}: ${P.edges} edge${P.edges === 1 ? '' : 's'}${pks.name ? '. ' + pks.title : ''}${P.kind === 'section' ? ', ' + P.files + ' files. Click to ' + (P.open ? 'close' : 'list the files') : ''}${P.open ? '' : '. Right-click to list the edges'}`)}</title><rect x="${f1(r.x)}" y="${f1(r.y)}" width="${f1(r.w)}" height="${f1(r.h)}" rx="${P.kind === 'section' ? 9 : 4}" style="${P.kind === 'file' && pks.pill ? `rx:${v('radius-pill')};` : ''}fill:${v(P.kind === 'section' ? 'surface-panel' : P.kind === 'rest' ? 'surface-group-nested' : pks.fill)};stroke:${v(held ? 'accent' : P.kind === 'file' ? pks.stroke : 'ink-faint')};stroke-width:${v('stroke-group')};stroke-dasharray:${held ? v('dash-holds') : P.kind === 'rest' ? '4 3' : P.kind === 'file' ? pks.dash : 'none'}"/>${r.h >= 12 ? `<text x="${f1(r.x + 8 + (mark ? 12 : 0))}" y="${f1(r.y + r.h / 2 + 3.5)}" style="font:${P.kind === 'section' ? v('type-group-label-compact') : v('type-node-label')};fill:${v('ink')}">${esc(fit(lab, room, P.kind === 'section' ? 6.9 : cw))}</text><text x="${f1(r.x + r.w - 8)}" y="${f1(r.y + r.h / 2 + 3.5)}" text-anchor="end" style="font:${v('type-count')};fill:${v('ink-faint')}">${cnt}</text>${mark ? `<text x="${f1(r.x + 9)}" y="${f1(r.y + r.h / 2 + 4)}" style="font:500 13px/1 ${v('font-ui')};fill:${v('ink-muted')}">${mark}</text>` : ''}` : ''}</g>`);
     });
     ['in', 'out'].forEach(side => {
       const ps = Object.values(iso.ports).filter(p => p.side === side); if (!ps.length) return;

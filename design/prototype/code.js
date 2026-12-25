@@ -6,6 +6,7 @@
 // Where the code is: GitHub at the crawled commit (graph.json `source`), or the target's checkout on this machine
 // through the local helper (`npm run view`, tools/serve.mjs). The page never learns a disk path: the helper resolves
 // repo + repo-relative path itself, so nothing machine-specific reaches the page, a URL or a commit.
+import { isUnread, UNREAD } from './declared.js';
 
 // What the crawl says about where its code lives. `exact` is false when the crawl was not of a commit: a dirty tree
 // (files differ from any commit) or the sample's placeholder "sample".
@@ -44,13 +45,15 @@ export function edgeSite(edge) {
 }
 
 // What a map element points at in the code, or why it points at nothing. Only `file` nodes are files in the repo:
-// a missing node was named but never found, an external one is outside the repo, a target is a build name.
+// a missing node was named but never found (a binary one is there, but was not read), an external one
+// is outside the repo, a target is a build name.
 const NOT_A_FILE = { block: 'a declared block, not a file', slot: 'a declared slot, not a file', missing: 'named by the code but not found in the repo', external: 'outside the repo', target: 'a build target, not a file' };
 export function codeTarget(data, sel) {
   if (!sel) return null;
   if (sel.type === 'node') {
     const n = data.nodes[sel.id];
     if (!n) return { why: 'not in this crawl' };
+    if (isUnread(n)) return { why: `a binary file, ${UNREAD}` };
     if (n.kind !== 'file') return { why: NOT_A_FILE[n.kind] || `a ${n.kind}, not a file` };
     return { path: n.path, line: null, what: n.path };
   }
