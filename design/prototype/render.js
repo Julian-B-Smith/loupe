@@ -233,6 +233,9 @@ export function render(container, data, state) {
     const zd = fitB(fb || D.bounds), zf = fitB(F.bounds);
     z = { k: lerp(zf.k, zd.k, em), x: lerp(zf.x, zd.x, em), y: lerp(zf.y, zd.y, em) };
   } else z = { k: zs.k, x: zs.x, y: zs.y };
+  // The part of the map the viewer's own controls leave free: below a pane's meter, above the key.
+  const pane = { x: 2, y: (zs.padTop || 0) + 2, x2: W - 2, y2: H - (zs.padBottom || 0) - 2 };
+  const onPane = b => b.x >= pane.x && b.y >= pane.y && b.x + b.w <= pane.x2 && b.y + b.h <= pane.y2;
   const lod = lodFor(z.k);
   // Lines off (Q-034; Julian, 2026-10-28): no line, pill or rail is drawn, and every edge is folded into the visible
   // ↑out ↓in count of the box at each of its ends, so the one rule holds (nothing hidden, everything counted).
@@ -292,6 +295,7 @@ export function render(container, data, state) {
   const map = { zoom: z, lod, nodes: {}, edges: {}, elements: {}, layout: D, drawn: new Set(), settled: morph <= 0 || morph >= 1 };
   const headerKeep = []; // header counts and +/− buttons: tallies keep off them (Q-035)
   const bg = [], eg = [], ng = [], lg = [], matrix = []; // matrix: a hovered twins chip's grid, drawn over everything
+  const underLg = []; // zoomed out, leaders are drawn under every name and count (Q-045: one struck through "horde 2")
   const textBoxes = []; // zoomed-out box labels, so the box tabs placed later keep off them (Q-034 critic S1)
   const routeStep = {};
   const setMarks = [];
@@ -315,6 +319,17 @@ export function render(container, data, state) {
     if (!D.nodes[f] && !ovw && D.foldOf[f]) return null;
     if (!D.nodes[f]) { const p = ovw ? drawnTop(f) : D.proxy[f]; return p && D.sections[p] ? p : null; }
     return ovw ? drawnTop(f) : null;
+  };
+  // Where a file is on screen this frame: its own box, or whatever stands in for it (a port, the lens's outside box, a
+  // fold row, a collapsed or zoomed-out section). Pins sit on it, and map.locate (Q-031) frames a selection by it.
+  const whereIs = id => {
+    const iso = designish ? D.iso : null;
+    if (iso && !iso.inside.has(id)) { const k = iso.portOf.in[id] || iso.portOf.out[id]; return k ? S(iso.ports[k]) : null; }
+    if (designish && D.lens && !D.lens.inside.has(id)) return S(D.lensOut);
+    if (designish && !D.nodes[id] && !ovw && D.foldOf[id]) return S(D.folds[D.foldOf[id]]);
+    if (designish && !D.nodes[id]) { const p = ovw ? drawnTop(id) : D.proxy[id]; return p && D.sections[p] ? S(D.sections[p]) : null; }
+    if (ovw) { const t = drawnTop(id); return t ? S(D.sections[t]) : null; }
+    return nodeRect(id);
   };
   // ---------- 1. backgrounds
   if (decor > 0) {
@@ -380,6 +395,7 @@ export function render(container, data, state) {
     });
     // sections
     const secs = Object.entries(D.sections).sort((a, b) => a[1].depth - b[1].depth);
+    const named = []; // zoomed out, names are placed together once every box is known (Q-045)
     secs.forEach(([id, s]) => {
       const el = data.elements[id], r = S(s);
       if (!el) return;
@@ -393,47 +409,100 @@ export function render(container, data, state) {
       const files = data.filesIn(id);
       const isTwin = (data.byPrimitive.twins || []).some(t => data.elements[t].members.includes(id));
       const countText = s.collapsed || ovw ? `${files} files · ${internalCount(data, id)} inside` : `${files} files`;
+      if (ovw) { named.push({ id, el, r, files, countText, fillC, tn }); return; }
       const hs = (s.collapsed ? s.h : L.header) * z.k;
       const big = detail && r.w >= 100 && hs >= 27;
       const gFont = big ? v('type-group-label') : v('type-group-label-compact'), cFont = big ? v('type-count') : v('type-count-compact');
       const gcw = big ? 8.2 : 6.9, ccw = big ? cw * 0.92 : cw * 0.82;
       const countW = countText.length * ccw;
       const labelW = el.label.length * gcw;
-      const showCount = !isTwin && (s.collapsed || ovw ? r.w > countW + 60 : r.w >= labelW + countW + 52);
+      const showCount = !isTwin && (s.collapsed ? r.w > countW + 60 : r.w >= labelW + countW + 52);
       const label = fit(el.label, r.w - 20 - (showCount ? countW + 30 : isTwin && detail ? 52 : 22), gcw) || (r.w > 26 ? el.label.slice(0, 1) + '…' : '');
       const ty = r.y + (big ? Math.min(19, hs * 0.66) : Math.min(13.5, Math.max(10, hs * 0.7)));
-      const headerFits = ovw || hs >= 15;
-      if (ovw && !isTwin) {
-        // Zoomed out a box can be narrower than any text: draw only what fits inside it (stress case whole-repo: a
-        // fallback "M…" ran past 40 narrow boxes into their neighbours); the tooltip always has the full label and count.
-        const room = r.w - 14, short = room >= countText.length * ccw ? countText : room >= (files + ' files').length * ccw ? files + ' files' : room >= String(files).length * ccw ? String(files) : '';
-        let ol = fit(el.label, room, gcw) || (room >= 2 * gcw ? el.label.slice(0, 1) + '…' : '');
-        // A tall narrow box that cannot hold its label across carries it down its length (Q-034; Julian chose it on
-        // stress case whole-repo, where 40 boxes read "M…").
-        if (ol !== el.label && r.h > r.w * 1.5 && el.label.length * gcw <= r.h - 24 && r.w >= 13) {
-          // Turned 90°, the glyphs sit to the right of the baseline x (critic S1's "impl" was covered on that side).
-          textBoxes.push({ x: r.x + r.w / 2 - 5, y: r.y + 8, w: 13, h: el.label.length * gcw + 4 }); // +4: the last glyph runs past the 6.9 px estimate
-          lg.push(`<g data-el="${id}" style="cursor:pointer"><title>${esc(el.label + ' · ' + countText)}</title><text transform="rotate(90 ${f1(r.x + r.w / 2 - 4)} ${f1(r.y + 8)})" x="${f1(r.x + r.w / 2 - 4)}" y="${f1(r.y + 8)}" style="font:${gFont};fill:${v('ink')};${halo(fillC)}">${esc(el.label)}</text></g>`);
-          const a1 = auditOf(el); if (a1) lg.push(badge(r.x + r.w, r.y, a1));
-          return;
-        }
-        textBoxes.push({ x: r.x + 7, y: r.y + 4, w: ol.length * gcw, h: 12 }, { x: r.x + 7, y: r.y + 18, w: short.length * ccw, h: 11 });
-        lg.push(`<g data-el="${id}" style="cursor:pointer"><title>${esc(el.label + ' · ' + countText)}</title><text x="${f1(r.x + 7)}" y="${f1(r.y + 14)}" style="font:${gFont};fill:${v('ink')};${halo(fillC)}">${esc(ol)}</text><text x="${f1(r.x + 7)}" y="${f1(r.y + 26)}" style="font:${cFont};fill:${v('ink-faint')};${halo(fillC)}">${esc(short)}</text></g>`);
-        const a0 = auditOf(el); if (a0) lg.push(badge(r.x + r.w, r.y, a0));
-        return;
-      }
+      const headerFits = hs >= 15;
       // A header cut to fit names its section in full in a tooltip (stress case long-names).
-      // Zoomed out, a twin's header (the overview branch above skips twins) still keeps tallies and tabs off it.
-      // A header keeps tallies off it in every frame (critic H1: a collapsed box's tally covered its name): zoomed out a
-      // twin's (the overview branch above skips twins) keeps tabs off too; zoomed in, tabs keep their Q-034 spots.
-      if (headerFits) (ovw ? textBoxes : headerKeep).push({ x: r.x + (big ? 10 : 7), y: ty - 10, w: label.length * gcw, h: 13 });
+      // A header keeps tallies off it (critic H1: a collapsed box's tally covered its name); tabs keep their Q-034 spots.
+      if (headerFits) headerKeep.push({ x: r.x + (big ? 10 : 7), y: ty - 10, w: label.length * gcw, h: 13 });
       // Its count and +/− keep tallies off, not tabs (a tab may cross the header's border: Q-034's fit-zoom spots).
-      if (headerFits && showCount && !ovw) headerKeep.push({ x: r.x + r.w - 24 - countW, y: ty - 10, w: countW, h: 13 });
-      if (big && !ovw && !isTwin) headerKeep.push({ x: r.x + r.w - 20, y: ty - 10, w: 14, h: 14 });
+      if (headerFits && showCount) headerKeep.push({ x: r.x + r.w - 24 - countW, y: ty - 10, w: countW, h: 13 });
+      if (big && !isTwin) headerKeep.push({ x: r.x + r.w - 20, y: ty - 10, w: 14, h: 14 });
       if (headerFits) lg.push(`<g data-el="${id}" style="cursor:pointer">${label !== el.label ? `<title>${esc(el.label + ' · ' + countText)}</title>` : ''}<text x="${f1(r.x + (big ? 10 : 7))}" y="${f1(ty)}" style="font:${gFont};letter-spacing:${v('tracking-group-label')};fill:${v('ink')};${halo(fillC)}">${esc(label)}</text>${showCount ? `<text x="${f1(r.x + r.w - 24)}" y="${f1(ty)}" text-anchor="end" style="font:${cFont};fill:${v('ink-faint')};${halo(fillC)}">${countText}</text>` : ''}</g>`);
-      if (big && !ovw && !isTwin) lg.push(`<g data-collapse="${id}" style="cursor:pointer"><title>${s.collapsed ? 'Expand' : 'Collapse'}</title><rect x="${f1(r.x + r.w - 20)}" y="${f1(ty - 10)}" width="14" height="14" rx="3" style="fill:transparent"/><text x="${f1(r.x + r.w - 13)}" y="${f1(ty + 0.5)}" text-anchor="middle" style="font:500 13px/1 ${v('font-ui')};fill:${v('ink-muted')}">${s.collapsed ? '+' : '−'}</text></g>`);
+      if (big && !isTwin) lg.push(`<g data-collapse="${id}" style="cursor:pointer"><title>${s.collapsed ? 'Expand' : 'Collapse'}</title><rect x="${f1(r.x + r.w - 20)}" y="${f1(ty - 10)}" width="14" height="14" rx="3" style="fill:transparent"/><text x="${f1(r.x + r.w - 13)}" y="${f1(ty + 0.5)}" text-anchor="middle" style="font:500 13px/1 ${v('font-ui')};fill:${v('ink-muted')}">${s.collapsed ? '+' : '−'}</text></g>`);
       const a = auditOf(el); if (a) lg.push(badge(r.x + r.w, r.y, a));
     });
+    // Zoomed out: names (Q-045). Each box used to draw its own name without looking at any other, so a parent's lay over
+    // its first child's, and a box too small for its name had none. Now top-level names are placed first and always in
+    // full: across the box, turned down it, or beside it on a leader. A nested name is drawn only where it covers no
+    // other; its tooltip has it in full either way. Pills, tabs and tallies are placed later and keep off all of them.
+    if (named.length) {
+      const NW = 7.2, gF = v('type-group-label-compact'), cF = v('type-count-compact'), ccw = cw * 0.82; // 7.2: 6.9 is narrower than the browser draws (L0006)
+      const cross = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      const isTop = id => !data.parentOf[id] || !D.sections[data.parentOf[id]];
+      // Pins and audit badges are drawn last, at fixed spots, so names keep off where they will be.
+      const st = data.stages || {}, pinned = {};
+      (state.stage === 3 ? (st.dialogue || []).map(q => q.node) : state.stage === 4 ? (st.audit || []).map(q => q.nodes[0])
+        : state.stage === 6 && st.tours ? ((st.tours[(state.tour && state.tour.index) || 0] || {}).steps || []).map(q => q.node) : []).forEach(id => { pinned[id] = (pinned[id] || 0) + 1; });
+      const taken = Object.entries(pinned).flatMap(([id, n]) => { const r = whereIs(id); return r ? [{ x: r.x + r.w - 14 - (n - 1) * 18, y: r.y - 11, w: 20 + (n - 1) * 18, h: 20 }] : []; });
+      if (D.iso) { // the port headings and the "Elsewhere" pill, drawn last (section 5); their text is only bounded here
+        ['in', 'out'].forEach(side => { const q = Object.values(D.iso.ports).find(o => o.side === side); if (q) { const b = S(q), w = 13 * 9; taken.push({ x: side === 'in' ? b.x : b.x + b.w - w, y: b.y - 21, w, h: 14 }); } });
+        const b = S(D.sections[D.iso.sec]), w = 48 * cw * 0.92 + 14; taken.push({ x: b.x + b.w / 2 - w / 2, y: b.y - 39, w, h: 18 });
+      }
+      named.forEach(({ el, r }) => { if (auditOf(el)) taken.push({ x: r.x + r.w - 9, y: r.y - 9, w: 18, h: 18 }); });
+      textBoxes.push(...taken); // tabs, pills and tallies keep off pins and badges too: a pin hid half of horde 2's tab
+      const boxes = [...named.filter(n => isTop(n.id)).map(n => n.r), ...[D.loose, D.lensOut, ...Object.values((D.iso && D.iso.ports) || {})].filter(Boolean).map(S)];
+      const free = b => !taken.some(q => cross(b, q));
+      const nameAt = []; const put = (n, body, box) => { taken.push(box); nameAt.push(box); textBoxes.push(box); lg.push(`<g data-el="${n.id}" style="cursor:pointer"><title>${esc(n.el.label + ' · ' + n.countText)}</title>${body}</g>`); };
+      const across = (n, text) => {
+        const { r, files, fillC } = n, room = r.w - 14, box = { x: r.x + 7, y: r.y + 4, w: text.length * NW, h: 13 };
+        if (!text || !free(box)) return false;
+        const count = [n.countText, files + ' files', String(files)].find(t => t.length * ccw <= room && r.h >= 30 && free({ x: r.x + 7, y: r.y + 17, w: t.length * ccw, h: 12 }));
+        put(n, `<text x="${f1(r.x + 7)}" y="${f1(r.y + 14)}" style="font:${gF};fill:${v('ink')};${halo(fillC)}">${esc(text)}</text>${count ? `<text x="${f1(r.x + 7)}" y="${f1(r.y + 26)}" style="font:${cF};fill:${v('ink-faint')};${halo(fillC)}">${esc(count)}</text>` : ''}`, box);
+        if (count) { const cb = { x: r.x + 7, y: r.y + 17, w: count.length * ccw, h: 12 }; taken.push(cb); textBoxes.push(cb); }
+        return true;
+      };
+      // A tall narrow box carries its name down its length (Q-034; Julian chose it on stress case whole-repo). Turned 90°,
+      // the glyphs sit to the right of the baseline x (critic S1's "impl" was covered on that side).
+      const down = n => {
+        const { r, el } = n, len = el.label.length * NW, bx = r.x + r.w / 2 - 4, box = { x: bx - 3, y: r.y + 8, w: 14, h: len + 4 };
+        // 12 px clear at each end of a nested one: turned names in line read as one ("Records Docs", a parent and its child).
+        const gap = isTop(n.id) ? 0 : 12;
+        if (r.w < 13 || len > r.h - 16 || !free(box) || nameAt.some(q => cross({ ...box, y: box.y - gap, h: box.h + gap * 2 }, q))) return false;
+        put(n, `<text transform="rotate(90 ${f1(bx)} ${f1(r.y + 8)})" x="${f1(bx)}" y="${f1(r.y + 8)}" style="font:${gF};fill:${v('ink')};${halo(n.fillC)}">${esc(el.label)}</text>`, box);
+        return true;
+      };
+      // Beside the box, tied to it by a leader and ringed in its colour; never over another top-level box, or it would read
+      // as that box's name. On the pane whenever its box is.
+      const beside = n => {
+        const { r, el, tn } = n, w = el.label.length * NW + 14, h = 17, cx = r.x + r.w / 2, cy = r.y + r.h / 2, g = 7;
+        const seen = r.x < pane.x2 && r.x + r.w > pane.x && r.y < pane.y2 && r.y + r.h > pane.y;
+        const ok = b => free({ x: b.x - 1, y: b.y - 1, w: w + 2, h: h + 2 }) && !boxes.some(q => cross({ x: b.x - 2, y: b.y - 2, w: w + 4, h: h + 4 }, q));
+        const near = [[cx - w / 2, r.y - g - h], [cx - w / 2, r.y + r.h + g], [r.x + r.w + g, r.y], [r.x - g - w, r.y], [r.x + r.w + g, cy - h / 2], [r.x - g - w, cy - h / 2], [r.x, r.y - g - h], [r.x + r.w - w, r.y - g - h], [r.x, r.y + r.h + g], [r.x + r.w - w, r.y + r.h + g]].map(([x, y]) => ({ x, y, w, h }));
+        // Then the map in rows one label high, nearest first: rows pack where a spiral leaves unusable gaps (40 modules in the
+        // half-height pane of Both). A box off the map gets a spiral outwards from it instead, as no pane bounds it.
+        let far = null;
+        const rows = () => { const out = []; for (let y = pane.y; y + h <= pane.y2; y += h + 2) for (let x = pane.x; x + w <= pane.x2; x += 4) out.push({ x, y, w, h, d: Math.hypot(x + w / 2 - clamp(x + w / 2, r.x, r.x + r.w), y + h / 2 - clamp(y + h / 2, r.y, r.y + r.h)) }); return out.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x); };
+        const spiral = () => Array.from({ length: 4000 }, (_, i) => { const a = (i + 1) * 2.39996, rr = 9 * Math.sqrt(i + 1); return { x: cx + rr * Math.cos(a) - w / 2, y: r.y + rr * Math.sin(a) - h / 2, w, h }; });
+        const find = test => near.find(test) || (far = far || (seen ? rows() : spiral())).find(test);
+        const lead = q => { const mx = q.x + w / 2, my = q.y + h / 2; return [clamp(mx, r.x, r.x + r.w), clamp(my, r.y, r.y + r.h), mx, my]; };
+        // A leader over another box points at two boxes: prefer a spot whose leader crosses none, if one is within reach.
+        const thru = ([x1, y1, x2, y2], o) => { for (let i = 1; i < 60; i++) { const x = x1 + (x2 - x1) * i / 60, y = y1 + (y2 - y1) * i / 60; if (x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h) return true; } return false; };
+        // The same for other names: a leader running behind one chains the two (side by side: "Outside the repo - Build").
+        const plain = q => { const l = lead(q); return Math.hypot(l[2] - l[0], l[3] - l[1]) < 260 && !boxes.some(o => o !== r && thru(l, o)) && !nameAt.some(o => thru(l, o)) && !leads.some(o => thru(o, q)); };
+        const b = (seen && (find(q => onPane(q) && ok(q) && plain(q)) || find(q => onPane(q) && ok(q)))) || find(ok) || near[0];
+        const [ex, ey, mx, my] = lead(b); leads.push([ex, ey, mx, my]);
+        underLg.push(`<line data-name-leader="${n.id}" x1="${f1(ex)}" y1="${f1(ey)}" x2="${f1(mx)}" y2="${f1(my)}" style="stroke:${v('tier-' + tn)};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/>`);
+        put(n, `<rect x="${f1(b.x)}" y="${f1(b.y)}" width="${f1(w)}" height="${h}" style="rx:${v('radius-node')};fill:${v('surface-panel')};stroke:${v('tier-' + tn)};stroke-width:${v('stroke-group')}"/><text x="${f1(mx)}" y="${f1(b.y + 12.5)}" text-anchor="middle" style="font:${gF};fill:${v('ink')}">${esc(el.label)}</text>`, { x: b.x - 1, y: b.y - 1, w: w + 2, h: h + 2 });
+      };
+      const leads = [];
+      named.filter(n => isTop(n.id)).forEach(n => { if (!((n.r.h >= 18 && n.el.label.length * NW <= n.r.w - 14 && across(n, n.el.label)) || down(n))) beside(n); });
+      named.filter(n => !isTop(n.id)).forEach(n => {
+        const whole = n.el.label.length * NW <= n.r.w - 14;
+        if (n.r.h >= 18 && whole && across(n, n.el.label)) return;
+        if (down(n)) return;
+        if (n.r.h >= 18 && !whole) across(n, fit(n.el.label, n.r.w - 14, NW));
+      });
+      named.forEach(n => { const a = auditOf(n.el); if (a) lg.push(badge(n.r.x + n.r.w, n.r.y, a)); });
+    }
     // twins plates
     (data.byPrimitive.twins || []).forEach(id => {
       const p = D.plates[id], el = data.elements[id];
@@ -609,8 +678,11 @@ export function render(container, data, state) {
     const along = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(t => bezAt(d, t));
     // On its line clear of files first; else on its line over a file (HORDE's crawl: its lines cross a grid of files,
     // and keeping off them sent 71 of 73 pills out on leaders); a leader only when its line has no room at all.
-    let at = along.find(p => freeAt(p, n)) || along.find(p => freeAt(p, n, false));
-    for (let i = 1; i <= 120 && !at; i++) { const a = i * 0.9, rr = 10 + i * 2.4, p = { x: m0.x + rr * Math.cos(a), y: m0.y + rr * Math.sin(a) }; if (freeAt(p, n)) { at = p; setLeader({ x1: m0.x, y1: m0.y, x2: p.x, y2: p.y }); } }
+    // Zoomed out, a pill whose line's middle is on the map stays on the map (Q-045: whole-repo lost 6 to 12 of 40 off its edge).
+    const onMap = p => { const b = pillBox(p, n); return b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H; }, clearOf = p => onPane(pillBox(p, n)), keep = !ovw ? () => true : clearOf(m0) ? clearOf : onMap(m0) ? onMap : () => true;
+    let at = along.find(p => keep(p) && freeAt(p, n)) || along.find(p => keep(p) && freeAt(p, n, false));
+    // No free spot on the map: off it, on its leader, rather than on top of a name.
+    for (const far of ovw ? [keep, onMap, () => true] : [keep]) for (let i = 1; i <= (ovw ? 400 : 120) && !at; i++) { const a = i * 0.9, rr = 10 + i * (ovw ? 1.2 : 2.4), p = { x: m0.x + rr * Math.cos(a), y: m0.y + rr * Math.sin(a) }; if (far(p) && freeAt(p, n)) { at = p; setLeader({ x1: m0.x, y1: m0.y, x2: p.x, y2: p.y }); } }
     placedPills.push(pillBox(at || m0, n));
     return at || m0;
   };
@@ -628,6 +700,8 @@ export function render(container, data, state) {
     const onText = (x, y, w, h) => textBoxes.some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h);
     // Zoomed in a tab also keeps off every drawn file (a box's bottom padding is ~6 px at structure zoom: big-bus).
     const hit = (x, y, w, h) => placedPills.some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h) || onText(x, y, w, h) || (!ovw && fileBoxes().some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h));
+    // Zoomed out, the tab of a box wholly on the map stays on the map (Q-045: a tab spiralled off its top edge, unread).
+    const onMap = ovw && r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H, offMap = (x, y, w, h) => onMap && (x < 0 || y < 0 || x + w > W || y + h > H), inPane = onMap && onPane(r), off = (x, y, w, h) => (inPane ? !onPane({ x, y, w, h }) : offMap(x, y, w, h));
     if (ovw && tw > r.w - 4) {
       // Zoomed out, a box narrower than its tab stacks it, ↑ over ↓ (over "n in"), inside its own bounds: the first
       // place from its lower end upwards clear of every label and tab. Whole-repo's 30 px columns leave only 38 px gaps
@@ -648,11 +722,11 @@ export function render(container, data, state) {
     // Then its side borders and just inside its lower edge (twins sit 18 px apart: big-family, lines off, structure).
     const xs = [0, -0.3, 0.3, -0.45, 0.45], spots = [...xs.map(f => [r.x + r.w / 2 + f * r.w, r.y + r.h]), ...xs.map(f => [r.x + r.w / 2 + f * r.w, r.y]),
       [r.x + r.w, r.y + r.h / 2], [r.x, r.y + r.h / 2], [r.x + r.w / 2, r.y + r.h - 13], [r.x + r.w / 2, r.y + r.h / 2]];
-    let at = spots.find(([x, y]) => !hit(x - tw / 2 - 2, y - 10.5, tw + 4, 21)), lead = null;
+    let at = spots.find(([x, y]) => !hit(x - tw / 2 - 2, y - 10.5, tw + 4, 21) && !off(x - tw / 2 - 2, y - 10.5, tw + 4, 21)), lead = null;
     // Last resort, as for pills: spiral out from the bottom border's middle, tied back to it by a leader.
-    for (let i = 1; i <= 160 && !at; i++) { const a = i * 0.9, rr = 12 + i * 2.4, p = [r.x + r.w / 2 + rr * Math.cos(a), r.y + r.h + rr * Math.sin(a)]; if (!hit(p[0] - tw / 2 - 2, p[1] - 10.5, tw + 4, 21)) { at = p; lead = p; } }
+    for (const far of ovw ? [off, offMap, () => false] : [off]) for (let i = 1; i <= 160 && !at; i++) { const a = i * 0.9, rr = 12 + i * 2.4, p = [r.x + r.w / 2 + rr * Math.cos(a), r.y + r.h + rr * Math.sin(a)]; if (!hit(p[0] - tw / 2 - 2, p[1] - 10.5, tw + 4, 21) && !far(p[0] - tw / 2 - 2, p[1] - 10.5, tw + 4, 21)) { at = p; lead = p; } }
     const [tx, ty] = at || spots[0];
-    if (lead) lg.push(`<line data-tab-leader="${esc(k)}" x1="${f1(r.x + r.w / 2)}" y1="${f1(r.y + r.h)}" x2="${f1(tx)}" y2="${f1(ty)}" style="stroke:${v('rule')};stroke-width:1px;stroke-dasharray:2 2"/>`);
+    if (lead) (ovw ? underLg : lg).push(`<line data-tab-leader="${esc(k)}" x1="${f1(r.x + r.w / 2)}" y1="${f1(r.y + r.h)}" x2="${f1(tx)}" y2="${f1(ty)}" style="stroke:${v('rule')};stroke-width:1px;stroke-dasharray:2 2"/>`);
     placedPills.push({ x: tx - tw / 2 - 2, y: ty - 10.5, w: tw + 4, h: 21 });
     lg.push(`<g ${holds}>${pill(tx, ty, t, { anchor: 'middle', stroke: v('rule'), ink: v('ink'), title })}</g>`);
   };
@@ -708,7 +782,7 @@ export function render(container, data, state) {
     bundlePill(key, b.edges.length, m, { c, sel, dim, provs, counts }, leader);
   });
   function bundlePill(key, n, m, o, leader) {
-    if (leader) lg.push(`<line x1="${f1(leader.x1)}" y1="${f1(leader.y1)}" x2="${f1(leader.x2)}" y2="${f1(leader.y2)}" style="stroke:${o.c};stroke-width:1px;stroke-dasharray:2 2"/>`);
+    if (leader) (ovw ? underLg : lg).push(`<line x1="${f1(leader.x1)}" y1="${f1(leader.y1)}" x2="${f1(leader.x2)}" y2="${f1(leader.y2)}" style="stroke:${o.c};stroke-width:1px;stroke-dasharray:2 2"/>`);
     lg.push(`<g data-bundle="${esc(key)}" data-count="${n}" style="cursor:pointer;opacity:${o.dim ? v('opacity-dim') : 1}">${pill(m.x, m.y, '×' + n, { anchor: 'middle', stroke: o.sel ? v('accent') : o.c, sw: o.sel ? v('stroke-hub') : '1px', ink: v('ink'), title: n + ' edges folded into one line' + (o.provs.size > 1 ? ` · mixed provenance, drawn as ${leastTrusted(o.provs)}: ${o.counts}` : ' · ' + o.counts) + '. Click to list them.' })}</g>`);
   }
   // Deepest boxes first: a nested box's tab takes its own border, and its parent's moves around it.
@@ -989,16 +1063,6 @@ export function render(container, data, state) {
     const tour = ST.tours[(state.tour && state.tour.index) || 0], cur = (state.tour && state.tour.step) || 0;
     if (tour) tour.steps.forEach((s, i) => addPin(s.node, (x, y) => `<g><title>${esc(s.text)}</title><circle cx="${f1(x)}" cy="${f1(y)}" r="8.5" style="fill:${i === cur ? v('accent') : v('ink')};stroke:${v('surface-canvas')};stroke-width:1.5px"/><text x="${f1(x)}" y="${f1(y + 3.5)}" text-anchor="middle" style="font:${v('type-count')};fill:${v('surface-node')}">${i + 1}</text></g>`));
   }
-  // Where a file is on screen this frame: its own box, or whatever stands in for it (a port, the lens's outside box, a
-  // fold row, a collapsed or zoomed-out section). Pins sit on it, and map.locate (Q-031) frames a selection by it.
-  const whereIs = id => {
-    if (iso && !iso.inside.has(id)) { const k = iso.portOf.in[id] || iso.portOf.out[id]; return k ? S(iso.ports[k]) : null; }
-    if (designish && D.lens && !D.lens.inside.has(id)) return S(D.lensOut);
-    if (designish && !D.nodes[id] && !ovw && D.foldOf[id]) return S(D.folds[D.foldOf[id]]);
-    if (designish && !D.nodes[id]) { const p = ovw ? drawnTop(id) : D.proxy[id]; return p && D.sections[p] ? S(D.sections[p]) : null; }
-    if (ovw) { const t = drawnTop(id); return t ? S(D.sections[t]) : null; }
-    return nodeRect(id);
-  };
   Object.entries(pins).forEach(([id, list]) => {
     const r = whereIs(id);
     if (!r) return;
@@ -1072,6 +1136,13 @@ export function render(container, data, state) {
         const small = narrow.map(c => ({ ...c, small: true }));
         const tries = [[chips, across], [narrow, ww => [...ys.map(y => ({ x: r.x + r.w - ww / 2, y })), ...within(ww), ...across(ww)]], [small, ww => [...within(ww), ...ys.map(y => ({ x: r.x + r.w - ww / 2, y }))]]];
         for (const [cs, at2] of tries) { const ww = width(cs), f = at2(ww).find(b => b.x >= 0 && free(b, ww)); if (f) { spot = f; use = cs; w = ww; break; } }
+        // Zoomed out, then the nearest clear spot around the box, tied to it by a leader as tabs and pills are (Q-045: names now
+        // take room beside the boxes, and tallies, placed last, were left under pills).
+        if (!spot && ovw) {
+          const ww = width(narrow), ax = r.x + r.w / 2, ay = r.y + r.h / 2;
+          for (const test of [b => onPane({ ...b, w: ww, h: CH }), () => true]) for (let i = 1; i <= 600 && !spot; i++) { const a = i * 0.9, rr = 10 + i * 0.8, b = { x: ax + rr * Math.cos(a) - ww / 2, y: ay + rr * Math.sin(a) - CH / 2 }; if (test(b) && free(b, ww)) { spot = b; use = narrow; w = ww; } }
+          if (spot) underLg.push(`<line data-tally-leader="${esc(p)}" x1="${f1(clamp(spot.x + w / 2, r.x, r.x + r.w))}" y1="${f1(clamp(spot.y + CH / 2, r.y, r.y + r.h))}" x2="${f1(spot.x + w / 2)}" y2="${f1(spot.y + CH / 2)}" style="stroke:${v('rule')};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/>`);
+        }
         if (!spot) { use = narrow; w = width(narrow); spot = { x: r.x + r.w - w / 2, y: r.y + r.h / 2 - CH / 2 }; clear = false; }
       }
       let x = spot.x, out = '';
@@ -1160,7 +1231,7 @@ export function render(container, data, state) {
     const b = designish && !iso ? elementBounds(data, D, sel.id) : null;
     return b ? S(b) : union(elementFiles(data, sel.id).map(whereIs));
   };
-  svg.innerHTML = markerDefs(uid) + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${lg.join('')}${matrix.join('')}</g>`;
+  svg.innerHTML = markerDefs(uid) + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${underLg.join('')}${lg.join('')}${matrix.join('')}</g>`;
   return map;
 }
 
