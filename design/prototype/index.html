@@ -335,7 +335,7 @@ let map = null, fmap = null, pending = false; // map: the main pane's frame (the
 const cardHeights = {}; // story id -> {step id: measured px}; layout input only, never state
 let lastSize = '', lastFollow = null, clickPane = null, paneC = null;
 // The pane meter's bottom edge, measured (critic L5: a fixed 40 broke when the meter wrapped); 40 before it is laid out.
-const paneTop = () => { const el = $('pmFlow'); return el && el.offsetHeight ? el.offsetTop + el.offsetHeight : 40; };
+const paneTop = () => { const el = $('pmFlow'); return Math.max(40, el ? el.offsetTop + el.offsetHeight : 0); }; // never under 40: the first draw measures the meter before it has text
 function paint() {
   pending = false;
   if (!canvas.clientWidth || !canvas.clientHeight) return;

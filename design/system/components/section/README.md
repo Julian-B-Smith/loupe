@@ -4,7 +4,7 @@ A section claims a module boundary: its files have more edges inside than across
 
 **Audit test.** Normalized cohesion: internal edge density over possible pairs, against crossing density. Verified bus edges are reported separately (decision 0010).
 
-Each top-level section takes a tier hue (tier-1…8 in view order) on a 4px header strip and its outline; nested sections carry tier-N-soft on the strip. Depth also reads by fill: depth 0 is surface-group with a rule outline, depth 1 and deeper alternate to surface-group-nested with no outline, so three levels never stack borders. A section alone in its band level flows its files horizontally. Collapsed, it keeps its header with files and internal edge counts.
+Each top-level section takes a tier hue (tier-1…8 in view order) on a 4px header strip and its outline; nested sections carry tier-N-soft on the strip. Depth also reads by fill: depth 0 is surface-group with a rule outline, depth 1 and deeper alternate to surface-group-nested with no outline, so three levels never stack borders. Zoomed out (overview), a top-level name is always whole: across the box, turned down it, or, where neither fits, in a radius-node chip beside it, outlined in the section's tier hue and tied to it by a leader. A section alone in its band level flows its files horizontally. Collapsed, it keeps its header with files and internal edge counts.
 
 ```loupe-spec
 {
@@ -149,6 +149,6 @@ Each top-level section takes a tier hue (tier-1…8 in view order) on a 4px head
   "truncate": "end"
  },
  "overflow": "wrap",
- "notes": "Each top-level section takes a tier hue (tier-1…8 in view order) on a 4px header strip and its outline; nested sections carry tier-N-soft on the strip. Depth also reads by fill: depth 0 is surface-group with a rule outline, depth 1 and deeper alternate to surface-group-nested with no outline, so three levels never stack borders. A section alone in its band level flows its files horizontally. Collapsed, it keeps its header with files and internal edge counts."
+ "notes": "Each top-level section takes a tier hue (tier-1…8 in view order) on a 4px header strip and its outline; nested sections carry tier-N-soft on the strip. Depth also reads by fill: depth 0 is surface-group with a rule outline, depth 1 and deeper alternate to surface-group-nested with no outline, so three levels never stack borders. Zoomed out (overview), a top-level name is always whole: across the box, turned down it, or, where neither fits, in a radius-node chip beside it, outlined in the section's tier hue and tied to it by a leader. A section alone in its band level flows its files horizontally. Collapsed, it keeps its header with files and internal edge counts."
 }
 ```

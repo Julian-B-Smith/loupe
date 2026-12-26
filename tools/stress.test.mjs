@@ -1213,6 +1213,97 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
   check('lines off: no line or rail drawn, every edge counted in a visible box tab that matches the meter, the meter balanced', bad.length === 0, bad.slice(0, 4).join('; '));
 }
 
+// Q-045: on the overview every top-level section's whole name is on screen, inside its box or beside it on a leader, and
+// no section name covers, or is covered by, another name, a count pill, a tab, a pin or an audit badge. Read off the drawn
+// text, in the viewer's wide pane and the 664 px pane the fault was found in (horde-structure: "HYPERSAW 1.0" printed over
+// "HYPERSAW plugin", three of eight tops with no name). Text is measured at 7.2 px a character (L0006), and the names
+// compared are counted, because a check that finds nothing to compare passes (L0005).
+{
+  const J = (p) => JSON.parse(readFileSync(p, 'utf8')), SN = 'design/prototype/snapshots/';
+  const { dialogueStages } = await import('../design/prototype/snapshot.js');
+  const real = (dir) => { const f = SN + dir + '/dialogue.json'; return indexSnapshot({ graph: J(`${SN}${dir}/graph.json`), overlay: J(`${SN}${dir}/overlay.json`), view: J(`${SN}${dir}/view.json`), stages: existsSync(f) ? { dialogue: dialogueStages(J(f)) } : existsSync(`${SN}${dir}/stages.sample.json`) ? J(`${SN}${dir}/stages.sample.json`) : null, diff: existsSync(`${SN}${dir}/diff.sample.json`) ? J(`${SN}${dir}/diff.sample.json`) : null, hashes: {} }); };
+  const PANES = { wide: [1080, 770, 0], narrow: [664, 598, 0], 'side by side': [664, 352, 40] }, un = (x) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const cases = { ...Object.fromEntries(ALL.map((n) => [n, data[n]])), 'horde-structure': real('horde-structure'), 'horde-crawl': real('horde-crawl'), 'horde-sample': real('horde-sample') };
+  // No snapshot has audited sections yet, so give every section of a copy a verdict: its badge sits at the box's corner.
+  cases['horde-structure, audited'] = real('horde-structure');
+  { const dn = cases['horde-structure, audited']; dn.sections.forEach((id, i) => { dn.elements[id] = { ...dn.elements[id], status: i % 2 ? 'confirmed' : 'challenged' }; }); }
+  let badges = 0;
+  const pinned = { 2: 0, 3: 0, 4: 0, 6: 0 };
+  const bad = [], counted = {}; let frames = 0, leaders = 0, crossed = 0, offMap = 0;
+  for (const [n, dn] of Object.entries(cases)) for (const [pane, [w, h, padTop]] of Object.entries(PANES)) for (const zoom of [{ auto: true, padBottom: 96, padTop }, { k: 0.3, x: 0, y: 0 }, { k: 0.2, x: 0, y: 0 }, { k: 0.12, x: 0, y: 0 }]) for (const stage of [2, 3, 4, 6]) {
+    const map = render({ ...container, clientWidth: w, clientHeight: h }, dn, { view: 'design', stage, settings: {}, zoom });
+    if (map.lod !== 'overview') continue;
+    frames++;
+    const html = svg.innerHTML, D = map.layout, S = (r) => Sz(map, r), at = `${n} ${pane} ${zoom.auto ? 'fit' : zoom.k} stage ${stage}`;
+    const names = [...html.matchAll(/<g data-el="([^"]*)"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]*)<\/text>/g)].filter((m) => D.sections[un(m[1])] && m[3]).map((m) => {
+      const x = +/(?:^| )x="([\d.-]+)"/.exec(m[2])[1], y = +/ y="([\d.-]+)"/.exec(m[2])[1], t = un(m[3]), len = t.length * CW;
+      return { id: un(m[1]), t, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : x, y: y - 9, w: len, h: 11 }) };
+    });
+    const tops = Object.keys(D.sections).filter((id) => !dn.parentOf[id] || !D.sections[dn.parentOf[id]]);
+    counted[n] = Math.max(counted[n] || 0, names.length);
+    for (const id of tops) {
+      const mine = names.filter((x) => x.id === id), want = dn.elements[id].label;
+      if (mine.length !== 1 || mine[0].t !== want) { bad.push(`${at}: "${want}" reads ${mine.length ? `"${mine.map((x) => x.t).join('", "')}"` : 'nothing'}`); continue; }
+      if (zoom.auto && !inside(mine[0], { x: 0, y: padTop, w, h: h - 96 - padTop })) bad.push(`${at}: "${want}" runs off the pane`);
+      // Inside its box or clear of it, never half out (horde-sample in Both: "FOUNDATIONS" hung out of a 10 px box).
+      const own = S(D.sections[id]);
+      if (overlap(mine[0], own) && !inside(mine[0], own, 2)) bad.push(`${at}: "${want}" hangs out of its box`);
+      const other = tops.find((o) => o !== id && overlap(mine[0], S(D.sections[o])));
+      if (other) bad.push(`${at}: "${want}" lies on the box of "${dn.elements[other].label}"`);
+    }
+    for (const [i, j] of pairs(names, overlap)) bad.push(`${at}: two names overlap: ${i.t || names[i].t} / ${j.t || names[j].t}`);
+    const marks = [...pillAll(html).map((r) => ({ ...r, what: 'a pill or tab' })),
+      ...[...html.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="15" height="15" rx="3"/g)].map((m) => ({ x: +m[1], y: +m[2], w: 15, h: 15, what: 'a pin' })),
+      ...[...html.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="7.5"/g)].map((m) => ({ x: +m[1] - 7.5, y: +m[2] - 7.5, w: 15, h: 15, what: 'a badge' })),
+      ...[...html.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="8.5"/g)].map((m) => ({ x: +m[1] - 8.5, y: +m[2] - 8.5, w: 17, h: 17, what: 'a tour stop' }))];
+    for (const x of names) for (const q of marks) if (overlap(x, q)) bad.push(`${at}: ${q.what} covers "${x.t}"`);
+    // Pins are drawn last, so a tab under one loses its numbers (seen in the browser: horde 2's tab, once its name moved).
+    const tabs = marks.filter((q) => q.what === 'a pill or tab'), pinsAt = marks.filter((q) => q.what !== 'a pill or tab');
+    pinned[stage] += pinsAt.length; if (n.endsWith('audited') && stage === 4) badges += pinsAt.length;
+    for (const q of pinsAt) for (const x of tabs) if (overlap(x, q)) bad.push(`${at}: ${q.what} covers a pill or tab`);
+    // Turned names in one line keep 10 px apart, or a parent and its child read as one name ("Records Docs").
+    for (const [i, j] of pairs(names.filter((x) => x.w === 11), (a, b) => Math.abs(a.x - b.x) < 8 && !overlap(a, b) && Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h) < 10)) bad.push(`${at}: "${i.t}" and "${j.t}" read as one name`);
+    // A leader points at one box: at the fit zoom it crosses no other top-level one, nor runs behind another name. Not asked
+    // of 40 modules in the half-height pane, which has no room for it, nor for every count: there both are counted and printed, and every
+    // name must still be on screen, whole and uncovered.
+    const tight = n === 'whole-repo' && pane === 'side by side';
+    if (zoom.auto) for (const x of pillAll(html)) if (!inside(x, { x: 0, y: 0, w, h })) { if (tight) offMap++; else bad.push(`${at}: a pill or tab runs off the map`); }
+    if (zoom.auto) for (const m of html.matchAll(/<line data-name-leader="([^"]*)" x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"/g)) {
+      const [x1, y1, x2, y2] = m.slice(2).map(Number); leaders++;
+      const hit = tops.find((o) => o !== un(m[1]) && (() => { const q = S(D.sections[o]); for (let i = 1; i < 50; i++) { const x = x1 + (x2 - x1) * i / 50, y = y1 + (y2 - y1) * i / 50; if (x > q.x + 1 && x < q.x + q.w - 1 && y > q.y + 1 && y < q.y + q.h - 1) return true; } return false; })());
+      if (tight) { if (hit || names.some((q) => q.id !== un(m[1]) && [...Array(49)].some((_, i) => { const x = x1 + (x2 - x1) * (i + 1) / 50, y = y1 + (y2 - y1) * (i + 1) / 50; return x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h; }))) crossed++; continue; }
+      if (hit) bad.push(`${at}: the leader of "${dn.elements[un(m[1])].label}" crosses "${dn.elements[hit].label}"`);
+      const behind = names.find((q) => q.id !== un(m[1]) && [...Array(49)].some((_, i) => { const x = x1 + (x2 - x1) * (i + 1) / 50, y = y1 + (y2 - y1) * (i + 1) / 50; return x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h; }));
+      if (behind) bad.push(`${at}: the leader of "${dn.elements[un(m[1])].label}" runs behind "${behind.t}"`);
+    }
+  }
+  check(`Q-045: on the overview every top-level section's whole name is on screen, clear of names, pills, tabs, pins and other boxes (${frames} frames, pins at stages 3, 4, 6: ${pinned[3]}, ${pinned[4]}, ${pinned[6]}; ${leaders} leaders at fit; names compared: ${Object.entries(counted).map(([n, c]) => `${n} ${c}`).join(', ')})`,
+    bad.length === 0 && counted['horde-structure'] >= 8 && counted['whole-repo'] >= 40 && counted['horde-sample'] >= 5 && [3, 4, 6].every((k) => pinned[k] > 0) && leaders > 0 && badges > 0
+    // horde-crawl's view has no sections yet, so no name to compare: said here, so the day it gets some this line asks for more.
+    && counted['horde-crawl'] === 0, `${bad.length} faults: ` + bad.slice(0, 6).join('; '));
+  console.log(`note  whole-repo side by side, per stage (measured, not gated): ${crossed / 4} of 40 name leaders cross a box or name; ${offMap / 4} of 80 counts are off the map`);
+  { // Re-run tallies are placed last: names beside boxes must leave each a clear spot (critic H1: "~1" lay under a pill in Both).
+    const dn = cases['horde-sample'], off = []; let n = 0;
+    for (const [pane, [w, h, padTop]] of Object.entries(PANES)) for (const side of ['before', 'after']) for (const zoom of [{ auto: true, padBottom: 96, padTop }, { k: 0.3, x: 10, y: 10 }, { k: 0.22, x: 10, y: 10 }, { k: 0.164, x: 100, y: 100 }]) {
+      const map = render({ ...container, clientWidth: w, clientHeight: h }, dn, { view: 'design', stage: 2, settings: {}, zoom, diff: { side } }); if (map.lod !== 'overview') continue;
+      Object.entries(map.diffTallies).forEach(([p, t]) => { n++; if (!t.clear) off.push(`${pane} ${side} ${zoom.auto ? 'fit' : zoom.k}: ${p}`); });
+    }
+    check(`zoomed out, every re-run tally has a clear spot beside the names, at fit in all three panes (${n} tallies)`, n > 20 && off.length === 0, off.slice(0, 5).join('; '));
+  }
+  { // An isolated section's name keeps off the port headings and the "Elsewhere" pill, which are drawn after it (critic M2).
+    const dn = cases['horde-structure'], hit = []; let n = 0;
+    for (const id of dn.sections) for (const [w, h, padTop] of Object.values(PANES)) {
+      const map = render({ ...container, clientWidth: w, clientHeight: h }, dn, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: 96, padTop }, isolate: id }), html = svg.innerHTML; if (map.lod !== 'overview' || !map.layout.iso) continue;
+      const nm = [...html.matchAll(/<g data-el="[^"]*"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]+)<\/text>/g)].map((m) => { const x = +/(?:^| )x="([\d.-]+)"/.exec(m[1])[1], y = +/ y="([\d.-]+)"/.exec(m[1])[1], len = un(m[2]).length * CW; return /rotate/.test(m[1]) ? { x: x - 2, y, w: 11, h: len } : { x: /middle/.test(m[1]) ? x - len / 2 : x, y: y - 9, w: len, h: 11 }; });
+      const heads = [...html.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)" text-anchor="(start|end)"[^>]*>((?:Inputs|Outputs) · \d+)<\/text>/g)].map((m) => { const len = m[4].length * 8.2; return { x: m[3] === 'end' ? +m[1] - len : +m[1], y: +m[2] - 9, w: len, h: 11 }; });
+      n += nm.length && heads.length ? 1 : 0;
+      if (nm.some((a) => heads.some((b) => overlap(a, b)))) hit.push(id);
+    }
+    check(`zoomed out, an isolated section's name keeps off its port headings (${n} frames)`, n > 5 && hit.length === 0, hit.slice(0, 5).join('; '));
+  }
+  if (process.env.NAMES_PROBE) bad.forEach((b) => console.log('names', b));
+}
+
 if (process.env.STRESS_PROBE) {
   for (const n of Object.keys(CASES)) {
     const map = render(container, data[n], { view: 'design', stage: 2, settings: {}, zoom: { auto: true } });
