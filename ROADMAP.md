@@ -971,11 +971,20 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Acceptance criteria:** to be agreed with Julian.
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
-- **Status:** prototype on `p3/q050-wide-layout` (2026-12-26), for Julian to look at; criteria still to be agreed. Julian, on the
-  demo map: "I don't like how vertical everything is".
-- **Prototype:** subsections pack into side-by-side columns, and files in a nested section fill a grid, each aiming for twice as wide as
-  tall. Still one column: a section with a lane, one a bus ends in, and a top-level section with no subsections. Open: Factory
-  presets (50 files on one bus) keeps Legacy plugin tall and mostly empty, because the bus's lines would cross files in a grid.
+- **Status:** built on `p3/q050-wide-layout` (2026-12-26), in review; the criteria below are the lead's draft, for Julian to agree with
+  the pull request. Julian, on the demo map: "I don't like how vertical everything is"; on the prototype: "yes, fix the preset bus
+  and the crossing lines".
+- **Criteria (draft):**
+  1. Subsections, and files in a nested section, pack side by side, aiming for twice as wide as tall; none overlap or leave their
+     section, on every snapshot, folded, unfolded, collapsed or isolated.
+  2. On `horde-demo` no top-level section with subsections is taller than wide, save where a shared bus keeps files in one column.
+  3. A bus wholly inside one section runs across the top of its files, and they fill a grid under it. Factory presets and Legacy
+     plugin are wider than tall; the bus's name covers no count.
+  4. Zoomed in, no line, bus tap or bus exit is drawn through a file, on every snapshot, whole and with each section isolated. A line
+     keeps its way when the map is panned. Every edge stays accounted for.
+  5. No existing test is weakened. `./verify full` green; an independent critic with screenshots; a trace.
+- **Left out:** the overview's thick lines still cross section names' boxes (Q-034's drawing). A section whose files feed a bus shared
+  with other sections stays in one column (Core-by-core checks), as does a top-level section with no subsections.
 - **The fault.** A section's children stack in a single column, so on `horde-demo` the overview is a set of thin columns, the
   largest running off the pane, with more than half of the pane empty. Isolating a section does the same. The names can be read
   (Q-045); the shape of the project cannot. Q-045 left the layout out of scope.

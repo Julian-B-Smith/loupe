@@ -582,5 +582,62 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   check(`Q-050: on horde-demo no top-level section with subsections is taller than wide, save where a bus keeps its files in one column${slim.map((s) => ' — ' + s).join('')}`, plant !== null && !slim.length);
 }
 
+// Q-050 (Julian, 2026-12-26: "fix the preset bus and the crossing lines"): zoomed in, no line, bus tap or bus exit is drawn
+// through a file, on every snapshot, whole and with each top-level section on its own. Read off the drawn paths. Before
+// the router, 148 of horde 2's 231 lines ran through one.
+{
+  const { readdirSync, existsSync } = await import('node:fs'), { pathSegs, segIn } = await import('./path-segs.mjs');
+  const { indexSnapshot: idx } = await import('../design/prototype/snapshot.js'), { conserve: meter } = await import('../design/prototype/standins.js');
+  const root = 'design/prototype/snapshots/', dirs = [...readdirSync(root), ...readdirSync(root + 'stress').map((d) => 'stress/' + d)].filter((d) => existsSync(root + d + '/view.json'));
+  const rd = (d, f) => (existsSync(root + d + '/' + f) ? JSON.parse(readFileSync(root + d + '/' + f, 'utf8')) : null);
+  const S = (r, z) => ({ x: r.x * z.k + z.x, y: r.y * z.k + z.y, w: r.w * z.k, h: r.h * z.k });
+  const crossing = (html, D, z) => {
+    const files = Object.entries(D.nodes).map(([id, r]) => ({ id, ...S(r, z) })), bad = []; let n = 0;
+    const lines = [...html.matchAll(/<path data-(?:edge|bundle|exit-of)="([^"]*)"[^>]*? d="([^"]*)"/g)].map((m) => [m[1], [m[2]]]);
+    html.split('<g data-holds="m:').slice(1).forEach((g) => lines.push(['m:' + g.split('"')[0], [...g.split('<circle')[0].matchAll(/ d="([^"]*)"/g)].map((m) => m[1])]));
+    lines.forEach(([id, ds]) => { n++; const segs = ds.flatMap(pathSegs), f = files.find((r) => segs.some((s) => segIn(s, r))); if (f) bad.push(`${id} through ${f.id}`); });
+    return { n, bad };
+  };
+  let n = 0, frames = 0, planted = null; const bad = [], broken = [], moved = [];
+  for (const d of dirs) {
+    const graph = rd(d, 'graph.json'), view = rd(d, 'view.json'); if (!graph || !graph.nodes) continue;
+    const data = idx({ graph, view, overlay: rd(d, 'overlay.json'), stages: null, diff: null, hashes: {} });
+    for (const isolate of [null, ...data.sections.filter((s) => !data.parentOf[s] && !d.startsWith('stress/'))]) for (const k of isolate ? [0.7, 0.4] : [1, 0.45]) {
+      const st = { view: 'design', stage: 2, settings: {}, zoom: { k, x: 0, y: 0 }, isolate }, map = render(container, data, st), html = svg.innerHTML, c = crossing(html, map.layout, map.zoom);
+      n += c.n; frames++; c.bad.slice(0, 2).forEach((b) => bad.push(`${d} ${isolate || 'whole'} ${k}: ${b}`));
+      const m = meter(data, st, map); if (m.status !== 'balanced') broken.push(`${d} ${isolate || 'whole'} ${k}: ${m.status}`);
+      if (d === 'horde-demo' && isolate === 'sec:horde2' && k === 0.7) {
+        // A file put on a drawn line must be caught; and the same view drawn again after others, panned, must not move a line.
+        const real = Object.keys(map.layout.nodes)[5], r = map.layout.nodes[real], z = map.zoom, line = /<path data-edge="[^"]*" d="([^"]*)"/.exec(html), s = pathSegs(line[1])[Math.floor(pathSegs(line[1]).length / 2)];
+        planted = crossing(html, { nodes: { ...map.layout.nodes, plant: { x: ((s[0] + s[2]) / 2 - z.x) / z.k - r.w / 2, y: ((s[1] + s[3]) / 2 - z.y) / z.k - r.h / 2, w: r.w, h: r.h } } }, z).bad.length;
+        const a = pathEnds(html, 0, 0);
+        render(container, data, { ...st, zoom: { k: 0.9, x: 0, y: 0 } }); render(container, data, { ...st, zoom: { k, x: 37, y: -11 } });
+        const b = pathEnds(svg.innerHTML, 37, -11); a.forEach((p, i) => { if (!b[i] || p.some((v, j) => Math.abs(v - b[i][j]) > 0.35)) moved.push(i); });
+        if (a.length !== b.length || a.length < 100) moved.push('count');
+      }
+    }
+  }
+  function pathEnds(h, dx, dy) { return [...h.matchAll(/<path data-(?:edge|bundle)="[^"]*"[^>]*? d="([^"]*)"/g)].map((q) => pathSegs(q[1]).flatMap((g) => g.map((v, i) => v - (i % 2 ? dy : dx)))); }
+  check(`Q-050: zoomed in, no line, tap or bus exit runs through a file (${n} lines, ${frames} frames)${bad.slice(0, 4).map((b) => ' — ' + b).join('')}`, n > 10000 && !bad.length);
+  check(`Q-050: every edge still accounted for in those frames${broken.slice(0, 3).map((b) => ' — ' + b).join('')}`, !broken.length);
+  check('Q-050: plant caught: a file put across a drawn line', planted > 0);
+  check(`Q-050: a line keeps its way when the map is panned, whatever was drawn in between${moved.slice(0, 3).map((b) => ' — ' + b).join('')}`, !moved.length);
+  const demo = idx({ graph: rd('horde-demo', 'graph.json'), view: rd('horde-demo', 'view.json'), overlay: rd('horde-demo', 'overlay.json'), stages: null, diff: null, hashes: {} });
+  const D = render(container, demo, { view: 'design', stage: 2, settings: {}, zoom: { k: 1, x: 0, y: 0 } }).layout, p = D.sections['sec:legacy-presets'], l = D.sections['sec:legacy'], rail = D.rails['bus:presets-embed'];
+  const top = Math.min(...demo.elements['sec:legacy-presets'].members.filter((m) => D.nodes[m]).map((m) => D.nodes[m].y));
+  check(`Q-050: the preset bus runs across the top of its own files, and Factory presets and Legacy plugin are wider than tall (${Math.round(p.w)} × ${Math.round(p.h)}, ${Math.round(l.w)} × ${Math.round(l.h)})`,
+    rail.o === 'h' && rail.y > p.y && rail.y < top && p.w > p.h && l.w > l.h);
+  // Its name covers no count: not its own taps' (it did at 45%) nor any line's.
+  const over = [];
+  for (const isolate of [null, 'sec:legacy']) for (const k of [1, 0.7, 0.45, 0.35]) {
+    render(container, demo, { view: 'design', stage: 2, settings: {}, isolate, zoom: { k, x: 0, y: 0 } });
+    const h = svg.innerHTML, box = (m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4] }), R4 = '<rect x="([\\d.-]+)" y="([\\d.-]+)" width="([\\d.]+)" height="([\\d.]+)"';
+    const name = new RegExp('data-el="bus:presets-embed" data-bus-count="45"[^>]*>(?:<title>[^<]*</title>)?' + R4).exec(h), counts = [...h.matchAll(new RegExp('(?:data-taps="\\d+"[^>]*/>|<g data-bundle="[^"]*" data-count="\\d+"[^>]*>)<g >(?:<title>[^<]*</title>)?' + R4, 'g'))].map(box);
+    if (!name || counts.length < 10) { over.push(`${isolate} ${k}: name ${!!name}, ${counts.length} counts read`); continue; }
+    const b = box(name), c = counts.filter((q) => q.x < b.x + b.w && b.x < q.x + q.w && q.y < b.y + b.h && b.y < q.y + q.h); if (c.length) over.push(`${isolate} ${k}: ${c.length}`);
+  }
+  check(`Q-050: the preset bus's name covers no count${over.map((b) => ' — ' + b).join('')}`, !over.length);
+}
+
 console.log(failed ? `${failed} failed` : 'all render cases behave');
 process.exit(failed ? 1 : 0);

@@ -4,6 +4,7 @@
 // what each case tests has a geometry check on the frame actually built (svg text, plus the layout rects at that zoom).
 // What geometry cannot judge (legibility) goes to a screenshot critic pass, not here.
 // Run: node tools/stress.test.mjs
+import { pathSegs } from './path-segs.mjs';
 import { readFileSync, existsSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -1132,7 +1133,8 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
 { // Zoomed in, every ×N pill sits on its own line (Julian, 2026-10-28: over a file name if it must), unless it hangs on a
   // leader because its line had no room at all. Pills over files and on leaders are printed: measured, not gated.
   const bad = [], seen = [];
-  const near = (d, x, y) => { const n = d.match(/-?[\d.]+/g).map(Number); let best = Infinity; for (let i = 0; i <= 50; i++) { const t = i / 50, c = 1 - t, px = c * c * c * n[0] + 3 * c * c * t * n[2] + 3 * c * t * t * n[4] + t * t * t * n[6], py = c * c * c * n[1] + 3 * c * c * t * n[3] + 3 * c * t * t * n[5] + t * t * t * n[7]; best = Math.min(best, Math.hypot(px - x, py - y)); } return best; };
+  // Along the line as drawn: one cubic, or (Q-050) straight runs with small turns.
+  const near = (d, x, y) => Math.min(...pathSegs(d).map(([x0, y0, x1, y1]) => { const l = (x1 - x0) ** 2 + (y1 - y0) ** 2, t = l ? Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / l)) : 0; return Math.hypot(x0 + (x1 - x0) * t - x, y0 + (y1 - y0) * t - y); }));
   for (const n of ALL) for (const zoom of [{ auto: true }, { k: 1, x: 0, y: 0 }, { k: 0.5, x: 0, y: 0 }]) {
     const f = frame(n, { zoom }); if (f.map.lod === 'overview') continue;
     const files = Object.values(f.D.nodes).map(f.S), lineOf = new Map([...f.html.matchAll(/<path data-bundle="([^"]*)" data-count="\d+" d="([^"]*)"/g)].map((m) => [m[1], m[2]]));

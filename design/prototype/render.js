@@ -2,6 +2,7 @@
 // Draws in screen space: boxes scale with zoom, strokes and text stay a fixed size.
 // No structural decisions here: grouping, bundling and membership come from view.json via layout().
 import { layout, L, hubPlacement } from './layout.js';
+import { routerFor, spreadTracks, bentPath } from './route.js';
 import { counterflow, conformity } from './standins.js';
 import { diffKindOf, diffBoxText } from './inspect.js';
 import { matrixPartition, MX } from './matrix.js';
@@ -180,7 +181,21 @@ function edgePath(a, b) {
 }
 // A point at t along a cubic path "M x0 y0 C x1 y1 x2 y2 x3 y3" (Q-034: pills slide along their line).
 const bezAt = (d, t) => { const n = d.match(/-?[\d.]+/g).map(Number), c = 1 - t; return { x: c * c * c * n[0] + 3 * c * c * t * n[2] + 3 * c * t * t * n[4] + t * t * t * n[6], y: c * c * c * n[1] + 3 * c * c * t * n[3] + 3 * c * t * t * n[5] + t * t * t * n[7] }; };
-const bezMid = d => { const n = d.match(/-?[\d.]+/g).map(Number); const t = 0.5, c = 1 - t; return { x: c * c * c * n[0] + 3 * c * c * t * n[2] + 3 * c * t * t * n[4] + t * t * t * n[6], y: c * c * c * n[1] + 3 * c * c * t * n[3] + 3 * c * t * t * n[5] + t * t * t * n[7] }; };
+// The same along any drawn line: a routed one (Q-050) is straight runs and small turns, measured by its length.
+const alongLine = d => {
+  if (d.includes('C')) return t => bezAt(d, t);
+  // A turn's control point is off the line: the line passes halfway between it and the turn's chord.
+  const p = [];
+  for (const [, c, args] of d.matchAll(/([MLQ])([^MLQ]*)/g)) {
+    const n = args.trim().split(' ').map(Number), from = p[p.length - 1];
+    if (c === 'Q') p.push([(from[0] + n[2]) / 4 + n[0] / 2, (from[1] + n[3]) / 4 + n[1] / 2], [n[2], n[3]]); else p.push(n);
+  }
+  const len = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1])), all = len.reduce((a, b) => a + b, 0);
+  return t => {
+    let at = t * all, i = 0; while (i < len.length - 1 && at > len[i]) at -= len[i++];
+    const u = len[i] ? at / len[i] : 0; return { x: p[i][0] + (p[i + 1][0] - p[i][0]) * u, y: p[i][1] + (p[i + 1][1] - p[i][1]) * u };
+  };
+};
 
 export function markerDefs(uid) {
   let s = '';
@@ -669,13 +684,13 @@ export function render(container, data, state) {
   const placedPills = [], heavyOf = {};
   const pillBox = (p, n) => { const pw = ('×' + n).length * cw * 0.92 + 14; return { x: p.x - pw / 2 - 2, y: p.y - 10.5, w: pw + 4, h: 21 }; };
   // A pill keeps off other pills and box labels and, zoomed in, off every drawn file when its line allows (critic S2).
-  const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !fileBoxes().some(on)); };
+  const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !(fileBoxes().some(on) || headerKeep.some(on) || Object.values(D.folds).some(r => on(S(r))))); };
   // A pill takes the first spot along its own line, from the middle out, clear of every pill placed so far; failing
   // that, a spot spiralling out from the middle, tied back to the line by a leader (Q-034: slide, Julian's choice
   // zoomed in; the leader is the fallback that keeps "no two pills overlap" true when a line has no room).
   const placePill = (d, n, setLeader) => {
-    const m0 = bezMid(d);
-    const along = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(t => bezAt(d, t));
+    const on = alongLine(d), m0 = on(0.5);
+    const along = (d.includes('C') ? [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82] : Array.from({ length: 41 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.021)).map(on);
     // On its line clear of files first; else on its line over a file (HORDE's crawl: its lines cross a grid of files,
     // and keeping off them sent 71 of 73 pills out on leaders); a leader only when its line has no room at all.
     // Zoomed out, a pill whose line's middle is on the map stays on the map (Q-045: whole-repo lost 6 to 12 of 40 off its edge).
@@ -749,8 +764,43 @@ export function render(container, data, state) {
       if (g.length < 8 && b.h / (g.length + 1) >= ARROW) { g.forEach((l, i) => { arrive[l.id] = { x: b.x, y: b.y + b.h * (i + 1) / (g.length + 1), w: b.w, h: 0, spread: true }; }); return; }
       const fromLeft = g.filter(l => mid(l.ra).x < b.x).length >= g.length / 2, bx = fromLeft ? b.x - 16 : b.x + b.w + 16;
       const span = Math.max(b.h, Math.min(g.length * 5, 220)), y0 = mid(b).y - span / 2;
-      g.forEach((l, i) => { arrive[l.id] = { x: bx, y: y0 + span * (i + 0.5) / g.length, w: 0, h: 0, bar: end }; });
+      g.forEach((l, i) => { arrive[l.id] = { x: bx, y: y0 + span * (i + 0.5) / g.length, w: 0, h: 0, bar: end, reach: span / 2 }; });
       collectors.push({ key: end, x: bx, y1: y0, y2: y0 + span, to: fromLeft ? b.x : b.x + b.w, y: mid(b).y, e: g[0].e, n: g.reduce((a, l) => a + l.edges.length, 0) });
+    });
+  }
+  // A rail inside its own section (Q-050) carries its label at the section's right edge: above the rail stands the
+  // section's name, and at its near end the count of its merged taps. Its place is taken before any pill is placed.
+  const insideLabel = id => { const R = D.rails[id], s = S(D.sections[R.inside]), el = data.elements[id], n = el.edges.filter(e => data.edgeById[e]).length, w = `${el.label} · ${n}`.length * cw * 0.92 + 14, x2 = s.x + s.w - 6; return { x: x2 - w, x2, y: R.y * z.k + z.y - 8.5, w, h: 17 }; };
+  if (designish && !ovw && !linesOff && decor > 0) Object.keys(D.rails).filter(id => D.rails[id].inside).forEach(id => textBoxes.push(insideLabel(id)));
+  // Zoomed in, a line whose plain curve would run through a file goes round it, along the gaps between files (Q-050;
+  // Julian, 2026-12-26: "fix ... the crossing lines"). Not zoomed out, where no file is drawn, nor mid-morph; nor,
+  // past ROUTE_LIVE lines, while a section is dragged or the zoom turns (state.moving): each step routes afresh, and the
+  // whole of HORDE takes about half a second. The viewer draws once more when the hand stops.
+  const ROUTE_LIVE = 600, pathOf = {}, router = designish && !ovw && !linesOff && map.settled && !(state.moving && singles.length + Object.keys(bundles).length > ROUTE_LIVE) ? routerFor(D) : null;
+  const world = r => ({ x: Math.round((r.x - z.x) / z.k * 10) / 10, y: Math.round((r.y - z.y) / z.k * 10) / 10, w: Math.round(r.w / z.k * 10) / 10, h: Math.round(r.h / z.k * 10) / 10 });
+  if (router) {
+    // Which lines there are and where they run depends on the layout and the zoom, not the pan, so a pan reuses them.
+    const lines = [...Object.entries(bundles).map(([key, b]) => ['b:' + key, b.ra, b.rb]), ...singles.map(sg => [sg.e.id, sg.ra, sg.rb])];
+    const plan = router.plan && router.plan.k === z.k ? router.plan : (router.plan = { k: z.k, by: new Map() }), runs = [];
+    if (!plan.done) router.begin();
+    if (!plan.done) lines.forEach(([id, ra, rb]) => {
+      const at = arrive[id], n = edgePath(ra, at || rb).match(/-?[\d.]+/g).map(Number), a = world(ra), b = world(rb);
+      if (!router.crosses(n.map((c, i) => (c - (i % 2 ? z.y : z.x)) / z.k))) return;
+      const reach = at ? Math.ceil((at.reach || rb.h / 2) / z.k / 8) * 8 : 0; // in steps, so a small zoom keeps most routes
+      const r = router.route(a, b, at && at.bar ? (at.x < rb.x ? 'l' : 'r') : null, reach), t = r.turns.slice();
+      plan.by.set(id, { r, t });
+      const ends = [a.y + a.h / 2, ...r.turns, b.y + b.h / 2];
+      r.turns.forEach((v, i) => { const p = ends[i], q = ends[i + 2], o = i % 2 ? 'h' : 'v', wide = at && i === r.turns.length - 1 ? reach : 0, lo = Math.min(p, q) - wide, hi = Math.max(p, q) + wide; runs.push({ line: id, o, at: v, lo, hi, slack: router.slack(o, v, lo, hi), set: d => { t[i] = v + d; } }); });
+    });
+    if (!plan.done) { spreadTracks(runs); plan.done = true; }
+    lines.forEach(([id, ra, rb]) => {
+      if (!plan.by.has(id)) return;
+      const { r, t } = plan.by.get(id), at = arrive[id];
+      const T = t.map((c, i) => c * z.k + (i % 2 ? z.y : z.x)), n = T.length, ay = mid(ra).y, by = mid(at || rb).y;
+      const pts = [{ x: T[0] > ra.x + ra.w ? ra.x + ra.w : ra.x, y: ay }, { x: T[0], y: ay }];
+      for (let i = 1; i < n; i += 2) pts.push({ x: T[i - 1], y: T[i] }, { x: T[i + 1], y: T[i] });
+      pts.push({ x: T[n - 1], y: by }, { x: at && at.bar ? at.x : r.side === 'l' ? rb.x : rb.x + rb.w, y: by });
+      pathOf[id] = bentPath(pts, 6);
     });
   }
   // Zoomed out (Q-034, "heavy", Julian 2026-10-28): a bundle is a line whose weight grows with its count; only each
@@ -766,7 +816,7 @@ export function render(container, data, state) {
     const dash = TRUST.includes(prov) ? provDash(prov) : provDash('inferred');
     const anyFocus = rel && b.edges.some(e => rel.has(e.src) && rel.has(e.dst));
     const dim = rel && !anyFocus;
-    const at = arrive['b:' + key], d = edgePath(b.ra, at || b.rb), c = slot ? v('edge-' + slot) : v('ink-muted');
+    const at = arrive['b:' + key], d = pathOf['b:' + key] || edgePath(b.ra, at || b.rb), c = slot ? v('edge-' + slot) : v('ink-muted');
     const sel = !!(state.selection && state.selection.type === 'bundle' && state.selection.id === key);
     if (ovw) {
       const [ka, kb] = ends;
@@ -808,7 +858,7 @@ export function render(container, data, state) {
     // No bus fade here: a single always draws. (A fade to 0 once counted an edge as drawn that was invisible; review v4 B2.)
     const op = dim || off ? 0.22 : 1;
     map.edges[e.id] = { via: 'drawn', ends, ...(arrive[e.id] && arrive[e.id].bar ? { collector: arrive[e.id].bar } : {}) };
-    eg.push(`<path data-edge="${e.id}" d="${edgePath(ra, rb)}" style="${edgeStyle(e, emph, hoverTier(e, emph))};opacity:${f1(op * 100) / 100}"${arrive[e.id] && arrive[e.id].bar ? ' data-collected="1"' : ` marker-end="url(#${uid}-${hoverTier(e, emph) ? 't' + hoverTier(e, emph) : slotOf(e)}-${glyphOf(e)})"`}><title>${esc(edgeTitle(e))}</title></path>`);
+    eg.push(`<path data-edge="${e.id}" d="${pathOf[e.id] || edgePath(ra, rb)}" style="${edgeStyle(e, emph, hoverTier(e, emph))};opacity:${f1(op * 100) / 100}"${arrive[e.id] && arrive[e.id].bar ? ' data-collected="1"' : ` marker-end="url(#${uid}-${hoverTier(e, emph) ? 't' + hoverTier(e, emph) : slotOf(e)}-${glyphOf(e)})"`}><title>${esc(edgeTitle(e))}</title></path>`);
   });
   // A collector bar stands for the edges it gathers, so it opens to them (ADR 0029; critic F3: it opened to nothing).
   collectors.forEach(cl => { const c = v('edge-' + slotOf(cl.e)); eg.push(`<g data-holds="c:${esc(cl.key)}" data-count="${cl.n}" style="cursor:pointer"><title>${cl.n} edges arrive here. Click to list them.</title><line x1="${f1(cl.x)}" x2="${f1(cl.x)}" y1="${f1(cl.y1)}" y2="${f1(cl.y2)}" style="stroke:${c};stroke-width:${v('stroke-rail')};stroke-linecap:round"/><path d="M${f1(cl.x)} ${f1(cl.y)}H${f1(cl.to)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slotOf(cl.e)}-${glyphOf(cl.e)})"/></g>`); });
@@ -870,13 +920,23 @@ export function render(container, data, state) {
       const gOp = rel && !anyRel && !on ? 0.22 : 1;
       eg.push(`<g data-el="${id}" style="opacity:${gOp}">`);
       const exits = new Set(), used = []; // used: where taps already meet the rail
+      // A tap or exit whose straight line would run through a file goes round it (Q-050); the rail then reaches to where
+      // it meets. `far` keeps those points; `round` returns the way in screen units, or null for a straight line.
+      const far = [], round = (r, at) => {
+        const taken = used.map(u => (u - (R.o === 'v' ? z.y : z.x)) / z.k);
+        // 9 px from every other tap (the spec's memberGap); on a rail with no such gap left, closer rather than through a file.
+        const q = router && [9, 3, 0].reduce((got, px) => got || router.toRail(world(r), R.o, (at - (R.o === 'v' ? z.x : z.y)) / z.k, taken, px / z.k), null);
+        if (!q) return null;
+        const sx = q.sx * z.k + z.x, x1 = q.x1 * z.k + z.x, meet = q.meet * z.k + (R.o === 'v' ? z.y : z.x); used.push(meet); far.push(meet);
+        return { meet, pts: R.o === 'v' ? [{ x: sx, y: mid(r).y }, { x: x1, y: mid(r).y }, { x: x1, y: meet }, { x: at, y: meet }] : [{ x: sx, y: mid(r).y }, { x: x1, y: mid(r).y }, { x: x1, y: at }] };
+      };
       let fr = null; const files = () => fr || (fr = Object.keys(D.nodes).map(nodeRect).filter(Boolean)); // drawn files, once a rail merges
       // A comb sits beyond every drawn file of its section, not just its own sources: a second comb 5 px further out
       // would otherwise land in the next row of files (horizontal rail, wrapping flow section).
       const homeRects = src => Object.keys(D.nodes).filter(n => data.home[n] === data.home[src]).map(nodeRect).filter(Boolean);
       if (R.o === 'v') {
-        const rx = R.x * z.k + z.x, y1 = R.y1 * z.k + z.y, y2 = R.y2 * z.k + z.y;
-        eg.push(`<line x1="${f1(rx)}" x2="${f1(rx)}" y1="${f1(y1 - 6)}" y2="${f1(y2 + 6)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
+        const rx = R.x * z.k + z.x, railAt = eg.push('') - 1; let y1 = R.y1 * z.k + z.y, y2 = R.y2 * z.k + z.y;
+        const rail = () => (`<line x1="${f1(rx)}" x2="${f1(rx)}" y1="${f1(y1 - 6)}" y2="${f1(y2 + 6)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
         tapGroups(id, mine, e => (nodeRect(e.src).x + nodeRect(e.src).w <= rx ? 'l' : 'r')).forEach(g => {
           if (g.key) { // merged: a comb along the files' near edges, one tap from its middle to the rail
             const rs = g.edges.map(e => nodeRect(e.src)), left = g.side === 'l';
@@ -888,17 +948,18 @@ export function render(container, data, state) {
             return;
           }
           const e = g.edges[0], a = nodeRect(e.src), ay = mid(a).y, { emph } = edgeFocus(e);
-          const ax = a.x + a.w <= rx ? a.x + a.w : a.x; used.push(ay);
-          eg.push(`<path data-edge="${e.id}" d="M${f1(ax)} ${f1(ay)}H${f1(rx)}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(rx)}" cy="${f1(ay)}" r="3" style="fill:${c}"/>`);
+          const ax = a.x + a.w <= rx ? a.x + a.w : a.x, way = round(a, rx), jy = way ? way.meet : ay; if (!way) used.push(ay);
+          eg.push(`<path data-edge="${e.id}" d="${way ? bentPath(way.pts, 6) : `M${f1(ax)} ${f1(ay)}H${f1(rx)}`}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(rx)}" cy="${f1(jy)}" r="3" style="fill:${c}"/>`);
         });
         mine.forEach(e => {
           const b = nodeRect(e.dst), by = mid(b).y, bx = b.x >= rx ? b.x : b.x + b.w;
-          if (!exits.has(e.dst)) { exits.add(e.dst); eg.push(`<path d="M${f1(rx)} ${f1(by)}H${f1(bx)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/><circle cx="${f1(rx)}" cy="${f1(by)}" r="2.5" style="fill:${v('surface-canvas')};stroke:${c};stroke-width:1.25px"/>`); }
+          if (!exits.has(e.dst)) { exits.add(e.dst); const way = round(b, rx), jy = way ? way.meet : by; eg.push(`<path data-exit-of="${id}" d="${way ? bentPath(way.pts.reverse(), 6) : `M${f1(rx)} ${f1(by)}H${f1(bx)}`}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/><circle cx="${f1(rx)}" cy="${f1(jy)}" r="2.5" style="fill:${v('surface-canvas')};stroke:${c};stroke-width:1.25px"/>`); }
         });
+        y1 = Math.min(y1, ...far); y2 = Math.max(y2, ...far); eg[railAt] = rail();
         lg.push(`<g style="opacity:${decor * gOp}">${pill(rx, y2 + 20, `${el.label} · ${mine.length}`, { anchor: 'middle', stroke: c, ink: v('ink'), attr: `data-el="${id}" data-bus-count="${mine.length}" style="cursor:pointer"`, title: el.contract && el.contract.signature })}${on && el.contract ? pill(rx, y2 + 40, el.contract.signature, { anchor: 'middle', stroke: c, ink: v('ink'), fill: v('surface-node') }) : ''}</g>`);
       } else {
-        const ry = R.y * z.k + z.y, x1 = R.x1 * z.k + z.x, x2 = R.x2 * z.k + z.x;
-        eg.push(`<line x1="${f1(x1 - 6)}" x2="${f1(x2 + 6)}" y1="${f1(ry)}" y2="${f1(ry)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
+        const ry = R.y * z.k + z.y, railAt = eg.push('') - 1; let x1 = R.x1 * z.k + z.x, x2 = R.x2 * z.k + z.x;
+        const rail = () => (`<line x1="${f1(x1 - 6)}" x2="${f1(x2 + 6)}" y1="${f1(ry)}" y2="${f1(ry)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
         tapGroups(id, mine, e => (nodeRect(e.src).y + nodeRect(e.src).h < ry ? 'a' : 'b')).forEach(g => {
           if (g.key) {
             // Sources in a wrapping flow section sit in rows: a tick runs out of its file's side into the column gap and
@@ -907,24 +968,25 @@ export function render(container, data, state) {
             const all = homeRects(g.edges[0].src), ey = above ? Math.max(...all.map(r => r.y + r.h)) : Math.min(...all.map(r => r.y)), cy = ey + (above ? 6 + 5 * g.j : -6 - 5 * g.j);
             const gx = rs.map(r => r.x + r.w + Math.min(gap, 10)), x0 = Math.min(...gx), x1 = Math.max(...gx);
             const ya = Math.min(cy, ry), yb = Math.max(cy, ry), clear = x => !files().some(r => x > r.x && x < r.x + r.w && r.y < yb && r.y + r.h > ya);
-            const tx = freeAlong(used, [...new Set(gx)], x0, x1, clear);
+            const tx = freeAlong(used, [...new Set(gx)], x0, R.inside ? x0 : x1, clear); // inside: at the near end, clear of the bus's name at the far one
             eg.push(mergedTap(g, rs.map((r, i) => `M${f1(r.x + r.w)} ${f1(mid(r).y)}H${f1(gx[i])}V${f1(cy)}`), `M${f1(x0)} ${f1(cy)}H${f1(x1)}`, `M${f1(tx)} ${f1(cy)}V${f1(ry)}`, tx, ry, tx, cy + (above ? 12 : -12), 'middle'));
             return;
           }
           const e = g.edges[0], a = nodeRect(e.src), ax = mid(a).x, { emph } = edgeFocus(e);
-          const ay = a.y + a.h < ry ? a.y + a.h : a.y; used.push(ax);
-          eg.push(`<path data-edge="${e.id}" d="M${f1(ax)} ${f1(ay)}V${f1(ry)}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(ax)}" cy="${f1(ry)}" r="3" style="fill:${c}"/>`);
+          const ay = a.y + a.h < ry ? a.y + a.h : a.y, way = round(a, ry), jx = way ? way.meet : ax; if (!way) used.push(ax);
+          eg.push(`<path data-edge="${e.id}" d="${way ? bentPath(way.pts, 6) : `M${f1(ax)} ${f1(ay)}V${f1(ry)}`}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(jx)}" cy="${f1(ry)}" r="3" style="fill:${c}"/>`);
         });
         mine.forEach(e => {
           const b = nodeRect(e.dst);
           if (!exits.has(e.dst)) {
             exits.add(e.dst);
             const bx = mid(b).x;
-            if (b.y > ry) eg.push(`<path d="M${f1(bx)} ${f1(ry)}V${f1(b.y)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/>`);
+            if (b.y > ry) { const way = round(b, ry); eg.push(`<path data-exit-of="${id}" d="${way ? bentPath(way.pts.reverse(), 6) : `M${f1(bx)} ${f1(ry)}V${f1(b.y)}`}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/>`); }
             else { eg.push(`<path d="M${f1(b.x - 18)} ${f1(ry)}H${f1(b.x)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/><path d="M${f1(b.x + b.w + 18)} ${f1(ry)}H${f1(b.x + b.w)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/>`); }
           }
         });
-        lg.push(`<g style="opacity:${decor * gOp}">${pill(x1 - 6, ry - 14, `${el.label} · ${mine.length}`, { stroke: c, ink: v('ink'), attr: `data-el="${id}" data-bus-count="${mine.length}" style="cursor:pointer"`, title: el.contract && el.contract.signature })}${on && el.contract ? pill(x1 - 6, ry - 34, el.contract.signature, { stroke: c, ink: v('ink'), fill: v('surface-node') }) : ''}</g>`);
+        x1 = Math.min(x1, ...far); x2 = Math.max(x2, ...far); eg[railAt] = rail();
+        lg.push(`<g style="opacity:${decor * gOp}">${pill(R.inside ? insideLabel(id).x2 : x1 - 6, R.inside ? ry : ry - 14, `${el.label} · ${mine.length}`, { anchor: R.inside ? 'end' : 'start', stroke: c, ink: v('ink'), attr: `data-el="${id}" data-bus-count="${mine.length}" style="cursor:pointer"`, title: el.contract && el.contract.signature })}${on && el.contract ? pill(x1 - 6, ry - 34, el.contract.signature, { stroke: c, ink: v('ink'), fill: v('surface-node') }) : ''}</g>`);
       }
       eg.push('</g>');
     });
