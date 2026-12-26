@@ -11,6 +11,8 @@ export const L = {
   plateH: 56, twinGap: 18, stackSlack: 1.15,
   foldAt: 12, foldSlack: 2,                 // fold a section past foldAt rows, but only when that hides more than foldSlack files
   laneFoldAbove: 12, laneKeep: 5,           // the lane spec's foldAbove; an inline lane past it keeps this many steps at each end
+  boxAspect: 2,                             // a nested section, and the files in one, aim for this width:height: wide enough for a name
+  kidGap: 44,                               // between side-by-side subsections, room for a routed edge
   wrapAspect: 1.6,                          // with no band, top-level columns wrap into rows near this width:height
   looseKeep: 60,                            // the loose block shows this many files (most connected first) before folding the rest
   railGap: 170, portW: 250, portGap: 10,    // isolate: side rails of ports
@@ -46,14 +48,14 @@ function membersOf(data, state, sec) {
 const foldInfo = new WeakMap();
 function foldMeta(data) {
   let m = foldInfo.get(data); if (m) return m;
-  const pinned = new Set(), deg = {}, claims = {};
+  const pinned = new Set(), bused = new Set(), deg = {}, claims = {};
   const pin = (n, id) => { pinned.add(n); (claims[n] = claims[n] || new Set()).add(id); };
   data.order.forEach(id => { const el = data.elements[id];
     (el.steps || []).concat(el.node ? [el.node] : [], el.primitive === 'section' ? [] : el.members || [], el.cycle || []).forEach(n => pin(n, id));
     // Bus endpoints too: a bus edge landing on a fold row would leave its rail without an end.
-    (el.primitive === 'bus' ? el.edges : []).forEach(x => { const e = data.edgeById[x]; if (e) { pin(e.src, id); pin(e.dst, id); } }); });
+    (el.primitive === 'bus' ? el.edges : []).forEach(x => { const e = data.edgeById[x]; if (e) { pin(e.src, id); pin(e.dst, id); bused.add(e.src).add(e.dst); } }); });
   data.edges.forEach(e => { deg[e.src] = (deg[e.src] || 0) + 1; deg[e.dst] = (deg[e.dst] || 0) + 1; });
-  foldInfo.set(data, (m = { pinned, deg, claims }));
+  foldInfo.set(data, (m = { pinned, bused, deg, claims }));
   return m;
 }
 
@@ -119,12 +121,22 @@ function designLayout(data, state) {
         const h = free.filter(m => !keep.has(m));
         if (h.length > L.foldSlack) { hidden = h; rows = rows.filter(m => pinned.has(m) || keep.has(m)); }
       }
-      rows.forEach(m => { T.nodes[m] = { x: x + L.pad, y: cy, w: N.w, h: N.h }; cy += N.h + L.rowGap; });
+      // Files fill down, then across, in as many columns as bring the block nearest the screen's aspect (Q-050). A
+      // section holding a lane keeps one column: the lane's order reads downwards and its rail runs beside it. So does
+      // one a bus ends in (its taps and combs run beside the column, and would cross files in a grid), and a top-level
+      // section: those already share columns, and a short box there has no room for its diff tally or overview name.
+      const cells = rows.length + (hidden.length ? 1 : 0), pitch = N.h + L.rowGap;
+      const off = n => Math.abs(Math.log((n * (N.w + L.flowGap) - L.flowGap + 2 * L.pad) / (L.header + Math.ceil(cells / n) * pitch) / L.boxAspect));
+      let n = 1;
+      if (!lane && depth > 0 && !mem.some(m => FM.bused.has(m))) for (let k = 2; k <= cells; k++) if (off(k) < off(n)) n = k;
+      const per = Math.max(1, Math.ceil(cells / n)), used = Math.max(1, Math.ceil(cells / per));
+      const cell = i => ({ x: x + L.pad + Math.floor(i / per) * (N.w + L.flowGap), y: cy + (i % per) * pitch, w: N.w, h: N.h });
+      rows.forEach((m, i) => { T.nodes[m] = cell(i); });
       if (hidden.length) {
-        T.folds[sec] = { x: x + L.pad, y: cy, w: N.w, h: N.h, members: hidden };
+        T.folds[sec] = { ...cell(rows.length), members: hidden };
         hidden.forEach(m => { T.foldOf[m] = sec; });
-        cy += N.h + L.rowGap;
       }
+      if (cells) { cy += per * pitch; w = Math.max(w, used * (N.w + L.flowGap) - L.flowGap + 2 * L.pad); }
       if (lane) {
         const top = cy; cy += L.laneHead;
         // Past laneFoldAbove steps the middle folds into a '+N steps' row (lane spec; Julian, poll 2026-10-28): the
@@ -146,7 +158,7 @@ function designLayout(data, state) {
         cy += L.lanePoint - L.rowGap + 4;
         const lw = N.w + L.laneGutter + 6;
         T.lanes[lane.id] = { mode: 'inline', x: x + L.pad, y: top, w: lw, h: cy - top, section: sec };
-        w = lw + 2 * L.pad; cy += L.rowGap;
+        w = Math.max(w, lw + 2 * L.pad); cy += L.rowGap;
       }
       if (mem.length || lane) cy -= L.rowGap;
     }
@@ -169,17 +181,37 @@ function designLayout(data, state) {
       cy -= L.twinGap;
       w = Math.max(w, innerW + 2 * L.pad);
     }
-    kids.filter(k => !twins || !twins.members.includes(k)).forEach(k => {
-      cy += L.rowGap + 4;
-      const s = place(T, k, x + L.pad, cy, depth + 1);
-      cy += s.h; w = Math.max(w, s.w + 2 * L.pad);
-    });
+    // Subsections pack into side-by-side columns, each going to the shortest column so far, so reading order stays
+    // roughly top-left to bottom-right. The column count is the one that brings this section nearest the screen's
+    // aspect: one column made every nested section a sliver (Q-050; Julian, 2026-12-26: "I don't like how vertical
+    // everything is"). Sizes are measured first, so the choice depends only on the view and never on where it lands.
+    const rest = kids.filter(k => !twins || !twins.members.includes(k));
+    if (rest.length) {
+      const sizes = rest.map(k => ({ k, ...measure(k, depth + 1) })), gap = L.rowGap + 4, base = cy - y;
+      const pack = n => {
+        const cols = Array.from({ length: n }, () => ({ h: 0, w: 0, items: [] }));
+        sizes.forEach(s => { const c = cols.reduce((a, b) => (b.h < a.h ? b : a)); c.items.push(s); c.h += gap + s.h; c.w = Math.max(c.w, s.w); });
+        const pw = cols.reduce((a, c) => a + c.w, 0) + (n - 1) * L.kidGap;
+        const W = Math.max(w, pw + 2 * L.pad), H = base + Math.max(...cols.map(c => c.h)) + L.pad;
+        return { cols, pw, off: Math.abs(Math.log(W / H / L.boxAspect)) };
+      };
+      let best = pack(1);
+      for (let n = 2; n <= rest.length; n++) { const p = pack(n); if (p.off < best.off) best = p; }
+      let cx = x + L.pad;
+      best.cols.forEach(c => {
+        let ky = cy;
+        c.items.forEach(s => { ky += gap; place(T, s.k, cx, ky, depth + 1); ky += s.h; });
+        cx += c.w + L.kidGap;
+      });
+      cy += Math.max(...best.cols.map(c => c.h));
+      w = Math.max(w, best.pw + 2 * L.pad);
+    }
     const h = cy + L.pad - y;
     T.sections[sec] = { x, y, w, h, depth };
     return { w, h };
   }
   const scratch = () => ({ nodes: {}, proxy: {}, folds: {}, foldOf: {}, sections: {}, lanes: {}, plates: {} });
-  const measure = sec => place(scratch(), sec, 0, 0, 0);
+  const measure = (sec, depth = 0) => place(scratch(), sec, 0, 0, depth); // at its real depth: files grid only when nested
 
   // ---- levels and columns
   const tops = iso ? [iso] : data.sections.filter(s => !data.parentOf[s] && secHas(s));

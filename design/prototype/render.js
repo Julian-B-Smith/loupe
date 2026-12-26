@@ -1089,7 +1089,8 @@ export function render(container, data, state) {
     const nameOf = p => p.startsWith('fold:') ? `the folded row of ${(data.elements[p.slice(5).split('#')[0]] || {}).label || p.slice(5)}` : p === 'loose' ? 'files in no section'
       : p === 'lens-outside' ? 'outside the lens' : data.elements[p] ? data.elements[p].label
       : iso && iso.ports[p] ? `the ${iso.ports[p].side === 'in' ? 'input' : 'output'} port ${iso.ports[p].kind === 'section' ? (data.elements[iso.ports[p].sec] || {}).label || iso.ports[p].sec : iso.ports[p].kind === 'rest' ? 'of more files' : (nodeInfo(iso.ports[p].file) || {}).label || iso.ports[p].file}` : p;
-    const hits = b => [...placedPills, ...textBoxes, ...headerKeep].some(o => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h);
+    // A pixel of air above and below: a chip that only just cleared a nested name still touched its letters (Q-050).
+    const hits = b => [...placedPills, ...textBoxes, ...headerKeep].some(o => b.x < o.x + o.w && o.x < b.x + b.w && b.y - 1 < o.y + o.h && o.y < b.y + b.h + 1);
     map.diffTallies = {};
     proxies.forEach(p => {
       const at = rectOfProxy(p); if (!at) return;

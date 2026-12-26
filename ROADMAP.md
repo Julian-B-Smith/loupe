@@ -971,7 +971,11 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Acceptance criteria:** to be agreed with Julian.
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
-- **Status:** open (2026-12-26); criteria to be agreed with Julian.
+- **Status:** prototype on `p3/q050-wide-layout` (2026-12-26), for Julian to look at; criteria still to be agreed. Julian, on the
+  demo map: "I don't like how vertical everything is".
+- **Prototype:** subsections pack into side-by-side columns, and files in a nested section fill a grid, each aiming for twice as wide as
+  tall. Still one column: a section with a lane, one a bus ends in, and a top-level section with no subsections. Open: Factory
+  presets (50 files on one bus) keeps Legacy plugin tall and mostly empty, because the bus's lines would cross files in a grid.
 - **The fault.** A section's children stack in a single column, so on `horde-demo` the overview is a set of thin columns, the
   largest running off the pane, with more than half of the pane empty. Isolating a section does the same. The names can be read
   (Q-045); the shape of the project cannot. Q-045 left the layout out of scope.

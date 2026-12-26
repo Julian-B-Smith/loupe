@@ -540,5 +540,47 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   check('a declared block has no code to open: "a declared block, not a file"', codeTarget(E, { type: 'node', id: E.nodeIds[0] }).why === 'a declared block, not a file');
 }
 
+// Q-050: sections and files pack side by side, so nothing but the packing keeps them apart. Every nested section and every
+// file sits inside its section, and no two siblings touch. The first cut overlapped nested sections and every suite passed.
+{
+  const { readdirSync, existsSync } = await import('node:fs'), { layout: lay } = await import('../design/prototype/layout.js');
+  const { indexSnapshot: idx } = await import('../design/prototype/snapshot.js');
+  const root = 'design/prototype/snapshots/', dirs = [...readdirSync(root), ...readdirSync(root + 'stress').map((d) => 'stress/' + d)].filter((d) => existsSync(root + d + '/view.json'));
+  const rd = (d, f) => (existsSync(root + d + '/' + f) ? JSON.parse(readFileSync(root + d + '/' + f, 'utf8')) : null);
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const within = (a, b) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+  const faults = (P, data) => {
+    const boxes = {}, bad = []; let n = 0;
+    const put = (sec, id, r) => { if (r && P.sections[sec]) (boxes[sec] = boxes[sec] || []).push({ id, ...r }); };
+    Object.keys(P.sections).forEach((s) => put(data.parentOf[s], s, P.sections[s]));
+    Object.entries(P.nodes).forEach(([id, r]) => { if (data.home[id]) put(data.home[id], id, r); });
+    Object.entries(P.folds).forEach(([id, f]) => put(f.lane ? data.home[f.members[0]] : id, '+' + id, f));
+    for (const [sec, bs] of Object.entries(boxes)) bs.forEach((a, i) => {
+      n++; if (!within(a, P.sections[sec])) bad.push(`${a.id} leaves ${sec}`);
+      for (let j = i + 1; j < bs.length; j++) if (hit(a, bs[j])) bad.push(`${a.id} overlaps ${bs[j].id}`);
+    });
+    return { bad, n };
+  };
+  let n = 0, plant = null; const bad = [], slim = [];
+  for (const d of dirs) {
+    const graph = rd(d, 'graph.json'), view = rd(d, 'view.json'); if (!graph || !graph.nodes) continue;
+    const data = idx({ graph, view, overlay: rd(d, 'overlay.json'), stages: null, diff: null, hashes: {} });
+    const every = data.sections.filter((s) => (data.children[s] || []).length);
+    const bused = new Set(data.order.filter((id) => data.elements[id].primitive === 'bus').flatMap((id) => data.elements[id].edges).flatMap((e) => (data.edgeById[e] ? [data.edgeById[e].src, data.edgeById[e].dst] : [])));
+    for (const st of [{}, { unfolded: data.sections }, { collapsed: data.sections.filter((s) => data.parentOf[s]) }, ...every.map((isolate) => ({ isolate }))]) {
+      const P = lay(data, { view: 'design', settings: {}, ...st }), f = faults(P, data);
+      n += f.n; f.bad.slice(0, 3).forEach((b) => bad.push(`${d} ${JSON.stringify(st).slice(0, 40)}: ${b}`));
+      if (d === 'horde-demo' && !Object.keys(st).length) {
+        every.filter((s) => !data.parentOf[s]).forEach((s) => { const r = P.sections[s]; if (r.w < r.h && !data.descendants(s).some((x) => data.elements[x].members.some((m) => bused.has(m)))) slim.push(s); });
+        const k = every.find((s) => data.children[s].length > 1), [a, b] = data.children[k];
+        P.sections[b] = { ...P.sections[a] }; plant = faults(P, data).bad.length;
+      }
+    }
+  }
+  check(`Q-050: nested sections and files stay inside their section and never overlap (${n} boxes)${bad.slice(0, 4).map((b) => ' — ' + b).join('')}`, n > 5000 && !bad.length);
+  check('Q-050: plant caught: one nested section put on top of its sibling', plant > 0);
+  check(`Q-050: on horde-demo no top-level section with subsections is taller than wide, save where a bus keeps its files in one column${slim.map((s) => ' — ' + s).join('')}`, plant !== null && !slim.length);
+}
+
 console.log(failed ? `${failed} failed` : 'all render cases behave');
 process.exit(failed ? 1 : 0);
