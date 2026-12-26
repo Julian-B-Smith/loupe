@@ -8,3 +8,4 @@ Read in full each session; pull only matching LIBRARY entries.
 - [L0004](LIBRARY.md#L0004) agent-orchestration — a citation that lands on the cited line is not a claim that is true
 - [L0005](LIBRARY.md#L0005) visual-grammar-rendering — a geometry check that finds nothing to compare passes; assert the count
 - [L0006](LIBRARY.md#L0006) visual-grammar-rendering — the stub's text estimate is narrower than the browser; measure at 7.2
+- [L0007](LIBRARY.md#L0007) agent-orchestration — an agent's links hold up better than its sentences; critic before brief

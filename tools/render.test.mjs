@@ -489,7 +489,7 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   const t = mkdtempSync(join(tmpdir(), 'loupe-pages-')), bad = [];
   let n = 0;
   try {
-    for (const page of ['design/prototype/index.html', 'viewer/index.html', 'docs/plan-map.html', 'prototype/index.html']) {
+    for (const page of ['design/prototype/index.html', 'viewer/index.html', 'docs/plan-map.html', 'docs/horde-demo.html', 'prototype/index.html']) {
       let html; try { html = readFileSync(page, 'utf8'); } catch { continue; }
       for (const m of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
         if (/\ssrc=/.test(m[1] || '') || !m[2].trim()) continue;

@@ -920,7 +920,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   4. The other reasons' chips and titles are unchanged. Critic review with screenshots; `./verify full` exit 0.
 
 ### Q-045 — Nested section labels overlap on the overview (from Q-044)
-- **Status:** built 2026-12-24, awaiting merge (trace: traces/2026-12-24-q045-overview-names.md). `horde-crawl` has no
+- **Status:** done 2026-12-26 (PR #69; trace: traces/2026-12-24-q045-overview-names.md). `horde-crawl` has no
   sections, so criterion 4 compares no name there; `horde-sample` was added in its place.
 - **The fault (2026-11-11).** On `horde-structure`, the first nested view of a real repo, the default frame draws each
   top-level section as a tall column whose rotated label overlaps its first child's ("LHYPERSAW plug", "hh2/: compo… er
@@ -941,13 +941,18 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Out of scope:** the section layout itself (columns that leave more than half the pane empty).
 
 ### Q-048 — A full run on HORDE, as a demo (Julian, 2026-12-24)
-- **Status:** criteria proposed 2026-12-24, not agreed. Julian: "When can we try a full run, where you field a dialogue with
+- **Status:** built 2026-12-26 at horde e013f9ba, awaiting merge and Julian's answer to q4 (trace:
+  traces/2026-12-26-q048-horde-demo.md; walkthrough: docs/horde-demo.html). P3's Layer-E clause is measured: the fresh session
+  proposed the legacy / horde 2 split unprompted. One run, and HORDE's README.md:15 states it in bold, so it is weak evidence.
+- **Open for Julian (q4):** one Checks section, as drawn, or checks under the product they test, as Julian chose in November?
+  HORDE's view: by product, with a small section for the checks that guard the repository.
+- Julian: "When can we try a full run, where you field a dialogue with
   the horde chief to demo the whole process?"
 - **What can run today:** Crawl, Structure and Dialogue. Audit, Explain and the re-run diff are not built (P4 to P6); the
   viewer shows them with sample data only, and the demo says so instead of showing samples as HORDE's.
 - **Ready:** HORDE's config is merged (its PR 1604, 2026-12-24). It does not wait for HORDE to remove `h2/`: the demo is
   its own snapshot, so `horde-crawl` and its gates stay where Q-046 leaves them.
-- **Acceptance criteria (proposed):**
+- **Acceptance criteria (agreed 2026-12-26, "approved, start the HORDE demo"):**
   1. **Crawl:** HORDE's main at a named commit, with HORDE's own config, into a new snapshot `horde-demo`; its gate report is
      committed beside it, red gates included and explained, as for `horde-structure`.
   2. **Structure:** a fresh-context session composes the view, told only the skill's instructions, not ROADMAP or earlier
@@ -964,6 +969,12 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Status:** open (2026-12-24). `horde-sample` opens at structure zoom just above the overview limit, where a header band
   is under 15 px high, so no section on it shows a name. Q-045 covers the overview only.
 - **Acceptance criteria:** to be agreed with Julian.
+
+### Q-050 — The layout stacks nested sections in one column (from Q-048)
+- **Status:** open (2026-12-26); criteria to be agreed with Julian.
+- **The fault.** A section's children stack in a single column, so on `horde-demo` the overview is a set of thin columns, the
+  largest running off the pane, with more than half of the pane empty. Isolating a section does the same. The names can be read
+  (Q-045); the shape of the project cannot. Q-045 left the layout out of scope.
 
 ### Q-041 — Draw the gaps in HORDE's declaration (dropped)
 - **Status:** dropped 2026-11-03. Julian, through HORDE's session: "No Loupe gaps for now, tell them it reads right"
