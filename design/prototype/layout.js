@@ -133,7 +133,7 @@ function designLayout(data, state) {
       const cells = rows.length + (hidden.length ? 1 : 0), pitch = N.h + L.rowGap;
       const off = n => Math.abs(Math.log((n * (N.w + L.flowGap) - L.flowGap + 2 * L.pad) / (L.header + Math.ceil(cells / n) * pitch) / L.boxAspect));
       let n = 1;
-      const own = FM.busIn[sec];
+      const bus = FM.busIn[sec], own = bus && mem.includes(bus.dst) ? bus : null; // a hub moved to the centre, or a file outside the lens, is not here to feed
       if (!lane && depth > 0 && (own || !mem.some(m => FM.bused.has(m)))) for (let k = 2; k <= cells; k++) if (off(k) < off(n)) n = k;
       const per = Math.max(1, Math.ceil(cells / n)), used = Math.max(1, Math.ceil(cells / per));
       // Its own bus runs in a strip between the name and the files, and the file it feeds sits first, right under it.
@@ -398,6 +398,15 @@ function designLayout(data, state) {
   const levelOfNode = id => P.levelOf[data.home[id]] ?? P.levelOf[id];
   const colOfNode = id => P.colOf[data.home[id]];
   const gutterUse = {};
+  // A rail keeps clear of every file and stand-in it passes, not only of its own level's columns: rows of sections do not
+  // line up, and folding one moves the rest. The nearest clear place to where it was wanted, 9 px from any other rail.
+  const inWay = [...Object.values(P.nodes), ...Object.values(P.folds), ...Object.values(P.plates), ...Object.values(P.sections).filter(s => s.collapsed)];
+  const clearRail = (o, want, lo, hi, skip) => {
+    const [p, s, q, t] = o === 'v' ? ['x', 'w', 'y', 'h'] : ['y', 'h', 'x', 'w'], near = inWay.filter(r => r !== skip && r[q] < hi + 6 && r[q] + r[t] > lo - 6);
+    const others = Object.values(P.rails).filter(r => r.o === o && !(o === 'v' ? r.y1 > hi || r.y2 < lo : r.x1 > hi || r.x2 < lo)).map(r => (o === 'v' ? r.x : r.y));
+    const ok = at => !near.some(r => at > r[p] - 5 && at < r[p] + r[s] + 5) && !others.some(x => Math.abs(x - at) < 9);
+    return [want, ...near.flatMap(r => [r[p] - 7, r[p] - 22, r[p] + r[s] + 7, r[p] + r[s] + 22]), ...others.flatMap(x => [x - 9, x + 9])].filter(ok).sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b)[0] ?? want;
+  };
   (data.byPrimitive.bus || []).map(els).forEach(bus => {
     const es = bus.edges.map(id => data.edgeById[id]).filter(e => e && rectOf(e.src) && rectOf(e.dst));
     if (!es.length) return;
@@ -412,7 +421,7 @@ function designLayout(data, state) {
       const hubR = P.nodes[dst];
       const ry = centered.has(dst) ? hubR.y + hubR.h / 2 : (prev.y + prev.h + lv.y) / 2;
       const xs = es.map(e => mid(rectOf(e.src)).x).concat(mid(rectOf(dst)).x);
-      P.rails[bus.id] = { o: 'h', y: ry, x1: Math.min(...xs), x2: Math.max(...xs) };
+      P.rails[bus.id] = { o: 'h', y: clearRail('h', ry, Math.min(...xs), Math.max(...xs), hubR), x1: Math.min(...xs), x2: Math.max(...xs) };
     } else {
       const lvIdx = srcLv[0], lv = P.levels[lvIdx];
       if (!lv) return;
@@ -426,7 +435,7 @@ function designLayout(data, state) {
       const key = lvIdx + ':' + c, k = gutterUse[key] = (gutterUse[key] || 0) + 1;
       const x = gx + [0, 9, -9, 18, -18][k - 1];
       const ys = es.flatMap(e => [mid(rectOf(e.src)).y, mid(rectOf(e.dst)).y]);
-      P.rails[bus.id] = { o: 'v', x, y1: Math.min(...ys), y2: Math.max(...ys) };
+      P.rails[bus.id] = { o: 'v', x: clearRail('v', x, Math.min(...ys), Math.max(...ys)), y1: Math.min(...ys), y2: Math.max(...ys) };
     }
   });
 

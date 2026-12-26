@@ -639,5 +639,82 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   check(`Q-050: the preset bus's name covers no count${over.map((b) => ' — ' + b).join('')}`, !over.length);
 }
 
+// Q-050, after its critic: the shared bars must keep off files too, and in the states one click makes. Rails, merged taps
+// and collector bars are read with the lines; sections are folded, unfolded and collapsed one at a time (every fifth, to
+// keep this under half a minute; the critic's full sweep of 158 states is in the trace). A line must also stay in sight:
+// one hidden under a later line for most of its length is an edge no one can see, though the meter counts it.
+{
+  const { existsSync } = await import('node:fs'), { pathSegs, segIn } = await import('./path-segs.mjs'), { indexSnapshot: idx } = await import('../design/prototype/snapshot.js'), { conserve: meter } = await import('../design/prototype/standins.js');
+  const root = 'design/prototype/snapshots/horde-demo/', rd = (f) => (existsSync(root + f) ? JSON.parse(readFileSync(root + f, 'utf8')) : null);
+  const data = idx({ graph: rd('graph.json'), view: rd('view.json'), overlay: rd('overlay.json'), stages: null, diff: null, hashes: {} });
+  const S = (r, z) => ({ x: r.x * z.k + z.x, y: r.y * z.k + z.y, w: r.w * z.k, h: r.h * z.k });
+  const drawn = (html) => {
+    const out = [...html.matchAll(/<path data-(edge|bundle|exit-of)="([^"]*)"([^>]*?) d="([^"]*)"([^>]*)>/g)].map((m) => ({ t: m[1], id: m[2], ds: [m[4]], look: ((m[3] + m[5]).match(/stroke:[^;"]*|stroke-dasharray:[^;"]*/g) || []).join() }));
+    html.split('<g data-holds="m:').slice(1).forEach((g) => out.push({ t: 'tap', id: g.split('"')[0], ds: [...g.split('<circle')[0].matchAll(/ d="([^"]*)"/g)].map((m) => m[1]) }));
+    html.split('<g data-holds="c:').slice(1).forEach((g) => { const l = /<line x1="([^"]*)" x2="([^"]*)" y1="([^"]*)" y2="([^"]*)"/.exec(g); out.push({ t: 'bar', id: g.split('"')[0], ds: [`M${l[1]} ${l[3]}L${l[2]} ${l[4]}`] }); });
+    return out;
+  };
+  const through = (lines, map) => {
+    const D = map.layout, z = map.zoom, bad = [];
+    const solid = [...Object.entries(D.nodes), ...Object.entries(D.folds), ...Object.entries(D.plates), ...Object.entries(D.sections).filter(([, s]) => s.collapsed)].map(([id, r]) => ({ id, ...S(r, z) }));
+    const all = [...lines, ...Object.entries(D.rails).map(([id, R]) => { const a = S({ x: R.o === 'v' ? R.x : R.x1, y: R.o === 'v' ? R.y1 : R.y, w: R.o === 'v' ? 0 : R.x2 - R.x1, h: R.o === 'v' ? R.y2 - R.y1 : 0 }, z); return { t: 'rail', id, ds: [`M${a.x} ${a.y}L${a.x + a.w} ${a.y + a.h}`] }; })];
+    all.forEach((l) => {
+      const segs = l.ds.flatMap(pathSegs), xs = segs.flatMap((s) => [s[0], s[2]]), ys = segs.flatMap((s) => [s[1], s[3]]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const f = solid.find((r) => r.x < x1 + 1 && r.x + r.w > x0 - 1 && r.y < y1 + 1 && r.y + r.h > y0 - 1 && segs.some((s) => segIn(s, r))); if (f) bad.push(`${l.t} ${l.id} through ${f.id}`);
+    });
+    return { n: all.length, bad };
+  };
+  // Lines hidden for more than half their length by lines drawn later: straight runs at the same place, to 0.1 px.
+  const hidden = (lines) => {
+    const by = new Map(), L = lines.filter((l) => l.t === 'edge' || l.t === 'bundle'), runs = L.map((l, i) => l.ds.flatMap(pathSegs).map(([x0, y0, x1, y1]) => {
+      const v = Math.abs(x0 - x1) < 0.01, h = Math.abs(y0 - y1) < 0.01, s = { i, len: Math.hypot(x1 - x0, y1 - y0) }; if (v === h) return s;
+      Object.assign(s, { key: (v ? 'v' : 'h') + Math.round((v ? x0 : y0) * 10), lo: v ? Math.min(y0, y1) : Math.min(x0, x1), hi: v ? Math.max(y0, y1) : Math.max(x0, x1) }); (by.get(s.key) || by.set(s.key, []).get(s.key)).push(s); return s;
+    }));
+    return L.filter((l, i) => {
+      let len = 0, under = 0;
+      runs[i].forEach((s) => { len += s.len; if (!s.key) return; let end = -Infinity; by.get(s.key).filter((q) => q.i > i && q.hi > s.lo && q.lo < s.hi).map((q) => [Math.max(q.lo, s.lo), Math.min(q.hi, s.hi)]).sort((a, b) => a[0] - b[0]).forEach(([p, q]) => { if (q > end) { under += q - Math.max(p, end); end = q; } }); });
+      return len > 100 && under / len > 0.5;
+    }).length;
+  };
+  const cases = data.sections.filter((_, i) => i % 5 === 0).flatMap((s, i) => [i % 2 ? { unfolded: [s], k: 1 } : { collapsed: [s], k: 0.7 }]);
+  cases.push({ unfolded: ['sec:chk-cores'], k: 1 }, ...[0.33, 0.36, 0.39, 0.6, 1].map((k) => ({ k })), { isolate: 'sec:checks', collapsed: data.sections.filter((s, i) => data.parentOf[s] && i % 2), k: 0.8 });
+  let n = 0, planted = 0; const bad = [], broken = [], buried = [];
+  for (const { k, ...c } of cases) {
+    const st = { view: 'design', stage: 2, settings: {}, zoom: { k, x: 0, y: 0 }, ...c }, map = render(container, data, st), lines = drawn(svg.innerHTML), r = through(lines, map), name = JSON.stringify({ ...c, k }).slice(0, 60);
+    n += r.n; r.bad.slice(0, 2).forEach((b) => bad.push(`${name}: ${b}`)); if (meter(data, st, map).status !== 'balanced') broken.push(name);
+    if (!Object.keys(c).length && k >= 0.6) {
+      const h = hidden(lines), all = lines.filter((l) => l.t === 'edge' || l.t === 'bundle'); buried.push([h, all.length]);
+      if (k === 1) { planted = hidden([...lines, ...all.slice(0, 50).map((l) => ({ ...l }))]) - h; const R = Object.values(map.layout.rails).find((q) => q.o === 'v'); map.layout.nodes.plant = { x: R.x - 9, y: (R.y1 + R.y2) / 2, w: 18, h: 20 }; if (!through(lines, map).bad.some((b) => b.startsWith('rail'))) planted = -1; delete map.layout.nodes.plant; }
+    }
+  }
+  check(`Q-050: no line, rail, tap or collector bar runs through a file, fold row or closed box, folded, unfolded, collapsed or zoomed out (${n} in ${cases.length} states)${bad.slice(0, 4).map((b) => ' — ' + b).join('')}`, n > 20000 && !bad.length);
+  check(`Q-050: every edge accounted for in those states${broken.slice(0, 3).map((b) => ' — ' + b).join('')}`, !broken.length);
+  check(`Q-050: fewer than 1 line in 100 is mostly hidden under others on the whole of HORDE (${buried.map((b) => b.join(' of ')).join(', ')})`, buried.length === 2 && buried.every(([h, all]) => all > 1500 && h < all / 100));
+  check(`Q-050: plants caught: 50 lines drawn over, and a file put on a rail (${planted})`, planted > 20);
+
+  // A merged tap's count stays readable: no ×N pill on it (critic H4: a ×2 covered the presets' 45).
+  const R = '<rect x="([\\d.-]+)" y="([\\d.-]+)" width="([\\d.]+)" height="([\\d.]+)"', box = (m) => ({ x: +m[0], y: +m[1], w: +m[2], h: +m[3] }), hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  let counts = 0, pills = 0; const over = [];
+  for (const [isolate, zoom] of [['sec:legacy', { auto: true }], ['sec:legacy', { k: 0.45, x: 0, y: 0 }], ['sec:legacy', { k: 0.7, x: 0, y: 0 }], [null, { k: 0.6, x: 0, y: 0 }]]) {
+    render(container, data, { view: 'design', stage: 2, settings: {}, zoom, isolate }); const h = svg.innerHTML;
+    const taps = [...h.matchAll(new RegExp(`data-taps="(\\d+)"[^>]*/><g >(?:<title>[^<]*</title>)?${R}`, 'g'))], ps = [...h.matchAll(new RegExp(`<g data-bundle="([^"]*)" data-count="\\d+"[^>]*><g >(?:<title>[^<]*</title>)?${R}`, 'g'))];
+    counts += taps.length; pills += ps.length; taps.forEach((t) => ps.forEach((p) => { if (hit(box(t.slice(2)), box(p.slice(2)))) over.push(`${t[1]} under ${p[1]}`); }));
+  }
+  check(`Q-050: no ×N pill covers a merged tap's count (${counts} counts, ${pills} pills)${over.slice(0, 3).map((b) => ' — ' + b).join('')}`, counts >= 9 && pills > 100 && !over.length);
+
+  // A bus's target that is not among its section's files (a hub drawn in the centre, or a file outside the lens) gets no
+  // place there: it left an empty cell, arrows at nothing, and pushed a file out of the section (critic H2).
+  const mk = (hub, prov) => {
+    const nodes = [], edges = [], N = (p) => { nodes.push({ id: 'file:' + p, kind: 'file', path: p }); return 'file:' + p; }, dst = N('src/gen/bank.cpp'), src = Array.from({ length: 24 }, (_, i) => N(`presets/p${i}.h`)), main = N('src/a.cpp');
+    const E = (s, d, p) => { const id = 'e:' + edges.length; edges.push({ id, src: s, dst: d, kind: 'include', provenance: p, evidence: [] }); return id; }, bus = src.map((s) => E(s, dst, prov)); src.forEach((s) => E(main, s, 'static'));
+    const elements = [{ id: 'sec:top', primitive: 'section', label: 'Top', members: [main] }, { id: 'sec:in', primitive: 'section', label: 'Presets', parent: 'sec:top', members: [...src, dst] }, { id: 'bus:x', primitive: 'bus', label: 'Presets bus', edges: bus, contract: { dst, signature: 'sig' } }];
+    if (hub) elements.push({ id: 'hub:d', primitive: 'hub', node: dst, label: 'hub', claim: '' }, { id: 'band:b', primitive: 'band', label: 'b', claim: '', levels: [{ label: 'L1', members: ['sec:top'] }] });
+    return idx({ graph: { nodes, edges }, view: { elements, settings: {} }, overlay: null, stages: null, diff: null, hashes: {} });
+  };
+  const strays = (d, st) => { const D = render(container, d, { view: 'design', stage: 2, settings: {}, zoom: { k: 1, x: 0, y: 0 }, ...st }).layout, s = D.sections['sec:in']; return { strip: !!(D.rails['bus:x'] && D.rails['bus:x'].inside), out: Object.entries(D.nodes).filter(([i, r]) => /presets/.test(i) && (r.x + r.w > s.x + s.w || r.y + r.h > s.y + s.h)).length }; };
+  const plain = strays(mk(false, 'static'), {}), centred = strays(mk(true, 'static'), { settings: { hubPlacement: 'center' } }), lens = strays(mk(false, 'runtime'), { lens: 'operational' });
+  check(`Q-050: a bus runs inside a section only when its target is drawn there (${JSON.stringify({ plain, centred, lens })})`, plain.strip && !centred.strip && !lens.strip && !plain.out && !centred.out && !lens.out);
+}
+
 console.log(failed ? `${failed} failed` : 'all render cases behave');
 process.exit(failed ? 1 : 0);
