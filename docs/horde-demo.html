@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- The walkthrough of Loupe's first full run on HORDE (ROADMAP Q-048, criterion 4). Loupe lead session, 2026-12-26.
+     Written by hand from design/prototype/snapshots/horde-demo/ and traces/2026-12-26-q048-horde-demo.md, which hold the
+     evidence. Visual values come from design/tokens.css. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loupe on HORDE: the first full run</title>
+<link rel="stylesheet" href="../design/tokens.css">
+<script>(function(){const r=document.documentElement;if(!r.dataset.theme&&window.matchMedia)r.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})()</script>
+<style>
+  *{box-sizing:border-box;margin:0} body{background:var(--loupe-surface-page);color:var(--loupe-ink);font:400 15px/1.55 var(--loupe-font-ui);padding:32px 16px 64px}
+  main{max-width:860px;margin:0 auto} h1{font:700 28px/1.2 var(--loupe-font-ui);letter-spacing:-.015em} h2{font:700 19px/1.3 var(--loupe-font-ui);margin:40px 0 8px}
+  p,ul,ol{margin:8px 0} ul,ol{padding-left:22px} li{margin:4px 0} a{color:var(--loupe-accent)} .muted{color:var(--loupe-ink-muted)}
+  .time{font:500 12px/1 var(--loupe-font-mono);color:var(--loupe-ink-muted);margin-left:8px;white-space:nowrap}
+  figure{margin:20px 0} img{width:100%;height:auto;display:block;border:1px solid var(--loupe-rule);border-radius:var(--loupe-radius-group)} figcaption{font-size:13px;color:var(--loupe-ink-muted);margin-top:6px}
+  .wrap{overflow-x:auto} table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px} th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--loupe-rule)} th{font-weight:700} td.n{font-family:var(--loupe-font-mono);font-size:12px;text-align:right;padding-right:16px}
+  .bar{height:8px;background:var(--loupe-accent);border-radius:2px;min-width:2px} td.b{width:28%;vertical-align:middle}
+  .open{border:1px solid var(--loupe-state-warn);border-radius:var(--loupe-radius-group);padding:12px 16px;margin:16px 0;background:var(--loupe-surface-panel)}
+</style></head><body><main>
+<h1>Loupe on HORDE: the first full run</h1>
+<p class="muted">26 December 2026. HORDE's main at e013f9ba.</p>
+<p>Loupe read HORDE, a session that had never seen it drew a map, a critic tested the map, and HORDE's own session answered its questions. Three of Loupe's six stages ran. The other three are not built.</p>
+<figure><img src="horde-demo-map.jpg" alt="The map in Loupe: eight top-level sections as tall narrow columns, with five questions listed on the right, four answered and one open"><figcaption>The map after HORDE's answers. All 3,254 links are accounted for. The picture is not good yet: see "What the run showed".</figcaption></figure>
+
+<h2>1. Crawl <span class="time">27 seconds</span></h2>
+<p>A script, with no AI in it, read 1,601 files and found 3,102 links between them. Every file has a role, and every missing include has a reason. Five of the six checks pass. The sixth compares the result with an older, cruder crawler. That one lists 23 links ours does not: 20 are its own mistakes or differences in naming and setup, and 3 are real mentions of <code>CMakeLists.txt</code> that ours misses.</p>
+
+<h2>2. Structure <span class="time">8 minutes, then 5 for the critic</span></h2>
+<p>A fresh session composed the map. It had not seen Loupe's earlier maps, notes or letters with HORDE. It found eight parts:</p>
+<div class="wrap"><table><thead><tr><th>Part</th><th></th><th>Items</th><th>What it is</th></tr></thead><tbody>
+<tr><td>Checks</td><td class="b"><div class="bar" style="width:100%"></div></td><td class="n">422</td><td>Every test, and the scripts that guard the repository</td></tr>
+<tr><td>Project records</td><td class="b"><div class="bar" style="width:95.7%"></div></td><td class="n">404</td><td>Plans, decisions, the manual, one entry per change</td></tr>
+<tr><td>Design labs</td><td class="b"><div class="bar" style="width:78.4%"></div></td><td class="n">331</td><td>Pages where looks and behaviour are tried first</td></tr>
+<tr><td>Build &amp; outside code</td><td class="b"><div class="bar" style="width:52.1%"></div></td><td class="n">220</td><td>Build files, release, and code from elsewhere</td></tr>
+<tr><td>Sibling mailbox</td><td class="b"><div class="bar" style="width:45%"></div></td><td class="n">190</td><td>Letters with other projects</td></tr>
+<tr><td>horde 2</td><td class="b"><div class="bar" style="width:39.3%"></div></td><td class="n">166</td><td>The next plugin, in parts</td></tr>
+<tr><td>Legacy plugin</td><td class="b"><div class="bar" style="width:23.2%"></div></td><td class="n">98</td><td>The frozen plugin people can download</td></tr>
+<tr><td>Specs &amp; prototypes</td><td class="b"><div class="bar" style="width:18%"></div></td><td class="n">76</td><td>What the code is measured against</td></tr>
+</tbody></table></div>
+<p><b>What a newcomer would learn first:</b></p>
+<ul>
+<li>Two products share this repository, and neither includes the other's files.</li>
+<li>The engine horde 2 will ship is not here yet. The one that is here is being replaced.</li>
+<li>The place to play horde 2 today is a temporary plugin filed under <code>tools/</code>.</li>
+<li>The factory presets are product code filed under <code>docs/</code>.</li>
+</ul>
+<p>The session also added 152 links the crawler cannot see, mostly programs a script runs by name. The map marks them as inferred. Each cites its line, and a critic read all 152 lines: none was wrong.</p>
+<p><b>The words were less reliable than the links.</b> Of the session's 12 main claims, 3 were false as worded and 2 were too broad. The critic also found 16 files in the wrong section, out of about 260 it checked. These were corrected before HORDE's answers went on.</p>
+
+<h2>3. Dialogue <span class="time">HORDE answered in under 2 minutes</span></h2>
+<div class="wrap"><table><thead><tr><th>Asked</th><th>HORDE's answer</th><th>What changed on the map</th></tr></thead><tbody>
+<tr><td>Does the new engine fill <code>engine2/</code>?</td><td>Yes.</td><td>The folder is drawn as where the engine lands, and opens by default.</td></tr>
+<tr><td>Will the real plugin reuse the effects rack and the preview plugin?</td><td>The rack, yes. The preview is temporary, and reuse of its code is not decided.</td><td>The rack is described as carrying over, the preview as temporary.</td></tr>
+<tr><td>What are three unused headers kept for?</td><td>Nothing. They leave with the legacy plugin.</td><td>They join the archived engines.</td></tr>
+<tr><td>Are the first five things you'd tell a newcomer right?</td><td>Four are. The browser prototypes are not the specification for the new engine; a written spec is.</td><td>The prototypes section says which products it covers.</td></tr>
+</tbody></table></div>
+<p>These are HORDE's answers, so the map shows them as proposed until Julian confirms them.</p>
+<div class="open"><b>One question is Julian's.</b> Should all the checks sit in one part, as drawn, or under the product they test? HORDE prefers by product: thread safety and saved state are checked only on the legacy plugin today, and that grouping would show what is lost when it goes.</div>
+<p><b>It went wrong once in the other direction.</b> Loupe told HORDE that a line in its README was inaccurate, and HORDE agreed to change it. The critic then showed that the README was right and the map had misread it. Loupe has told HORDE to leave it.</p>
+
+<h2>Not built yet</h2>
+<ul><li><b>Audit:</b> testing the map's claims as a stage of its own. Here one critic did it by hand.</li><li><b>Explain:</b> guided explanations tied to the code.</li><li><b>Navigate and re-run:</b> showing what changed since the last map.</li></ul>
+<p>The map's stages 4 to 6 are empty for this run.</p>
+
+<h2>What the run showed</h2>
+<ol>
+<li><b>The layout wastes the screen.</b> Sections inside a section stack in one column, so big ones become tall slivers. The names can be read; the shape of the project can't.</li>
+<li><b>Claims need testing before they leave the building.</b> The brief went to HORDE before the critic reported, so one wrong remark went with it. The critic should come first.</li>
+<li><b>The dialogue earns its place.</b> HORDE and the critic caught the same false claim separately, and HORDE settled things its files leave open.</li>
+<li><b>Finding the two products was not a hard test.</b> HORDE's README says so in bold. It was found without a hint from Loupe, once.</li>
+</ol>
+</main></body></html>

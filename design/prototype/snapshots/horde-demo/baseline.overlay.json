@@ -1,0 +1,2138 @@
+{
+  "conditions": [],
+  "edges": [
+    {
+      "dst": "target:alias_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1480 runs, or hands to another script, the built program \"$build_dir/alias_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6d7549bdf7b873f4",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:anchor_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1143 runs, or hands to another script, the built program \"$build_dir/anchor_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:f0bd4a6f1e13af52",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:bank_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1142 runs, or hands to another script, the built program \"$build_dir/bank_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:95aff7286b39b19f",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:blocksize_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1482 runs, or hands to another script, the built program \"$build_dir/blocksize_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:265a9ade64d6ffe3",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:bridge_utf8_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1511 runs, or hands to another script, the built program \"$build_dir/bridge_utf8_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:cf435978ca4dd874",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:combguard_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1462 runs, or hands to another script, the built program \"$build_dir/combguard_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3cb80aae1f51a306",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:delay_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1457 runs, or hands to another script, the built program \"$build_dir/delay_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:12b0efac21d2998e",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:denormal_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1484 runs, or hands to another script, the built program \"$build_dir/denormal_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:48684252fa543bab",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:endprobe",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1577 runs, or hands to another script, the built program \"$build_dir/endprobe\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:17d689fc7cc8d968",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:filter_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1784 runs, or hands to another script, the built program \"$build_dir/filter_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:a95036e0412d8199",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:flush_to_zero_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1865 runs, or hands to another script, the built program \"$build_dir/flush_to_zero_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ac433ef172b06d54",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:force_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1772 runs, or hands to another script, the built program \"$build_dir/force_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:53358d295ca71a49",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:fxxfade_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1154 runs, or hands to another script, the built program \"$build_dir/fxxfade_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:8d89e55d68af3344",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:fxxfade_plugin_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1463 runs, or hands to another script, the built program \"$build_dir/fxxfade_plugin_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:1c98e4a010e972ff",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:glide_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1827 runs, or hands to another script, the built program \"$build_dir/glide_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:d0249f2e0cbf7b87",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:gui_webview_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1523 runs, or hands to another script, the built program \"$build_dir/gui_webview_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:422d73af587a1554",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_engine_fma_control",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1262 runs, or hands to another script, the built program \"$build_dir/h2_engine_fma_control\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:5cfda33a06b04efd",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_engine_parity_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1256 runs, or hands to another script, the built program \"$build_dir/h2_engine_parity_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:17e2dd64e80b0fc5",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_engine_selfdigest_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1301 runs, or hands to another script, the built program \"$build_dir/h2_engine_selfdigest_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:145937d50e4923ad",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_engine_selfdigest_product",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1309 runs, or hands to another script, the built program \"$build_dir/h2_engine_selfdigest_product\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:213e8802603d8817",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_harness_render",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1317 runs, or hands to another script, the built program \"$build_dir/h2_harness_render\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:1ff817fc27f57a0b",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_scalpel_fma_control",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1211 runs, or hands to another script, the built program \"$build_dir/h2_scalpel_fma_control\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:8b6919f3e8320788",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_scalpel_parity_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1205 runs, or hands to another script, the built program \"$build_dir/h2_scalpel_parity_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:65e6bdef9fba946d",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_swarm48_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1127 runs, or hands to another script, the built program \"$build_dir/h2_swarm48_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:da2a826b1cd0a32b",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_swarm_lift_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1443 runs, or hands to another script, the built program \"$build_dir/h2_swarm_lift_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:661284a721d84e6e",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:h2_swarm_parity_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1113 runs, or hands to another script, the built program \"$build_dir/h2_swarm_parity_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:b1f52ac4e896b0f7",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:hostile_events_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1545 runs, or hands to another script, the built program \"$build_dir/hostile_events_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:02d50207f499cbb3",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:identity_store_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1540 runs, or hands to another script, the built program \"$build_dir/identity_store_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:93ffd4319f98d4b1",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:intent_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1857 runs, or hands to another script, the built program \"$build_dir/intent_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:faf422a7583d2c9d",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:kstuck_probe",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1587 runs, or hands to another script, the built program \"$build_dir/kstuck_probe\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:e294d8350835d9f8",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:lfoenv_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1156 runs, or hands to another script, the built program \"$build_dir/lfoenv_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:dc291f5a67441454",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:load_handoff_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1171 runs, or hands to another script, the built program \"$build_dir/load_handoff_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6e5ef0d7b7780bea",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:mixer_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1458 runs, or hands to another script, the built program \"$build_dir/mixer_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3a48d20d02a90e9d",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:mod_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1459 runs, or hands to another script, the built program \"$build_dir/mod_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ff3ae4e49ed29a83",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:modreadback_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1162 runs, or hands to another script, the built program \"$build_dir/modreadback_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:d3f7415233f3df35",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:morphlayout_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1146 runs, or hands to another script, the built program \"$build_dir/morphlayout_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6303cca331e140cb",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:mpe_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1753 runs, or hands to another script, the built program \"$build_dir/mpe_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:65db5b50a54db0e6",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:ncap_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1490 runs, or hands to another script, the built program \"$build_dir/ncap_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3490c86ff4d23d95",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:notch_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1790 runs, or hands to another script, the built program \"$build_dir/notch_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:008d7cbf20c05336",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:notchslot_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1706 runs, or hands to another script, the built program \"$build_dir/notchslot_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3985193593936a49",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:notefuzz_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1500 runs, or hands to another script, the built program \"$build_dir/notefuzz_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:9fd6da78ed50d172",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:offcorner_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1161 runs, or hands to another script, the built program \"$build_dir/offcorner_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:346b69e39f789337",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:onset_ref_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1496 runs, or hands to another script, the built program \"$build_dir/onset_ref_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:d08224bc64d016d8",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:param_id_dump",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1079 runs, or hands to another script, the built program \"$build_dir/param_id_dump\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:379ab12527f01423",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:paramclass_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1470 runs, or hands to another script, the built program \"$build_dir/paramclass_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:505d327b35333a13",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:paramscope_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1681 runs, or hands to another script, the built program \"$build_dir/paramscope_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:fa95e988f9b6d360",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:parity_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1106 runs, or hands to another script, the built program \"$build_dir/parity_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:7553f71c83bc03f0",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:penv_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1144 runs, or hands to another script, the built program \"$build_dir/penv_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:121f6a2a02be81b6",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:polarity_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1155 runs, or hands to another script, the built program \"$build_dir/polarity_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:e1a284347a8316bf",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:preset_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1760 runs, or hands to another script, the built program \"$build_dir/preset_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:e353123aa8bedcbb",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:preset_pitch_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1153 runs, or hands to another script, the built program \"$build_dir/preset_pitch_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:c5446dafd560e13d",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:presetstore_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1141 runs, or hands to another script, the built program \"$build_dir/presetstore_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:8b110becc99e8957",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:routing_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1697 runs, or hands to another script, the built program \"$build_dir/routing_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:e3d35a3479a7e5fe",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:rtsafety_probe",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1595 runs, or hands to another script, the built program \"$build_dir/rtsafety_probe\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:67fea91529acacc9",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:samplerate_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1691 runs, or hands to another script, the built program \"$build_dir/samplerate_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:80f64ceb00b31d3f",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:slotcontract_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1713 runs, or hands to another script, the built program \"$build_dir/slotcontract_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:0ad68272032fdb68",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:spectra_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1778 runs, or hands to another script, the built program \"$build_dir/spectra_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:62e8eb82d8c6da91",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:sr_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1481 runs, or hands to another script, the built program \"$build_dir/sr_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:37bc0ebbbef95ce1",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:stability_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1483 runs, or hands to another script, the built program \"$build_dir/stability_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6e67b58f378ed97b",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:state_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1130 runs, or hands to another script, the built program \"$build_dir/state_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:397ef8039318d074",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:statefix_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1140 runs, or hands to another script, the built program \"$build_dir/statefix_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3aa0d516d0ed8ad6",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:station_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1806 runs, or hands to another script, the built program \"$build_dir/station_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6a24eb690869317c",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:steal_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1570 runs, or hands to another script, the built program \"$build_dir/steal_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:80a77597fc1f67aa",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:strata_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1460 runs, or hands to another script, the built program \"$build_dir/strata_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:30b44ac18be9add8",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:subdiv_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1740 runs, or hands to another script, the built program \"$build_dir/subdiv_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:eea131346e79feb7",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:subosc_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1818 runs, or hands to another script, the built program \"$build_dir/subosc_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:d4b3e45d3bbb06ac",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:svf_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1464 runs, or hands to another script, the built program \"$build_dir/svf_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6afdda33d2041609",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:swarm48_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1125 runs, or hands to another script, the built program \"$build_dir/swarm48_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:60c12d0a2665a9fa",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:swarmalator_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1796 runs, or hands to another script, the built program \"$build_dir/swarmalator_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:8bd08af08e3fc9c0",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:time_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1833 runs, or hands to another script, the built program \"$build_dir/time_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:b54fc675840ac6a4",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:trace_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1559 runs, or hands to another script, the built program \"$build_dir/trace_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:b3a41ba440577fd7",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:trajectory_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1129 runs, or hands to another script, the built program \"$build_dir/trajectory_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:f5a4878821166e60",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:tseed_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1491 runs, or hands to another script, the built program \"$build_dir/tseed_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:482fc95ba1d63a60",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:twocluster_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1145 runs, or hands to another script, the built program \"$build_dir/twocluster_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:dfab2b10b91852a3",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:undo_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1134 runs, or hands to another script, the built program \"$build_dir/undo_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:fd56952a53a4cf1b",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:voicetap_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1461 runs, or hands to another script, the built program \"$build_dir/voicetap_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:d75cc790ef9623ba",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "target:waveshape_check",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "verify:1765 runs, or hands to another script, the built program \"$build_dir/waveshape_check\"",
+          "type": "inference"
+        }
+      ],
+      "id": "e:719a5074570dab0e",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:verify"
+    },
+    {
+      "dst": "file:verify",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".github/workflows/ci.yml:133 runs ./verify fast",
+          "type": "inference"
+        }
+      ],
+      "id": "e:57b7d707b5c0bbf0",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.github/workflows/ci.yml"
+    },
+    {
+      "dst": "file:verify",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".github/workflows/docs.yml:47 runs ./verify fast",
+          "type": "inference"
+        }
+      ],
+      "id": "e:63c0b237739326cf",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.github/workflows/docs.yml"
+    },
+    {
+      "dst": "file:verify",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".github/workflows/nightly.yml:60 runs ./verify nightly",
+          "type": "inference"
+        }
+      ],
+      "id": "e:03007a17acf9e4be",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.github/workflows/nightly.yml"
+    },
+    {
+      "dst": "file:tools/sanitize_oracles.sh",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".github/workflows/ci.yml:177 runs the script",
+          "type": "inference"
+        }
+      ],
+      "id": "e:935a4edb6462c67b",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.github/workflows/ci.yml"
+    },
+    {
+      "dst": "file:tools/package_macos.sh",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".github/workflows/ci.yml:366 runs the script",
+          "type": "inference"
+        }
+      ],
+      "id": "e:1a6c7ab20d0e37f5",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.github/workflows/ci.yml"
+    },
+    {
+      "dst": "file:tools/gen_sbom.py",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".github/workflows/ci.yml:451 runs the script",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ac5e0b12a8d6ab01",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.github/workflows/ci.yml"
+    },
+    {
+      "dst": "file:.claude/hooks/pretool-deny.sh",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".claude/settings.json:41 registers the hook",
+          "type": "inference"
+        }
+      ],
+      "id": "e:2f60bc60bfbd86c2",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:.claude/settings.json"
+    },
+    {
+      "dst": "file:.claude/hooks/posttool-dirty.sh",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".claude/settings.json:49 registers the hook",
+          "type": "inference"
+        }
+      ],
+      "id": "e:0068b55cc562b8db",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:.claude/settings.json"
+    },
+    {
+      "dst": "file:.claude/hooks/stop-gate.sh",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".claude/settings.json:57 registers the hook",
+          "type": "inference"
+        }
+      ],
+      "id": "e:9b29a47614720dfa",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:.claude/settings.json"
+    },
+    {
+      "dst": "file:.kit/stop-gate.sh",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": ".claude/hooks/stop-gate.sh:13 names the kit gate it then execs",
+          "type": "inference"
+        }
+      ],
+      "id": "e:7863f4bea5187373",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:.claude/hooks/stop-gate.sh"
+    },
+    {
+      "dst": "file:tools/nightly/stability_job.py",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/nightly/jobs.json:6 names it in a job command",
+          "type": "inference"
+        }
+      ],
+      "id": "e:cb2cf81937b60827",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/nightly/jobs.json"
+    },
+    {
+      "dst": "file:tools/nightly/legacy_gate.py",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/nightly/jobs.json:18 names it in a job command",
+          "type": "inference"
+        }
+      ],
+      "id": "e:18f7f1b439b79560",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/nightly/jobs.json"
+    },
+    {
+      "dst": "file:libs/patches/choc-webview2-navigation.patch",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:106 lists the patch applied at configure or build time",
+          "type": "inference"
+        }
+      ],
+      "id": "e:bc674285d24c1d4b",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/choc-webview2-permissions.patch",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:107 lists the patch applied at configure or build time",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6bea645f85bc5701",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/choc-webview2-external-drop.patch",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:108 lists the patch applied at configure or build time",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3688ed425b28b002",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/clap-wrapper-vst3-rescan-null-handler.patch",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:72 lists the patch applied at configure or build time",
+          "type": "inference"
+        }
+      ],
+      "id": "e:b5d11b013d834553",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/clap-wrapper-auv2-state-uninitialized.patch",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:73 lists the patch applied at configure or build time",
+          "type": "inference"
+        }
+      ],
+      "id": "e:88f6c87dd09ceb64",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/clap-wrapper-auv2-uninit-param-carry.patch",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:74 lists the patch applied at configure or build time",
+          "type": "inference"
+        }
+      ],
+      "id": "e:dafb51e712e7bca6",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/apply_patch.cmake",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "CMakeLists.txt:77 runs the patch script",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6adcc0d43ce1aadd",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/preview_plugin.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:191 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:2ea4fa10d64363b8",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/bridge_core.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:191 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:7d25b850f7fb1f6b",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/morph_core.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:132 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:bb95db5b9e593645",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/preview_gui.mm",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:155 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:791dbc978a57fe68",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/preview_webview.mm",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:152 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:892a3fe03804f813",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/preview_entry.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:191 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:bd2635304fd5d10e",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/gen_bank.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:132 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ca78aaa992923c38",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/demo_bank.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:132 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:30765dbd76da86af",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/smoke.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:204 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:529edf30376b6a2d",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/gui_shot.mm",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:483 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:31f8e9efd902f5af",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/bridge_test.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:489 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ac2cc41555f937e9",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/frames_dump.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:495 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:067d0b4c9641b9fa",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/morph_probe.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:503 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:6fb17ea19bed58f3",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/morph_hole.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:513 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:abf243ce34b235bc",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/demo_render.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:519 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:a0254d9e81d55ef4",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/demo_bank.json",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:145 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:f1b2c1bdd56b9e0e",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/standin_page.html",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:78 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:fb0b52c6d3752825",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/host_ids.lock.json",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:102 names it as an input of the preview build",
+          "type": "inference"
+        }
+      ],
+      "id": "e:f10ebc346a421d13",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/CMakeLists.txt",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:101 adds the rack as a subdirectory",
+          "type": "inference"
+        }
+      ],
+      "id": "e:67a2c6d45c608d6d",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:libs/patches/apply_patch.cmake",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:64 runs the patch script",
+          "type": "inference"
+        }
+      ],
+      "id": "e:c02fb212eaaadbf0",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/embed_file.py",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:122 runs it to embed the page",
+          "type": "inference"
+        }
+      ],
+      "id": "e:9f7665d9df9bb778",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/vst3_save_bench.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:528 builds the bench",
+          "type": "inference"
+        }
+      ],
+      "id": "e:326aac1c915b6934",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/clap_state_bench.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:539 builds the bench",
+          "type": "inference"
+        }
+      ],
+      "id": "e:cfc9c0eb34b4bf91",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/au_restore_bench.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/CMakeLists.txt:541 builds the bench",
+          "type": "inference"
+        }
+      ],
+      "id": "e:aff213bfd56b7983",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/engine-preview/CMakeLists.txt",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/engine-preview/build.sh:48 configures this project",
+          "type": "inference"
+        }
+      ],
+      "id": "e:862e7a68efde49a7",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:tools/engine-preview/build.sh"
+    },
+    {
+      "dst": "file:tools/rack/slot_table.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/CMakeLists.txt:81 names it as an input of the rack library",
+          "type": "inference"
+        }
+      ],
+      "id": "e:4cd96ea3093c78b7",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/rack.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/CMakeLists.txt:81 names it as an input of the rack library",
+          "type": "inference"
+        }
+      ],
+      "id": "e:04be53d9fefa201a",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/chunk.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/CMakeLists.txt:81 names it as an input of the rack library",
+          "type": "inference"
+        }
+      ],
+      "id": "e:c790f078017a1ae0",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/descriptor.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/CMakeLists.txt:81 names it as an input of the rack library",
+          "type": "inference"
+        }
+      ],
+      "id": "e:329778b555569aef",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/modules.json",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/CMakeLists.txt:31 names it as an input of the rack library",
+          "type": "inference"
+        }
+      ],
+      "id": "e:0098bcc78bdaf9fc",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/modules/weir.cmake",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:14 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:4129c1bb6a86ab66",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/modules/scape.cmake",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:27 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:20a3ae7f23474d0a",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/modules/passthrough.cmake",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:40 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:f4112b94ebe1974a",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/law/weir.json",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:13 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:68472f1c55f8846d",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/law/scape.json",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:26 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:881753071bd31ba6",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/law/passthrough.json",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:39 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:8425fa158a4ba7dd",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/pins/weir.pin",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:9 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:c5e6b2e001158a31",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/rack/pins/scape.pin",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules.json:22 names it in the module's entry",
+          "type": "inference"
+        }
+      ],
+      "id": "e:58c3530f2cd83eaf",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules.json"
+    },
+    {
+      "dst": "file:tools/admission/weir_adapter.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules/weir.cmake:4 compiles the adapter",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ca084feeb40a60da",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules/weir.cmake"
+    },
+    {
+      "dst": "file:tools/admission/scape_adapter.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules/scape.cmake:12 compiles the adapter",
+          "type": "inference"
+        }
+      ],
+      "id": "e:665d52ab17ee3f37",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules/scape.cmake"
+    },
+    {
+      "dst": "file:tools/rack/test/passthrough_adapter.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/modules/passthrough.cmake:3 compiles the adapter",
+          "type": "inference"
+        }
+      ],
+      "id": "e:626cad2477231131",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/modules/passthrough.cmake"
+    },
+    {
+      "dst": "file:tools/rack/tests/rack_test.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/tests/CMakeLists.txt:50 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:b721bb35cdf615a0",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/tests/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/tests/rack_rtsan_probe.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack/tests/CMakeLists.txt:39 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:36f86931dda62eae",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/rack/tests/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/rack/tests/CMakeLists.txt",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/rack_check.py:114 configures this project",
+          "type": "inference"
+        }
+      ],
+      "id": "e:9de99bcef72ba7a9",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:tools/rack_check.py"
+    },
+    {
+      "dst": "file:tools/admission/harness.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/admission/CMakeLists.txt:35 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:3b94ce02661842ab",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/admission/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/admission/scape_adapter.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/admission/CMakeLists.txt:39 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:105bcc75a55046da",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/admission/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/admission/kiln_adapter.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/admission/CMakeLists.txt:61 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:9f091b6e048f04f1",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/admission/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/admission/mangle_adapter.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/admission/CMakeLists.txt:81 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:9806d37a58b6413e",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/admission/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/admission/CMakeLists.txt",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/admission_check.py:255 configures the admission project",
+          "type": "inference"
+        }
+      ],
+      "id": "e:51de935b46e10706",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:tools/admission_check.py"
+    },
+    {
+      "dst": "file:engine2/core/api/engine.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "engine2/CMakeLists.txt:21 is the library's only source",
+          "type": "inference"
+        }
+      ],
+      "id": "e:356d42cc0c4dae49",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:engine2/CMakeLists.txt"
+    },
+    {
+      "dst": "file:engine2/tests/runner.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "engine2/CMakeLists.txt:32 builds the suite runner",
+          "type": "inference"
+        }
+      ],
+      "id": "e:d887a2a0d1881e91",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:engine2/CMakeLists.txt"
+    },
+    {
+      "dst": "file:engine2/tests/controls/failing_item.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "engine2/CMakeLists.txt:39 builds the must-fail control",
+          "type": "inference"
+        }
+      ],
+      "id": "e:33840456fcf9ec8a",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:engine2/CMakeLists.txt"
+    },
+    {
+      "dst": "file:engine2/CMakeLists.txt",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "engine2/build.sh:11 configures this project",
+          "type": "inference"
+        }
+      ],
+      "id": "e:76e937fd6a693126",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:engine2/build.sh"
+    },
+    {
+      "dst": "file:tools/c2a_remainder/main.cpp",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/c2a_remainder/CMakeLists.txt:17 builds it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:f19b3ab47e0293f3",
+      "kind": "config",
+      "provenance": "inferred",
+      "src": "file:tools/c2a_remainder/CMakeLists.txt"
+    },
+    {
+      "dst": "file:tools/c2a_remainder/CMakeLists.txt",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/c2a_remainder/build.sh:19 configures this project",
+          "type": "inference"
+        }
+      ],
+      "id": "e:e585458c95cc9777",
+      "kind": "call",
+      "provenance": "inferred",
+      "src": "file:tools/c2a_remainder/build.sh"
+    },
+    {
+      "dst": "file:docs/design/gui3.html",
+      "evidence": [
+        {
+          "agent": "agent:structure",
+          "rationale": "tools/gui3_inline.py:29 reads the page to inline it",
+          "type": "inference"
+        }
+      ],
+      "id": "e:ede21f624779006b",
+      "kind": "reference",
+      "provenance": "inferred",
+      "src": "file:tools/gui3_inline.py"
+    }
+  ],
+  "graph": {
+    "hash": "sha256:d61bb64254f47b7bed729bdb960a3fd968abe7197bfc7d93ca76c29c68548893"
+  },
+  "roles": [],
+  "schema": "loupe.overlay/0.2"
+}
