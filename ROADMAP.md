@@ -971,7 +971,8 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Acceptance criteria:** folded into Q-051.
 
 ### Q-051 — Every visible box has a visible label (Julian, 2026-12-26; takes in Q-049)
-- **Status:** open, criteria drafted. Julian: "Can we make it so each visible box always has a visible label even if they need to be
+- **Status:** in progress on `p3/q051-labels`; plan approved by Julian 2026-12-28 (full names always, inside or on a pointer line; a file
+  count where files are too small to read). First critic pass on 84bcbaf: rework. Julian: "Can we make it so each visible box always has a visible label even if they need to be
   connected to pointer lines and moved away from the diagram surface?"
 - **Measured 2026-12-26 on `horde-demo`** (1440 × 900 pane, 75 sections): at the opening view 19 names are whole, 36 cut short and 20
   missing; at 33% and 36% zoom all 75 are missing (Q-049); at 100%, 6 are cut. With a section isolated, its input and output boxes
@@ -985,7 +986,9 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   4. Pointing at a name lights its box, and the reverse. Clicking a name does what clicking its box does.
   5. A geometry check in `./verify fast` over every snapshot, whole and isolated, at five zooms, planted to fail; the meter balances;
      critic review with screenshots; `./verify full` exit 0.
-- **For Julian:** criterion 2. The whole map draws 778 files, and the margin holds roughly 100 pointer labels, so files cannot all have one.
+- **Not met as drafted, for Julian:** (a) on a narrow pane (a phone, half of Both) the map and all its names do not fit; the map keeps at
+  least three quarters of its fitted size and a pill counts the names left out. (b) In a crowded map some pointers run behind another
+  name. (c) The check of criterion 5, `tools/names.test.mjs`, is not in `./verify fast` until Julian agrees.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
 - **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.

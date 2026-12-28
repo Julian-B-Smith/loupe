@@ -6,11 +6,11 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 const svg = { setAttribute() {}, getAttribute: () => 'l1', style: {}, innerHTML: '' };
 globalThis.document = { createElement: () => ({ getContext: () => ({ font: '', measureText: () => ({ width: 27 * 7.2 }) }) }), createElementNS: () => svg, fonts: null };
-const container = { querySelector: () => svg, appendChild() {}, clientWidth: 1440, clientHeight: 900 };
-const { indexSnapshot } = await import('../design/prototype/snapshot.js');
+const paneOf = (w, h) => ({ querySelector: () => svg, appendChild() {}, clientWidth: w, clientHeight: h });
+const { indexSnapshot, dialogueStages } = await import('../design/prototype/snapshot.js');
 const { render } = await import('../design/prototype/render.js');
 const { conserve } = await import('../design/prototype/standins.js');
-const { crosses, placeOutside } = await import('../design/prototype/labels.js');
+const { crosses, through, placeOutside, columns, OUT } = await import('../design/prototype/labels.js');
 
 let failed = 0;
 const check = (name, ok, why = '') => { console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${ok || !why ? '' : ' — ' + why}`); if (!ok) failed++; };
@@ -19,14 +19,16 @@ const dirs = [...readdirSync(SN).filter((d) => d !== 'stress').map((d) => SN + d
 const un = (x) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const meet = (a, b) => a.x + 0.5 < b.x + b.w && b.x + 0.5 < a.x + a.w && a.y + 0.5 < b.y + b.h && b.y + 0.5 < a.y + a.h;
 const num = (s, k) => +(new RegExp(`(?:^| )${k}="([\\d.-]+)"`).exec(s) || [0, NaN])[1];
-const PAD = 96, ZOOMS = [{ auto: true }, { k: 0.2 }, { k: 0.33 }, { k: 0.45 }, { k: 1 }];
+const PAD = 96, ZOOMS = [{ auto: true }, { k: 0.2 }, { k: 0.33 }, { k: 0.45 }, { k: 0.6 }, { k: 1 }];
+// The viewer's pane, a small laptop's, and the two halves the review found ruined: Both on a laptop, and a phone.
+const PANES = [[1440, 900, 0], [1120, 800, 0], [664, 598, 40], [375, 700, 0]];
 
 // Every fault in one drawn frame. `seen` counts what was looked at: a check that finds nothing to compare passes (L0005).
-export function faults(data, map, html, seen = {}) {
+export function faults(data, map, html, seen = {}, [W, H, top] = [1440, 900, 0]) {
   const bad = [], z = map.zoom, D = map.layout, S = (r) => ({ x: r.x * z.k + z.x, y: r.y * z.k + z.y, w: r.w * z.k, h: r.h * z.k });
-  const g = map.outside && map.lod !== 'overview' ? map.outside.gutter : { left: 0, right: 0 };
+  const g = map.lod !== 'overview' ? map.gutter : { left: 0, right: 0 };
   const at = html.indexOf('data-layer="names"'), cols = html.slice(at), inner = html.slice(html.indexOf('data-layer="nodes"'), at);
-  const pane = { x: g.left + 2, y: 2, x2: 1440 - g.right - 2, y2: 900 - PAD - 2 };
+  const pane = { x: g.left + 2, y: top + 2, x2: W - g.right - 2, y2: H - PAD - 2 };
   const shown = (r) => { const w = Math.min(r.x + r.w, pane.x2) - Math.max(r.x, pane.x), h = Math.min(r.y + r.h, pane.y2) - Math.max(r.y, pane.y); return w >= Math.min(8, r.w) && h >= Math.min(8, r.h) && w > 0 && h > 0; };
   // Whole names by box: a <g> naming it, its text lines joined. A name inside the map counts only when it is on the pane.
   const names = {}, boxes = [];
@@ -55,13 +57,20 @@ export function faults(data, map, html, seen = {}) {
     const m = marks.find((q) => meet(b, q)); if (m && !(b.out && map.lod !== 'overview')) bad.push(`a pill or tab covers "${b.text}"`);
     const o = boxes.find((q) => q !== b && meet(b, q)); if (o && (b.out || !o.out) && (b.out || map.lod === 'overview')) bad.push(`"${b.text}" and "${o.text}" overlap`);
   }
+  // Room: the columns take at most their share, and on a pane of 1120 px or more no name is left out.
+  if (map.gutter.left + map.gutter.right > Math.max(OUT.min, W * OUT.share) + 1) bad.push(`the columns take ${Math.round(map.gutter.left + map.gutter.right)} of ${W} px`);
+  if (over.size && W >= 1120) bad.push(`${over.size} names left out of a wide pane`);
+  // Pins and badges are drawn over names.
+  const pins = [...html.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="15" height="15" rx="3"/g)].map((m) => ({ x: +m[1], y: +m[2], w: 15, h: 15 })); seen.pins = (seen.pins || 0) + pins.length;
+  for (const b of boxes) if (!(b.out && map.lod !== 'overview') && names[b.id].filter((t) => t === (data.elements[b.id] || {}).label).length === 1 && b.text === (data.elements[b.id] || {}).label && pins.some((q) => meet(b, q))) bad.push(`a pin covers "${b.text}"`);
   const rows = (map.outside || { rows: [] }).rows; seen.pointers = (seen.pointers || 0) + rows.length;
   rows.forEach((a, i) => {
     rows.slice(i + 1).forEach((b) => { if (crosses(a.line, b.line)) bad.push(`the pointers of "${a.item.text}" and "${b.item.text}" cross`); });
+    const behind = boxes.find((q) => !q.out && q.id !== a.item.id && through(a.line, q)); if (behind) seen.behind = (seen.behind || 0) + 1;
     const box = S(D.sections[a.item.id] || D.iso.ports[a.item.id]), [, , x, y] = a.line;
     if (!shown(box)) return; // under a strip: its pointer ends at the strip
     if (x < box.x - 1 || x > box.x + box.w + 1 || y < box.y - 1 || y > box.y + box.h + 1) bad.push(`the pointer of "${a.item.text}" misses its box`);
-    if (a.x < 0 || a.x + a.w > 1440 || a.y < 0 || a.y + a.h > 900) bad.push(`"${a.item.text}" is off the pane`);
+    if (a.x < 0 || a.x + a.w > W || a.y < 0 || a.y + a.h > H) bad.push(`"${a.item.text}" is off the pane`);
   });
   for (const [id, r] of Object.entries(D.nodes)) {
     if (map.lod === 'overview' || !shown(S(r)) || !map.nodes[id] || map.nodes[id].state !== 'drawn') continue;
@@ -75,35 +84,46 @@ const only = process.argv[2]; // one snapshot, to run several side by side
 const total = {}, bad = [];
 for (const dir of dirs) {
   const n = dir.replace(SN, ''); if (only && n !== only) continue;
-  const data = indexSnapshot({ graph: j(dir + '/graph.json'), overlay: j(dir + '/overlay.json'), view: j(dir + '/view.json'), stages: null, diff: null, hashes: {} });
+  const data = indexSnapshot({ graph: j(dir + '/graph.json'), overlay: j(dir + '/overlay.json'), view: j(dir + '/view.json'), stages: existsSync(dir + '/dialogue.json') ? { dialogue: dialogueStages(j(dir + '/dialogue.json')) } : null, diff: null, hashes: {} });
   const seen = {}; let frames = 0;
-  for (const isolate of [null, ...data.sections]) for (const zoom of ZOOMS) {
-    const base = { view: 'design', stage: 2, settings: {}, isolate, linesOff: false, moving: true };
-    // Fixed zooms look at the middle of the map, where boxes run off every side.
-    let zm = { ...zoom, padBottom: PAD };
-    if (!zoom.auto) { const b = render(container, data, { ...base, linesOff: true, zoom: { auto: true, padBottom: PAD } }).layout.bounds; zm = { ...zm, x: 720 - (b.x + b.w / 2) * zoom.k, y: 400 - (b.y + b.h / 2) * zoom.k }; }
-    const state = { ...base, zoom: zm }, map = render(container, data, state); frames++;
-    const f = faults(data, map, svg.innerHTML, seen); if (conserve(data, state, map).status !== 'balanced') f.push('the meter does not balance');
-    f.forEach((x) => bad.push(`${n} ${isolate || 'whole'} ${zoom.auto ? 'fit' : zoom.k}: ${x}`));
+  const run = (pane, zoom, extra = {}, at = [0.5, 0.45]) => {
+    const [w, h, padTop] = pane, box = paneOf(w, h), base = { view: 'design', stage: 2, settings: {}, isolate: null, moving: true, ...extra };
+    let zm = { ...zoom, padBottom: PAD, padTop };
+    // Fixed zooms put one point of the map at the middle of the pane, so boxes run off every side.
+    if (!zoom.auto) { const b = render(box, data, { ...base, linesOff: true, zoom: { auto: true, padBottom: PAD, padTop } }).layout.bounds; zm = { ...zm, x: w / 2 - (b.x + b.w * at[0]) * zoom.k, y: h * 0.45 - (b.y + b.h * at[1]) * zoom.k }; }
+    const state = { ...base, zoom: zm }, map = render(box, data, state), html = svg.innerHTML; frames++;
+    const f = faults(data, map, html, seen, pane); if (conserve(data, state, map).status !== 'balanced') f.push('the meter does not balance');
+    if (zoom.auto) { // the names may cost the fitted map a quarter of its size, no more
+      const b = map.layout.bounds, bare = Math.min((w - 48) / b.w, (h - 48 - PAD - padTop) / b.h, 1.25); if (map.zoom.k < bare * OUT.keep - 1e-6 && map.zoom.k * b.w < w - OUT.min - 20) f.push(`the map is fitted at ${map.zoom.k.toFixed(3)}, ${bare.toFixed(3)} without names`);
+    }
+    f.forEach((x) => bad.push(`${n} ${extra.isolate || 'whole'} ${w}x${h} ${zoom.auto ? 'fit' : zoom.k}${extra.stage ? ' stage ' + extra.stage : ''}${extra.lens ? ' lens' : ''}${extra.collapsed ? ' collapsed' : ''}${at[0] === 0.5 ? '' : ' panned'}: ${x}`));
+  };
+  for (const zoom of ZOOMS) for (const pane of PANES) {
+    run(pane, zoom); run(pane, zoom, { collapsed: data.sections.filter((_, i) => i % 3 === 0) }); run(pane, zoom, { stage: 3 }); run(pane, zoom, { lens: 'operational' });
+    if (!zoom.auto) for (const at of [[0.2, 0.15], [0.8, 0.7]]) run(pane, zoom, {}, at);
   }
+  for (const isolate of data.sections) { for (const zoom of ZOOMS) run(PANES[0], zoom, { isolate }); for (const pane of PANES.slice(1)) run(pane, ZOOMS[0], { isolate }); }
   Object.entries(seen).forEach(([k, v]) => { total[k] = (total[k] || 0) + v; });
   console.log(`note  ${n}: ${frames} frames, ${JSON.stringify(seen)}`);
 }
-check(`every section, input and output box on screen shows its whole name, clear of pills and other names; no file is blank; no pointers cross (${JSON.stringify(total)})`, bad.length === 0 && (only || (total.boxes > 1000 && total.pointers > 100 && total.files > 1000)), `${bad.length} faults: ${bad.slice(0, 5).join('; ')}`);
+check(`every section, input and output box on screen shows its whole name, clear of pills and other names; no file is blank; no pointers cross; the map keeps three quarters of its fitted size (${JSON.stringify(total)})`, bad.length === 0 && (only || (total.boxes > 1000 && total.pointers > 100 && total.files > 1000 && total.pins > 10)), `${bad.length} faults: ${bad.slice(0, 5).join('; ')}`);
 if (process.env.PROBE) bad.forEach((b) => console.log('fault', b));
 
 { // Plants: each fault is caught.
   const dir = SN + 'horde-structure/', data = indexSnapshot({ graph: j(dir + 'graph.json'), overlay: j(dir + 'overlay.json'), view: j(dir + 'view.json'), stages: null, diff: null, hashes: {} });
-  const map = render(container, data, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: PAD } }), html = svg.innerHTML, clean = faults(data, map, html).length, row = map.outside.rows[0];
+  const map = render(paneOf(1440, 900), data, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: PAD } }), html = svg.innerHTML, clean = faults(data, map, html).length, row = map.outside.rows[0];
   const plant = (name, m, h) => check(`planted: ${name} is caught`, faults(data, m, h).length > clean);
   plant('a missing name', map, html.replace(new RegExp(`<g [^>]*data-out="${row.item.id}"[^]*?</g>`), ''));
   plant('a shortened name', map, html.replace(`>${row.item.text.replace(/&/g, '&amp;')}</text></g>`, '>Sh…</text></g>'));
   plant('a pointer that misses its box', { ...map, outside: { ...map.outside, rows: [{ ...row, line: [row.line[0], row.line[1], 5, 5] }, ...map.outside.rows.slice(1)] } }, html);
   const nm = /<g data-layer="labels">[^]*?<text x="([\d.-]+)" y="([\d.-]+)" style="font:var\(--loupe-type-group-label/.exec(html);
   plant('a pill on a name', map, html.replace('<g data-layer="labels">', `<g data-layer="labels"><rect x="${nm[1]}" y="${+nm[2] - 9}" width="40" height="17" rx="8.5"/>`));
-  const it = (id, y) => ({ id, w: 40, box: { x: 300, y, w: 10, h: 10 }, at: { left: [300 + (id === 'a' ? 90 : 0), y], right: [310, y] } });
-  const o = placeOutside([it('a', 100), it('b', 101), it('c', 99)], { x: 0, x2: 1000, left: 100, right: 100, span: { left: [0, 30], right: [0, 0] } });
-  check('a column with no room for a name returns it as left over', o.rows.length === 2 && o.over.length === 1);
+  plant('columns that take the whole pane', { ...map, gutter: { left: 700, right: 700 } }, html);
+  const it = (id, y, area) => ({ id, text: id, area, box: { x: 300, y, w: 10, h: 10 }, at: { left: [303, y], right: [307, y] } });
+  const o = placeOutside([it('a', 100, 9), it('b', 101, 1), it('c', 99, 5)], { x: 0, x2: 1000, left: 100, right: 0, span: { left: [0, 30], right: [0, 0] } });
+  check('a column with no room for every name leaves out the smallest box and says so', o.rows.length === 2 && o.over.length === 1 && o.over[0].id === 'b');
+  const phone = columns({ W: 375, count: 60, longest: 36, mapW: 245 });
+  check('a phone keeps most of its width for the map', phone.left + phone.right <= 375 * OUT.share);
 }
 console.log(failed ? `${failed} failed` : 'all pass');
 process.exit(failed ? 1 : 0);

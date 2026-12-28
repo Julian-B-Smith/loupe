@@ -9,7 +9,7 @@ import { matrixPartition, MX } from './matrix.js';
 import { elementFiles, selectionFiles } from './split.js';
 import { stem, uniqueLabels } from './snapshot.js';
 import { SPECS } from './specs.js';
-import { placeOutside, OUT } from './labels.js';
+import { placeOutside, columns, OUT } from './labels.js';
 import { nodeName, isUnread, UNREAD } from './declared.js';
 
 export const SPEC = {
@@ -219,6 +219,14 @@ export function edgeStyle(e, emph, tier) {
   return `stroke:${tier ? v('tier-' + tier) : v('edge-' + slotOf(e))};stroke-width:${emph ? v('stroke-edge-emph') : v('stroke-edge')};stroke-dasharray:${provDash(p)};stroke-linecap:${SPEC.cap[p] || 'butt'};fill:none`;
 }
 
+// The questions, audit marks or tour stops of the open stage, drawn as pins on their files: how many on each.
+const pinCounts = (data, state) => {
+  const st = data.stages || {}, n = {};
+  (state.stage === 3 ? (st.dialogue || []).map(q => q.node) : state.stage === 4 ? (st.audit || []).map(q => q.nodes[0])
+    : state.stage === 6 && st.tours ? ((st.tours[(state.tour && state.tour.index) || 0] || {}).steps || []).map(q => q.node) : []).forEach(id => { n[id] = (n[id] || 0) + 1; });
+  return n;
+};
+
 let UID = 0;
 export function render(container, data, state) {
   let svg = container.querySelector(':scope > svg[data-loupe]');
@@ -237,24 +245,42 @@ export function render(container, data, state) {
   const em = ease(morph), designish = morph >= 0.5, decor = clamp((morph - 0.6) / 0.4);
   const zs = state.zoom || { auto: true };
 
+  const portName = (P, info = id => data.nodes[id]) => P.kind === 'section' ? (data.elements[P.sec] ? data.elements[P.sec].label : P.sec) : P.kind === 'rest' ? `+${P.files} more files` : (info(P.file) || {}).label || P.file;
   // zoom
-  let z;
+  let z, gut = { left: 0, right: 0 }; // gut: the columns of names beside the map (Q-051)
+  const pinned = pinCounts(data, state);
+  // How many boxes cannot hold their own name at this zoom, and the longest name: enough to size the columns before
+  // anything is drawn, the same wherever the map is panned.
+  const needNames = (k, whole) => {
+    const ov = lodFor(k) === 'overview', ports = Object.values((D.iso && D.iso.ports) || {}), secs = Object.entries(D.sections).filter(([id]) => data.elements[id]);
+    // As the header is drawn below: at detail a wide one takes the larger type and leaves room for its +/−.
+    const tight = (label, w, id) => { const large = id && k >= 0.6 && w * k >= 100 && L.header * k >= 27; return label.length * (large ? 8.2 : OUT.char) > w * k - (id && k >= 0.6 && twin.has(id) ? 72 : large ? 42 : 14); };
+    const twin = new Set((data.byPrimitive.twins || []).flatMap(t => data.elements[t].members));
+    let count = secs.filter(([id, q]) => (ov ? !!(data.parentOf[id] && D.sections[data.parentOf[id]]) : (q.collapsed ? q.h : L.header) * k < 11 || tight(data.elements[id].label + (q.collapsed ? ' '.repeat(22) : ''), q.w, id))).length; // a collapsed box's header holds its counts too
+    const pc = ports.filter(P => P.h * k < 12 || tight(portName(P) + P.edges + '   ', P.w)).length;
+    if (!whole || zs.column || Object.keys(pinned).length) count = Math.max(count, 1); // the pane cuts boxes off their names, or a pin lies on one
+    return { count: count + pc, both: pc > 0, longest: Math.max(1, ...secs.map(([id]) => data.elements[id].label.length), ...ports.map(P => portName(P).length)) };
+  };
   if (zs.auto) {
     // padTop (Q-031): in Both each pane's own meter stands over its top-left corner, so the fit keeps below it.
     const padB = zs.padBottom || 0, padT = zs.padTop || 0, pad = zs.pad ?? 24;
     // The room is floored at 24 px: a pane shorter than its pads (Both, stacked, the divider far over) gave a negative k.
-    const gl = zs.gutter ? zs.gutter.left : 0, gr = zs.gutter ? zs.gutter.right : 0; // the columns of names beside the map (Q-051)
-    const fitB = b => { const k = Math.min(Math.max(24, W - Math.max(pad, gl + 8) - Math.max(pad, gr + 8)) / b.w, Math.max(24, H - pad * 2 - padB - padT) / b.h, zs.maxK || 1.25); return { k, x: clamp((W - b.w * k) / 2, gl + (gl && 8), Math.max(gl + (gl && 8), W - gr - (gr && 8) - b.w * k)) - b.x * k, y: padT + (H - padB - padT - b.h * k) / 2 - b.y * k }; };
+    const fitB = (b, { left: gl, right: gr } = { left: 0, right: 0 }) => { const k = Math.min(Math.max(24, W - Math.max(pad, gl + 8) - Math.max(pad, gr + 8)) / b.w, Math.max(24, H - pad * 2 - padB - padT) / b.h, zs.maxK || 1.25); return { k, x: clamp((W - b.w * k) / 2, gl + (gl && 8), Math.max(gl + (gl && 8), W - gr - (gr && 8) - b.w * k)) - b.x * k, y: padT + (H - padB - padT - b.h * k) / 2 - b.y * k }; };
     let fb = zs.focus ? elementBounds(data, D, zs.focus) : null;
     if (fb) fb = { x: fb.x - 28, y: fb.y - 34, w: fb.w + 56, h: fb.h + 62 };
-    const zd = fitB(fb || D.bounds), zf = fitB(F.bounds);
+    const db = fb || D.bounds;
+    if (em > 0) { const k0 = fitB(db).k; for (let i = 0; i < 2; i++) gut = columns({ W, H: H - (zs.padTop || 0) - (zs.padBottom || 0), ...needNames(fitB(db, gut).k, !fb), mapW: OUT.keep * k0 * db.w }); }
+    const zd = fitB(db, gut), zf = fitB(F.bounds);
     z = { k: lerp(zf.k, zd.k, em), x: lerp(zf.x, zd.x, em), y: lerp(zf.y, zd.y, em) };
-  } else z = { k: zs.k, x: zs.x, y: zs.y };
+  } else {
+    z = { k: zs.k, x: zs.x, y: zs.y };
+    const b = D.bounds, whole = b.x * z.k + z.x >= 0 && b.y * z.k + z.y >= 0 && (b.x + b.w) * z.k + z.x <= W && (b.y + b.h) * z.k + z.y <= H;
+    if (designish) gut = columns({ W, H: H - (zs.padTop || 0) - (zs.padBottom || 0), ...needNames(z.k, whole) });
+  }
   // The part of the map the viewer's own controls leave free: below a pane's meter, above the key.
   const pane = { x: 2, y: (zs.padTop || 0) + 2, x2: W - 2, y2: H - (zs.padBottom || 0) - 2 };
   const onPane = b => b.x >= pane.x && b.y >= pane.y && b.x + b.w <= pane.x2 && b.y + b.h <= pane.y2;
   const lod = lodFor(z.k);
-  const gut = zs.gutter || { left: 0, right: 0 };
   // Lines off (Q-034; Julian, 2026-10-28): no line, pill or rail is drawn, and every edge is folded into the visible
   // ↑out ↓in count of the box at each of its ends, so the one rule holds (nothing hidden, everything counted).
   const linesOff = !!state.linesOff && designish;
@@ -272,7 +298,7 @@ export function render(container, data, state) {
   const nameOutside = (id, text, r, o = {}) => {
     // A box a strip hides is still named, its pointer ending at the strip: else the strip would come for its name, hide it, and go.
     const all = seenPart(r, pane); if (!all) return;
-    const ex = clamp(all.x, view.x, view.x2), q = seenPart(r) || { x: ex, y: all.y, w: Math.max(0, clamp(all.x + all.w, view.x, view.x2) - ex), h: all.h }; const y = q.y + Math.min(q.h, o.hh && q.y === r.y ? o.hh : 12) / 2; outside.push({ id, text, box: q, w: text.length * 7.2 + OUT.pad, at: { left: [q.x + Math.min(3, q.w / 2), y], right: [q.x + q.w - Math.min(3, q.w / 2), y] }, ...o }); };
+    const ex = clamp(all.x, view.x, view.x2), q = seenPart(r) || { x: ex, y: all.y, w: Math.max(0, clamp(all.x + all.w, view.x, view.x2) - ex), h: all.h }; const y = q.y + Math.min(q.h, o.hh && q.y === r.y ? o.hh : 12) / 2; outside.push({ id, text, box: q, area: r.w * r.h, at: { left: [q.x + Math.min(3, q.w / 2), y], right: [q.x + q.w - Math.min(3, q.w / 2), y] }, ...o }); };
 
   // stagger by group
   const tops = data.sections.filter(s => !data.parentOf[s]);
@@ -328,6 +354,7 @@ export function render(container, data, state) {
   const underLg = []; // zoomed out, leaders are drawn under every name and count (Q-045: one struck through "horde 2")
   const textBoxes = []; // zoomed-out box labels, so the box tabs placed later keep off them (Q-034 critic S1)
   const leadSpots = []; // the overview's name leaders, as a string of small boxes: later names keep off them
+  const ptr = []; // the pointer lines, between the edges and the files
   const outLg = []; // the names beside the map, over everything
   const routeStep = {};
   const setMarks = [];
@@ -364,8 +391,8 @@ export function render(container, data, state) {
     return nodeRect(id);
   };
   const iso0 = designish ? D.iso : null;
-  const portName = P => P.kind === 'section' ? (data.elements[P.sec] ? data.elements[P.sec].label : P.sec) : P.kind === 'rest' ? `+${P.files} more files` : (nodeInfo(P.file) || {}).label || P.file;
-  const portFits = (P, r) => r.h >= 12 && inView(r) && portName(P).length * (P.kind === 'section' ? 7.2 : cw) <= r.w - 16 - String(P.edges).length * cw * 0.92 - (P.kind === 'section' ? 14 : 0);
+  const pinBoxes = Object.entries(pinned).flatMap(([id, n]) => { const q = whereIs(id); return q ? [{ x: q.x + q.w - 14 - (n - 1) * 18, y: q.y - 11, w: 20 + (n - 1) * 18, h: 20 }] : []; });
+  const portFits = (P, r) => r.h >= 12 && inView(r) && portName(P, nodeInfo).length * (P.kind === 'section' ? 7.2 : cw) <= r.w - 16 - String(P.edges).length * cw * 0.92 - (P.kind === 'section' ? 14 : 0);
   // ---------- 1. backgrounds
   if (decor > 0) {
     bg.push(`<g style="opacity:${decor}">`);
@@ -454,9 +481,12 @@ export function render(container, data, state) {
       const showCount = !isTwin && (s.collapsed ? r.w > countW + 60 : r.w >= labelW + countW + 52);
       const label = fit(el.label, r.w - (showCount ? 50 + countW : isTwin && detail ? 72 : big ? 42 : 14), big ? gcw : 7.2) || (r.w > 26 ? el.label.slice(0, 1) + '…' : '');
       const ty = r.y + (big ? Math.min(19, hs * 0.66) : Math.min(13.5, Math.max(9.5, hs * 0.7)));
-      const headerFits = hs >= 11; // an 11 px name; below that the box is named beside the map (Q-051)
-      const nx = r.x + (big ? 10 : 7), nw = el.label.length * (big ? 8.2 : 7.2);
-      if (!headerFits || label !== el.label || !inView({ x: nx, y: ty - 9, w: nw, h: 11 })) nameOutside(id, el.label, r, { attr: `data-el="${id}"`, tip: el.label + ' · ' + countText, tn, hh: hs });
+      const nx = r.x + (big ? 10 : 7), nw = el.label.length * (big ? 8.2 : 7.2), hb0 = { x: nx, y: ty - 9, w: nw, h: 11 };
+      // Pins and set labels are drawn at fixed spots: a name under one goes beside the map, as one too long or cut off does (Q-051).
+      const under = [...pinBoxes, ...setLabelBoxes].some(q => nx < q.x + q.w && q.x < nx + nw && hb0.y < q.y + q.h && q.y < hb0.y + 11);
+      const inside = hs >= 11 && label === el.label && inView(hb0) && !under;
+      if (!inside) nameOutside(id, el.label, r, { attr: `data-el="${id}"`, tip: el.label + ' · ' + countText, tn, hh: hs });
+      const headerFits = hs >= 11 && !under && (inside || !s.collapsed || label === el.label); // 11: the name's height
       // A header cut to fit names its section in full in a tooltip (stress case long-names).
       // A header keeps tallies off it (critic H1: a collapsed box's tally covered its name); tabs keep their Q-034 spots.
       if (headerFits) { const hb = { x: nx, y: ty - 10, w: label.length * (big ? gcw : 7.2), h: 13 }; headerKeep.push(hb); if (label) textBoxes.push({ x: hb.x, y: ty - 8, w: hb.w, h: 9 }); }
@@ -476,10 +506,7 @@ export function render(container, data, state) {
       const cross = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
       const isTop = id => !data.parentOf[id] || !D.sections[data.parentOf[id]];
       // Pins and audit badges are drawn last, at fixed spots, so names keep off where they will be.
-      const st = data.stages || {}, pinned = {};
-      (state.stage === 3 ? (st.dialogue || []).map(q => q.node) : state.stage === 4 ? (st.audit || []).map(q => q.nodes[0])
-        : state.stage === 6 && st.tours ? ((st.tours[(state.tour && state.tour.index) || 0] || {}).steps || []).map(q => q.node) : []).forEach(id => { pinned[id] = (pinned[id] || 0) + 1; });
-      const taken = Object.entries(pinned).flatMap(([id, n]) => { const r = whereIs(id); return r ? [{ x: r.x + r.w - 14 - (n - 1) * 18, y: r.y - 11, w: 20 + (n - 1) * 18, h: 20 }] : []; });
+      const taken = [...pinBoxes];
       if (D.iso) { // the port headings and the "Elsewhere" pill, drawn last (section 5); their text is only bounded here
         ['in', 'out'].forEach(side => { const q = Object.values(D.iso.ports).find(o => o.side === side); if (q) { const b = S(q), w = 13 * 9; taken.push({ x: side === 'in' ? b.x : b.x + b.w - w, y: b.y - 21, w, h: 14 }); } });
         const b = S(D.sections[D.iso.sec]), w = 48 * cw * 0.92 + 14; taken.push({ x: b.x + b.w / 2 - w / 2, y: b.y - 39, w, h: 18 });
@@ -530,7 +557,8 @@ export function render(container, data, state) {
         const plain = q => { const l = lead(q); return Math.hypot(l[2] - l[0], l[3] - l[1]) < 260 && !boxes.some(o => o !== r && thru(l, o)) && !nameAt.some(o => thru(l, o)) && !leads.some(o => thru(o, q)); };
         const clean = seen && (find(q => onBp(q) && ok(q) && plain(q)) || find(q => onPane(q) && ok(q) && plain(q)));
         if (seen && !clean) crowded.push(n);
-        const b = clean || (seen && (find(q => onPane(q) && ok(q)))) || find(ok) || near[0];
+        const b = clean || (seen && find(q => onPane(q) && ok(q))) || (!seen && (find(ok) || near[0]));
+        if (!b) { nameOutside(n.id, el.label, r, { attr: `data-el="${n.id}"`, tip: el.label + ' · ' + n.countText, tn }); return; }
         const [ex, ey, mx, my] = lead(b); leads.push([ex, ey, mx, my]);
         underLg.push(`<line data-name-leader="${n.id}" x1="${f1(ex)}" y1="${f1(ey)}" x2="${f1(mx)}" y2="${f1(my)}" style="stroke:${v('tier-' + tn)};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/>`);
         put(n, `<rect x="${f1(b.x)}" y="${f1(b.y)}" width="${f1(w)}" height="${h}" style="rx:${v('radius-node')};fill:${v('surface-panel')};stroke:${v('tier-' + tn)};stroke-width:${v('stroke-group')}"/><text x="${f1(mx)}" y="${f1(b.y + 12.5)}" text-anchor="middle" style="font:${gF};fill:${v('ink')}">${esc(el.label)}</text>`, { x: b.x - 1, y: b.y - 1, w: w + 2, h: h + 2 });
@@ -568,27 +596,24 @@ export function render(container, data, state) {
       named.forEach(n => { const a = auditOf(n.el); if (a) lg.push(badge(n.r.x + n.r.w, n.r.y, a)); });
     }
     if (iso0) Object.values(D.iso.ports).forEach(P => {
-      const r = S(P), text = portName(P); if (!portFits(P, r)) nameOutside(P.key, text, r, { side: P.side === 'in' ? 'left' : 'right', attr: P.kind === 'file' ? `data-node="${esc(P.file)}"` : `data-port="${esc(P.key)}"`, tip: `${P.side === 'in' ? 'Input from' : 'Output to'} ${text}: ${P.edges} edge${P.edges === 1 ? '' : 's'}`, tn: 0 });
+      const r = S(P), text = portName(P, nodeInfo); if (!portFits(P, r)) nameOutside(P.key, text, r, { attr: P.kind === 'file' ? `data-node="${esc(P.file)}"` : `data-port="${esc(P.key)}"`, tip: `${P.side === 'in' ? 'Input from' : 'Output to'} ${text}: ${P.edges} edge${P.edges === 1 ? '' : 's'}`, tn: 0 });
     });
-    // The columns take room from the map, so once their width is known the frame starts again with it set aside. A second
-    // pass can need a wider column (the map got smaller), hence at most three.
-    const need = { left: 0, right: 0 }, one = !iso0 && outside.length <= Math.min(10, (pane.y2 - pane.y) / OUT.tight - 2); // a few names take one column
-    outside.forEach(o => { ['left', 'right'].forEach(k => { if ((!o.side || o.side === k) && !(one && k === 'right')) need[k] = Math.max(need[k], o.w + OUT.gap); }); });
-    const pass = zs.pass || 0;
-    if (outside.length && pass < 3 && (need.left > gut.left || need.right > gut.right)) return render(container, data, { ...state, zoom: { ...zs, pass: pass + 1, gutter: { left: Math.max(need.left, gut.left), right: Math.max(need.right, gut.right) } } });
+    if (!ovw) for (const [k, x] of [['left', 0], ['right', W - gut.right - 2]]) if (gut[k]) outLg.push(`<rect data-names="${k}" x="${f1(x)}" y="0" width="${f1(gut[k] + 2)}" height="${H}" style="fill:${v('surface-panel')}"/><line x1="${f1(k === 'left' ? gut.left + 2 : x)}" x2="${f1(k === 'left' ? gut.left + 2 : x)}" y1="0" y2="${H}" style="stroke:${v('rule')};stroke-width:1px"/>`);
+    map.gutter = gut;
     if (outside.length) {
       // names: how far down each side the page's own controls reach, from the top and from the bottom (index.html).
       const nm = zs.names || {}, span = Object.fromEntries(['left', 'right'].map(k => { const [a, b] = nm[k] || [0, 0]; return [k, [Math.max(pane.y, a) + 4, Math.max(pane.y + 24, (nm[k] ? H - b : pane.y2) - 4)]]; }));
       const { rows, over } = placeOutside(outside, { x: pane.x, x2: pane.x2, left: Math.max(0, gut.left - 6), right: Math.max(0, gut.right - 6), span }, textBoxes, leadSpots);
+      // needNames goes by widths alone: a name lost to something lying on it, with no column set aside, asks for one, once.
+      if (over.length && !gut.left && !zs.column) return render(container, data, { ...state, zoom: { ...zs, column: true } });
       map.outside = { rows, over, gutter: gut };
-      if (!ovw) for (const [k, x] of [['left', 0], ['right', W - gut.right - 2]]) if (rows.some(q => q.side === k)) outLg.push(`<rect data-names="${k}" x="${f1(x)}" y="0" width="${f1(gut[k] + 2)}" height="${H}" style="fill:${v('surface-canvas')}"/><line x1="${f1(k === 'left' ? gut.left + 2 : x)}" x2="${f1(k === 'left' ? gut.left + 2 : x)}" y1="0" y2="${H}" style="stroke:${v('rule')};stroke-width:1px"/>`);
-      rows.forEach(({ item: o, side: sd, x, y, w, h, line }) => {
+      rows.forEach(({ item: o, side: sd, lines, x, y, w, h, line }) => {
         const on = focEl === o.id || focPort === o.id, c = v(on ? 'accent' : o.tn ? 'tier-' + o.tn : 'ink-faint'), lx = sd === 'left' ? x + w - 4 : x + 4;
         const [x1, y1, x2, y2] = line.map(f1);
-        // Under the files, so it never strikes through a file's name; its end is a dot on the box it names.
-        eg.push(`<g data-out-line="${esc(o.id)}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${c};stroke-width:${v(on ? 'stroke-hub' : 'stroke-group')}"/></g>`);
+        // Over the edges and dotted, so it reads as a pointer, not as one of them; under the files, so it strikes no name.
+        ptr.push(`<g data-out-line="${esc(o.id)}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${c};stroke-width:${v(on ? 'stroke-hub' : 'stroke-group')};stroke-dasharray:2 2"/></g>`);
         lg.push(`<circle cx="${x2}" cy="${y2}" r="2.5" style="fill:${c}"/>`);
-        outLg.push(`<g ${o.attr} data-out="${esc(o.id)}" style="cursor:pointer"><title>${esc(o.tip)}</title><rect x="${f1(x)}" y="${f1(y - 1)}" width="${f1(w)}" height="${h + 2}" rx="3" style="fill:${v(on ? 'accent-soft' : 'surface-canvas')}"/><text x="${f1(lx)}" y="${f1(y + 10)}" text-anchor="${sd === 'left' ? 'end' : 'start'}" style="font:${v('type-group-label-compact')};fill:${v('ink')}">${esc(o.text)}</text></g>`);
+        outLg.push(`<g ${o.attr} data-out="${esc(o.id)}" style="cursor:pointer"><title>${esc(o.tip)}</title><rect x="${f1(x)}" y="${f1(y - 1)}" width="${f1(w)}" height="${h + 2}" rx="3" style="fill:${v(on ? 'accent-soft' : ovw ? 'surface-canvas' : 'surface-panel')}"/>${lines.map((l, i) => `<text x="${f1(lx)}" y="${f1(y + 10 + i * OUT.line)}" text-anchor="${sd === 'left' ? 'end' : 'start'}" style="font:${v('type-group-label-compact')};fill:${v('ink')}">${esc(l)}</text>`).join('')}</g>`);
         textBoxes.push({ x, y, w, h });
       });
       // A pane too short for them all says so, never silently (the Both view's half-height pane).
@@ -1370,7 +1395,7 @@ export function render(container, data, state) {
   if (iso) {
     const box = S(D.sections[iso.sec]);
     Object.values(iso.ports).forEach(P => {
-      const r = S(P), lab = portName(P);
+      const r = S(P), lab = portName(P, nodeInfo);
       const tail = String(P.edges); // file count lives in the tooltip; the name gets the room
       const pks = kindStyle(P.kind === 'file' ? nodeInfo(P.file) : null); // a file port shows its node's kind (Q-019)
       const mark = P.kind === 'section' ? (P.open ? '−' : '+') : '';
@@ -1400,7 +1425,7 @@ export function render(container, data, state) {
     const b = designish && !iso ? elementBounds(data, D, sel.id) : null;
     return b ? S(b) : union(elementFiles(data, sel.id).map(whereIs));
   };
-  svg.innerHTML = markerDefs(uid) + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${underLg.join('')}${lg.join('')}${matrix.join('')}</g><g data-layer="names">${outLg.join('')}</g>`;
+  svg.innerHTML = markerDefs(uid) + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="pointers">${ptr.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${underLg.join('')}${lg.join('')}${matrix.join('')}</g><g data-layer="names">${outLg.join('')}</g>`;
   return map;
 }
 
