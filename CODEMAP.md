@@ -72,6 +72,9 @@ Where things are. Moved verbatim from the pre-spinup CLAUDE.md (2026-10-01) and 
   `graph.json` is that gate run's graph, with its `gate.json` and `parity.json` beside it (two gates fail: Q-046). Its `dialogue.json` is the stage 3 stand-in (questions, answers, the baseline), read by
   `snapshot.js` `dialogueStages`. `tools/dialogue-check.mjs`: the deterministic rule for applied answers (inferred until
   Julian confirms; every change from the baseline belongs to one answered question); tests: `tools/dialogue.test.mjs`.
+- `design/prototype/snapshots/horde-demo/`: the first full run (Q-048), at e013f9ba: a map by a fresh-context session, corrected by a
+  critic, then answered by HORDE. Its `README.md` says what each file is and explains the red gate. Walkthrough:
+  `docs/horde-demo.html`. `docs/skill-structure.md`: the instructions that session had, the first draft of P3's skill.
 - `design/prototype/story.js`, `works.js`, `stories/`: the "How it works" view (ADR 0025). `stories/<repo>-<commit>.json`
   holds agent-written stories (stand-in format); `story.js` applies Julian's edits and does the accounting;
   `works.js` draws it. `lens.js`: focus lenses (ADR 0019); the Operational lens seeds from the product targets when the graph has them (Q-009). Tests: `tools/{history,lens,story}.test.mjs`.

@@ -183,5 +183,30 @@ const ID = q3edges[0];
   plant('an agent allocation riding on HORDE\'s unconfirmed "no change"', s, 'agent elements need an answer Julian confirmed'); }
 plant('a snapshot missing the dialogue\'s fields reports, not throws', { ...clone(base), dialogue: { graph: base.dialogue.graph } }, 'malformed');
 
+// ---- the demo run (Q-048): a second map, composed by a fresh session at e013f9ba, corrected by a critic, then answered
+{
+  const DEMO = 'design/prototype/snapshots/horde-demo/', read = (f) => JSON.parse(readFileSync(DEMO + f, 'utf8'));
+  const PIN = 'sha256:708395d44342d5ba2f6fdd5be898c15b89d6638feaaf4d4cbe6e916305e8a717';
+  const s = loadDialogueSnapshot(DEMO), g = read('gate.json'), R7 = 'agent:HYPERSAW (response-007)';
+  const homed = new Set(s.view.elements.filter((e) => e.primitive === 'section').flatMap((e) => e.members));
+  check(`horde-demo: the gate run's graph, only probeParity red, all ${s.graph.nodes.length} nodes homed`,
+    sha256(readFileSync(DEMO + 'graph.json', 'utf8')) === g.graph.hash && s.graph.source.commit === g.commit
+    && Object.entries(g.gates).filter(([, v]) => !v.pass).map(([k]) => k).join() === 'probeParity'
+    && s.graph.nodes.length > 1900 && s.graph.nodes.every((n) => homed.has(n.id)));
+  check('horde-demo: the baseline is pinned, and is the committed map before any answer',
+    sha256(canonicalDoc(s.dialogue.baseline)) === PIN
+    && sha256(canonicalDoc(baselineOf(read('baseline.overlay.json'), read('baseline.view.json'), s.dialogue.questions))) === PIN);
+  const lc = loupeCheck(DEMO, { schemaDir: SCHEMA }), de = checkDialogue(s), m = meter(s);
+  check(`horde-demo: loupe-check with schemas, the dialogue check and the meter all pass${[...lc.errors, ...de, ...m].map((x) => ' — ' + x).join('')}`,
+    lc.errors.length === 0 && !lc.notes.some((n) => n.includes('skipped')) && de.length === 0 && m.length === 0);
+  const byHorde = s.dialogue.questions.filter((x) => x.answeredBy === R7);
+  check('horde-demo: HORDE answered four questions, each changed the map in its name, and none is confirmed',
+    byHorde.length === 4 && byHorde.every((x) => x.confirmation === null && x.applied.elements.length > 0
+      && x.applied.elements.every((id) => { const e = el(s, id); return e.by === R7 && e.status === 'proposed'; })));
+  check('horde-demo: every overlay edge is inferred', s.overlay.edges.length === 152 && s.overlay.edges.every((e) => e.provenance === 'inferred'));
+  const bad = clone(s); el(bad, 'sec:checks').claim = 'edited with no answer behind it';
+  check('horde-demo: a claim edited without an answer is refused', checkDialogue(bad).some((x) => x.includes('sec:checks')));
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall dialogue checks passed');
 process.exit(failed ? 1 : 0);

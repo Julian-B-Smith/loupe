@@ -1,0 +1,52 @@
+{
+  "commit": "e013f9ba3b2e56ac374c745c953631287f1de890",
+  "dialect": "dsp-plugin",
+  "dirty": false,
+  "gates": {
+    "byteIdentical": {
+      "files": [
+        "conformance.json",
+        "graph.json",
+        "overlay.json",
+        "view.json"
+      ],
+      "pass": true
+    },
+    "inventoryCloses": {
+      "crawled": 1601,
+      "excluded": 14,
+      "files": 1615,
+      "pass": true
+    },
+    "leakCheck": {
+      "machinePaths": 0,
+      "pass": true,
+      "privateNameHits": 0
+    },
+    "loupeCheck": {
+      "pass": true,
+      "tail": "OK"
+    },
+    "probeParity": {
+      "expanded": 1,
+      "explained": 0,
+      "kind": 128,
+      "lost": 23,
+      "package": 305,
+      "pass": false,
+      "resolved": 9,
+      "same": 905
+    },
+    "unknownMissing": {
+      "count": 0,
+      "ids": [],
+      "pass": true
+    }
+  },
+  "graph": {
+    "hash": "sha256:d61bb64254f47b7bed729bdb960a3fd968abe7197bfc7d93ca76c29c68548893"
+  },
+  "pass": false,
+  "proposedConfig": false,
+  "schema": "loupe.horde-gate/0.0-internal"
+}

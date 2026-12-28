@@ -1,0 +1,706 @@
+{
+  "agent": {
+    "by": "agent:structure",
+    "read": [
+      "the horde-demo crawl",
+      "HORDE's files at the crawled commit, without integrations/loupe/"
+    ],
+    "session": "A fresh-context session, 2026-12-26 (Q-048); told only docs/skill-structure.md"
+  },
+  "baseline": {
+    "annotated": [],
+    "conditions": {},
+    "edges": {
+      "e:0068b55cc562b8db": "sha256:6af6f8c75433db7ecb8ed2a0080008ea576b18c24d8e1521e9344024947bf834",
+      "e:008d7cbf20c05336": "sha256:f3d705a34a2763d528573621353f57a9313517ceed5cbe938c3ee1308a357ebc",
+      "e:0098bcc78bdaf9fc": "sha256:b6ca28d553de05faf04cdc2ffbb3187a38b9296cb253f94e3cb798f90c20d4fe",
+      "e:02d50207f499cbb3": "sha256:594336b71e79e713f16198466d0625a11e244c26d893b06cb02f5853acd72a3f",
+      "e:03007a17acf9e4be": "sha256:c5c2810de9c8eb41e92587e5820f1494fe6705ee1206aa998b3799b3ab54cb5d",
+      "e:04be53d9fefa201a": "sha256:c5e4d09a21edf1e83ceca1056cbed2fe824be7ad08b5af13f0151dcecb60fd97",
+      "e:067d0b4c9641b9fa": "sha256:2c80edae650fc6098ca75c3fae06b3147046b050e6215d3fd4650757d739d882",
+      "e:0ad68272032fdb68": "sha256:810f4354802b51c4d6dbb1a76fa847639158f4de3169eee1b00daf106f42e563",
+      "e:105bcc75a55046da": "sha256:87d7756d9fc6a584b663595e404e7b45268f6b1203edf63068acd5f66e4fb4bc",
+      "e:121f6a2a02be81b6": "sha256:33eecf1dba1db5cc3f398916d36363043c25cdd2197b4f910ce15f310c7348f1",
+      "e:12b0efac21d2998e": "sha256:4e910634e233d0f4b971c07b1dbf69aef8d7fa802855743cd2c4ad81c6351f45",
+      "e:145937d50e4923ad": "sha256:993a65736bf481532084c5ae599b2592cadd4576e737b3f621ee8318ac967941",
+      "e:17d689fc7cc8d968": "sha256:5d875b1579f89e5a90c0496a08e16851c295d521858d4b23875a09e697818412",
+      "e:17e2dd64e80b0fc5": "sha256:58024d3e6acdc7d2ebd3e4f40a17a57c41b6d48ca44dc9998f8d982dcf10eb8d",
+      "e:18f7f1b439b79560": "sha256:5247201316a53b54e63fd5e30cfdff132cd6f3116c488ef65e21c7889460b5d5",
+      "e:1a6c7ab20d0e37f5": "sha256:03071dcdbce579b14c422cb1465fb898a0afddd95112a7f0bf5996a066244653",
+      "e:1c98e4a010e972ff": "sha256:1bee5e121a1304bdefe65f74e75fb10fca243f192586ee80a0a331e2bbaa191a",
+      "e:1ff817fc27f57a0b": "sha256:5f736a9b919347696e8c3818b7b0afdf74b83adc8c1f8018aa849f6922d1912c",
+      "e:20a3ae7f23474d0a": "sha256:4989edf7ce3c3f4700b67ac51572ccbc411007dfc6cabf291d9e6d989e8e2e75",
+      "e:213e8802603d8817": "sha256:c75c04067af9d9590279223fcbfa6a2f22b37d47abf430e285dea1af836aaf3f",
+      "e:265a9ade64d6ffe3": "sha256:d8f200d62e6c2a06394e3f6eda467a95171aae46759cb1316dfd2534b588a2be",
+      "e:2ea4fa10d64363b8": "sha256:1fe1aa7968cd4062188c65a60d8634cccba982398f7104ed8c96be6a163467d3",
+      "e:2f60bc60bfbd86c2": "sha256:ffa72b2631fb1c020fe97c36fd578a4bd0bfa36e0e14c7f89c1e29ac40dd73d3",
+      "e:30765dbd76da86af": "sha256:a9f6b2eed056266ee0fd624c88cef39d8a52ab08712045b7163beb99127ac1e1",
+      "e:30b44ac18be9add8": "sha256:f35e4677704dab5cda7f456506aeb1414b5c8f330265e6086876113e44d6be39",
+      "e:31f8e9efd902f5af": "sha256:2539bd2ce1e5bd1a8e17afa9ab1ec8af7d5c544c9c6db73002472112fffd8e03",
+      "e:326aac1c915b6934": "sha256:d7393bff5347e6d88599659cbe4a76a812393bb07027a960565dee1f57278ee7",
+      "e:329778b555569aef": "sha256:2bf5bdd570f85725518e53e980cb6053a9724f85be8b4ceeb2f5687e1e61242b",
+      "e:33840456fcf9ec8a": "sha256:368fd7a44d90e0bd49b71c05c6a3a7ff610884e3ef7462aad3bacf286e16a46d",
+      "e:346b69e39f789337": "sha256:91e84585433157ab286a624c25d9e0b6fa3a55269d0b74757fd32fc8cfc2c7f2",
+      "e:3490c86ff4d23d95": "sha256:bbd0227e9010f9ebd72ee165db1804682a872764c865839c2be10ade29fba0b8",
+      "e:356d42cc0c4dae49": "sha256:fd2957c1a68d5a135278ed42282e14343fc1892758b584a62f0e2ace3f761c48",
+      "e:3688ed425b28b002": "sha256:afade0846afa2b6176ed21c8c4523798bf1370c4537fe034077fac2a63f61d4d",
+      "e:36f86931dda62eae": "sha256:592f533af6ebaf63ff3f188e0875cb638427d1bf2ee5e88874aa705f8c2dbc23",
+      "e:379ab12527f01423": "sha256:64c2f183ca82dd18bb5c91dcf1fed08f55febe0a0f7eb0c6a9e537bff3a3fa94",
+      "e:37bc0ebbbef95ce1": "sha256:cbdcdfef5aff7a5f57a509939d14674c51c268b75772173bbc8401ddf9371bb8",
+      "e:397ef8039318d074": "sha256:a214877bc55fb34cfbfd1f4169b58c5c292bb32b9059a9112e6704043a0c8944",
+      "e:3985193593936a49": "sha256:e80f152a3db9ead8eab1f1b7d6ebeb8ad6a69994ae1b582f1265b55223393ed0",
+      "e:3a48d20d02a90e9d": "sha256:935f6080a22deef679f25c95f87867560fddff0f39cb3cef96efebbc006fd4c9",
+      "e:3aa0d516d0ed8ad6": "sha256:ca0ed6bb0c1fd0d3ff71ce3226033e7827b6b1e7a30aaa1c64b0a6ca46bad06d",
+      "e:3b94ce02661842ab": "sha256:8c477beefbcb059bb3c57e0007aef62fce34ca3f6a4042452210b89f63b15dc0",
+      "e:3cb80aae1f51a306": "sha256:848c33dbd62dded03f7b85f53f81d606f3e8cf145788e7f413572428ca6daf66",
+      "e:4129c1bb6a86ab66": "sha256:58a817aa7e2c45fec7e31cc162019b54d9895e823f2005e481570888999b15c6",
+      "e:422d73af587a1554": "sha256:2f4dd05d5022b4628abc34677e16af8b166b40319b080c18c85a27130ee9f9b2",
+      "e:482fc95ba1d63a60": "sha256:2b1740761ef99261ae5b054639f5c0593f30c47916612f361ff805a4072a753d",
+      "e:48684252fa543bab": "sha256:40eb302f5e159a32ae66bb52b24fb3326c852a94d7961a6b83fdc5e38206d045",
+      "e:4cd96ea3093c78b7": "sha256:dc322c360f5d069c44d3f31a4a979f99d11317be83fe9e13ea799cb9701b1ada",
+      "e:505d327b35333a13": "sha256:5609f4d028362e04a1f5c7319bb021c7d0989bd5c11fceacb011c4f31d4320a9",
+      "e:51de935b46e10706": "sha256:a90f93c06fd74525ce1649e18c4c8d48fb80412beacf8215b449946c715f2c92",
+      "e:529edf30376b6a2d": "sha256:62cce56d29df0499cd068f0ce38406518cba5f606acf76f78898db249a21dac9",
+      "e:53358d295ca71a49": "sha256:71d02ece16f8a189afbcfff465a09447abbaea33fd8161f106ce05e3312831ec",
+      "e:57b7d707b5c0bbf0": "sha256:8d47b63c53a657665febac9bf6fcefa1ed714620419914e590207e35f3c6b17d",
+      "e:58c3530f2cd83eaf": "sha256:bb78b3f80284a51ff9f58cdabf27bdafed7db050193df5d07ed8ffbd03e067ca",
+      "e:5cfda33a06b04efd": "sha256:99ae6b25c679d4b9f743d964646e82647dc0654262e946b684eef834af52fbcd",
+      "e:60c12d0a2665a9fa": "sha256:19a15099d6f72b4258a5346ae059495bb1a9403e4c4f02d72d0d495467de6e4a",
+      "e:626cad2477231131": "sha256:c3dd7013fc2c0db4aaa0ef965987ac53f856fbdfb96474c07d02761cb630e60d",
+      "e:62e8eb82d8c6da91": "sha256:f114a54f83011430816a048eb633f6fbb9de0441fb456a7c2b1b27c8bd4cf799",
+      "e:6303cca331e140cb": "sha256:17b3c693e4ede6e2cfe9b3974dd45b33e9be3275b9eeca0fd1caff3d88b0fd7c",
+      "e:63c0b237739326cf": "sha256:600888d76b974194203598377d26762f0f65dc165920ef38d30d1c9f0248bdf6",
+      "e:65db5b50a54db0e6": "sha256:e7de079ede42c6ddc677f71d2b045af556cb3894054797c094811e863c15f9c3",
+      "e:65e6bdef9fba946d": "sha256:05270ff15e0c82ae5d1123b669fe3f0401e191f8e16082a5408188c3b3b55ab8",
+      "e:661284a721d84e6e": "sha256:1b4cf9e440ba6d7f8c696782b1d82f377d2a9311c32eaea6d45151943e086134",
+      "e:665d52ab17ee3f37": "sha256:e6255b9abd377cb1a8cbeec1b0b7ac8215bc2ca73c163495f3985456c760905e",
+      "e:67a2c6d45c608d6d": "sha256:f7d61dd9127e208524b390203deaa1a11d10b8850f9adf1c600a2a9645583083",
+      "e:67fea91529acacc9": "sha256:e8dd498542b5c9d274b1977ae33b8a415a0a54f7f8056deb399746b65b8aeefc",
+      "e:68472f1c55f8846d": "sha256:7b59dccfbcc4b4f33ae8e9fa6f0d7ec52032ac03dd633f6a5b2ac26dd538708c",
+      "e:6a24eb690869317c": "sha256:0444fad0986ad210ee77236cf527f84db657f569138cc5af4c063d9b71d19fca",
+      "e:6adcc0d43ce1aadd": "sha256:0e66b434210b3bac884d527cba9055a711079695c1b34e77df849415782657b1",
+      "e:6afdda33d2041609": "sha256:07a69ab43fbb9c9dc495569bd2931b6d45ec1ca1e0f0fb884a17148f76c08f4a",
+      "e:6bea645f85bc5701": "sha256:501b5c232c0ccd0bf6b0ad75f95527eab7b766c6850fae8dd8ea8b59f1957e8a",
+      "e:6d7549bdf7b873f4": "sha256:53dd99639c2b30e4c4c8829475c4d49acaa276fc1daf8758fed2ec38dc0db0a6",
+      "e:6e5ef0d7b7780bea": "sha256:e3449227b71fe43d304112371ca3faa4f7f5650acfc041c252554554481c6225",
+      "e:6e67b58f378ed97b": "sha256:1bdd4934457d5b04a64bc37942a9d489b7f59f3c1441bffef83c1fcb1b188876",
+      "e:6fb17ea19bed58f3": "sha256:f12b23002724be32d6e34033536132dff76356d40c848731adf58f307ba101bb",
+      "e:719a5074570dab0e": "sha256:88d6ac147624decd0727981cc3beffc68968fa6aeb6c41f32b27a569edd2703b",
+      "e:7553f71c83bc03f0": "sha256:32113a5abb52a1e1ae3b67d926e864f67635e9870c2dc772d40cdb55f0538dda",
+      "e:76e937fd6a693126": "sha256:4f594a71697a700ef1fbf6c567d16c580c2aa71efeca15a414a268fcbe1f9c2c",
+      "e:7863f4bea5187373": "sha256:09b3d03ff007360885bfd310fe8e0d95fa4ba54a7ae35e71ca9b1e6971a62eb1",
+      "e:791dbc978a57fe68": "sha256:1f243b4f1234565f37b192f8b3c33db2285f3e6d20da8e227fa1a00f9c751126",
+      "e:7d25b850f7fb1f6b": "sha256:3ce5eed63804e29bd6c0e1a0cb8b1e7056f462a095aa7049acf4b8c94b738e43",
+      "e:80a77597fc1f67aa": "sha256:31e87ee3a2e8da5df21e7c2c46f89a6da3b4063e01492389a22d8b90d9fdd66d",
+      "e:80f64ceb00b31d3f": "sha256:5e6413230a71c17315bf2a2d3deec670192f22ff3ba1f7f6a34d987fde7e1ae0",
+      "e:8425fa158a4ba7dd": "sha256:e2228a19ff4b2f1b7bc8a85af86053cb78e36a5c7219984626d7b30b00193346",
+      "e:862e7a68efde49a7": "sha256:e138817c00847cbf9115d392bf4e2b12fe4bac248a6dde0f68df2ee4cea735a4",
+      "e:881753071bd31ba6": "sha256:ebaa6522154c7f1700af3b1f1355dd0ddc4ddc3a3413890227da5cde2792cbc7",
+      "e:88f6c87dd09ceb64": "sha256:0641356ae597298878ec821dc18c2ae198c34c387239a97b9c9eeea0c61f9867",
+      "e:892a3fe03804f813": "sha256:84ce34b9edfb3c41d8bff2506eb904f9e0ec796025a361c86878f32db2768bd8",
+      "e:8b110becc99e8957": "sha256:0ab9300727c951875ba3e609fbe6828b305cb3f6cd1dfbf5b06089549319d327",
+      "e:8b6919f3e8320788": "sha256:8cf0be0212385916c3d1965d2ddad99e84874d9c32dc924da70a15f08bd9d7a9",
+      "e:8bd08af08e3fc9c0": "sha256:0734155346e3ac0ed3bca19e9567b0604f67ffd585596741b01cf90cc25677ff",
+      "e:8d89e55d68af3344": "sha256:2ae6963c86b9d13784602b627e851da8a6308f32cb05d263ac7a88fa6528479e",
+      "e:935a4edb6462c67b": "sha256:7c44f92d3aa984302ade9beab60339b0a51e3ebe02b2b8a554f80f8c94c6b45b",
+      "e:93ffd4319f98d4b1": "sha256:ee4887ee129aca6d94832a3872a9d754f79a45bacc64c48f42ba2c5bed86dace",
+      "e:95aff7286b39b19f": "sha256:c35b098425dbd34c71852ce5d110f89c2b476b1d8da30165785cd03690e950ca",
+      "e:9806d37a58b6413e": "sha256:f38f097211c777842ebf6ed7c58fa58ff5c9646303cb7d973e8bc09e3f5117f8",
+      "e:9b29a47614720dfa": "sha256:1144db22dffb835b1a3d7312fb07f342c428fa576e99398dce9785bef0198edb",
+      "e:9de99bcef72ba7a9": "sha256:11bf0dbef8113cf5cf598141d2fed47e9dd53b53ea1e9ef5fc1abf78ca5c8b57",
+      "e:9f091b6e048f04f1": "sha256:8b3e78ddb8c0d1e39c99ead223dab27cc95bc300ee5ea991c8532247a7eb9905",
+      "e:9f7665d9df9bb778": "sha256:bcafde5e99fa27e1714d2364389eb2f613cc209c777d2b15c3644318ccf8fcee",
+      "e:9fd6da78ed50d172": "sha256:bf1cf733c4b878aa8733e1f090f7c10c9e42b871ca812db52b385ce93c70073a",
+      "e:a0254d9e81d55ef4": "sha256:2ac138130ec50e68d3ff145a3350972ff22aa7ffb6a38af7d266bc7ef2c7773c",
+      "e:a95036e0412d8199": "sha256:3dbcc3bdbe0aee9b6485c3e9a004baa69ab7af97e1fc2fcd4a854ba09a5f19dc",
+      "e:abf243ce34b235bc": "sha256:370ed477373f408d2a5d103640dfac7ee97a1e2b3aaaf5326472929556ae9ded",
+      "e:ac2cc41555f937e9": "sha256:974ded82a11a4328c8631d99991b8cf0a250ec0d446bd8cb6cda54c4bb5d1c43",
+      "e:ac433ef172b06d54": "sha256:02d59117d78759352bbdaf4b88fc526297b84b7ee6a229ba27239110a06da92c",
+      "e:ac5e0b12a8d6ab01": "sha256:d4d0d7c284dd6a36f8df9abb2254979179aebb46b0a64f5d98ff88249fb91bae",
+      "e:aff213bfd56b7983": "sha256:25eb15c1580e200b6c6d063f8a0d505952500e3e44848033782865b933b15a2b",
+      "e:b1f52ac4e896b0f7": "sha256:e19abde537ba788908c43752674b26ad4003093520d4ef2e47e6c3a63a0f4fe5",
+      "e:b3a41ba440577fd7": "sha256:1eabfe4b7c572c95f7fe19e3f7cc930a188526baea3e92b3a2d137d3aa1d8c94",
+      "e:b54fc675840ac6a4": "sha256:6b053514e608550251ff5b3ca32c241774ea66c9c51622e6ecb003fac9b6749d",
+      "e:b5d11b013d834553": "sha256:e11ef755f6d21e6ad2604607139c63d948134daabe6651e5f3477e70bae59bff",
+      "e:b721bb35cdf615a0": "sha256:fb1576737d62e53c6db032b76ec33a9c7d2a32b5118023a10350fe942b17ba90",
+      "e:bb95db5b9e593645": "sha256:9caad827bfa1648b13d6766ed2edfbe9868bf58d4235941a7b7046608ed0571d",
+      "e:bc674285d24c1d4b": "sha256:ddcd715606b86710a7434e887433c242b8173e1b56bbebd00a83a67ca872f826",
+      "e:bd2635304fd5d10e": "sha256:1f59e65ef8e38f6ab814a88c84f5f11aae595cd2314e8f6892c890d68b66bafd",
+      "e:c02fb212eaaadbf0": "sha256:695ac1493176c5232fb1b07b3ce5861b64fdc6bac0be66ba492b4d26455fdd30",
+      "e:c5446dafd560e13d": "sha256:cd295c3f0c5fe44dcf7b680def95f3df90956e929098851c973dfe653c4618f3",
+      "e:c5e6b2e001158a31": "sha256:e8450d1f140a546bf0d3f08ff4cb4f41e9c40cf3e1e539195d51efad628f4f84",
+      "e:c790f078017a1ae0": "sha256:e507be23c852c630012587e1150d5d25ed679ef3e87903b29952dd28cb068b37",
+      "e:ca084feeb40a60da": "sha256:d8cae9d20a20b8084bce30c713b14c90cff7c46dbf93afb8fb65adc5cc27d01b",
+      "e:ca78aaa992923c38": "sha256:6b6514e2659d40f4b8e9aea7ec8d0f77c436746a08fd6e2f2c58f6607512057b",
+      "e:cb2cf81937b60827": "sha256:f99813842cb232db3503ec8d516222b8f0632fee65014117b1ea9d09b728bbae",
+      "e:cf435978ca4dd874": "sha256:0ebef5c1ef96a256efdf1d2ad5e87fa95b3b93b8d38af7b899172984a4401c31",
+      "e:cfc9c0eb34b4bf91": "sha256:43867a14b003cb6c5087a13cfbf613d3967be79291ca409aa9539d8dcf5cbde9",
+      "e:d0249f2e0cbf7b87": "sha256:e4e6b06b49648e9b661f139a5e77467db67ed35999ec977916f5e7e3b9c4d4c2",
+      "e:d08224bc64d016d8": "sha256:c9539a74d8d8de6208e4aec8bc56823c6611d052314096d8cae90a3159657e61",
+      "e:d3f7415233f3df35": "sha256:44875c96c32bd8a00c9fbacd93c699db89fb0fa31242dca90a1acce5d43fae89",
+      "e:d4b3e45d3bbb06ac": "sha256:a2548be073a5ceff2775e0cef8a02e1f74c76a674d5c82c800a2177e78ba605b",
+      "e:d75cc790ef9623ba": "sha256:9fa156602d33254971262b026f761d1dd35942ea7ef19b88cd7df95b55e57b9e",
+      "e:d887a2a0d1881e91": "sha256:72f3e99a149d83a7902d66efaa85237fbeb7477bd0b203995906b42e653588a5",
+      "e:da2a826b1cd0a32b": "sha256:554dde8060f63c8766bfb466f287e89d94b3291957b96b841642dbe3c4116abf",
+      "e:dafb51e712e7bca6": "sha256:5a17efa24a4852a8aa122facc1eb7ce584e9a039706bbf7809151d2c847e26c2",
+      "e:dc291f5a67441454": "sha256:e56745cded76eb6c9c823b3fcb3f49f6ea2e407d4684ae6066f3f7fcae3a319a",
+      "e:dfab2b10b91852a3": "sha256:79ff936a767da1dd1e8ca8f68803bedc50af6d55378d0653063cb5454eed59a1",
+      "e:e1a284347a8316bf": "sha256:9ae55450c8c02a05a0f0cbecd10b715063477e1a7c8c2d3706b1729d79f7ec34",
+      "e:e294d8350835d9f8": "sha256:10d3095d23d985070353cbb6303a6157b3a5a3fd08e831c6fb81adf75292714e",
+      "e:e353123aa8bedcbb": "sha256:c3c078eb8aa7daaa1cec3e2cfcd1b2427171b3968092ff789edd2c9c7b97c649",
+      "e:e3d35a3479a7e5fe": "sha256:3b069a9b9491e4460c6ec74593d96d339340a29c3f6fa6f95c86ea614b200450",
+      "e:e585458c95cc9777": "sha256:a406023b624a7916a49405a829e387f32218161f04331e4a9fe1a883a95525ee",
+      "e:ede21f624779006b": "sha256:7a53edda99cd15c357c91d671de66866b29497a27a0048cc9131048ffa8d1d8c",
+      "e:eea131346e79feb7": "sha256:8aa7bdb9f78c97f101c3a6a654a36189751f285364771443ae84dd3d8d3250c3",
+      "e:f0bd4a6f1e13af52": "sha256:bcf06490af4a224b13afa0b1996a95366f914c90f10165bb95ee3a532abf8b7a",
+      "e:f10ebc346a421d13": "sha256:7a83889510673aeff48729b399927533a55f6013f89577c5b86d1113d3572ac2",
+      "e:f19b3ab47e0293f3": "sha256:75043c63abd7a130f91eae25b5f24e39d5ee9e8703ccfb1517bae111c0be6409",
+      "e:f1b2c1bdd56b9e0e": "sha256:b5911ae81808761aed30f77fc639213afc12f3b8cdcc3a59b5f6fc3140f421fb",
+      "e:f4112b94ebe1974a": "sha256:ab6d938a3ac8969a6be77280c78f06d7232e442f9df988a7938c5b95c395f4a2",
+      "e:f5a4878821166e60": "sha256:aa15f0f737d10513b5d15cbbfbf464651e5bf6cbca614e09896a3e5bb34a2c8d",
+      "e:fa95e988f9b6d360": "sha256:80b4962ae0c5f47ff52e8ca242bb937045178668d3a6754014ba4aeb49bf3259",
+      "e:faf422a7583d2c9d": "sha256:0b2234f38b292f40962c34ec27dce367429345217b8aafe3e6e36af5ac490ba2",
+      "e:fb0b52c6d3752825": "sha256:e44285bc59934494e81d8e30dc5249bcde60b1a1c56671bf0170566c88bf5a8b",
+      "e:fd56952a53a4cf1b": "sha256:407c086acc86c7f040abb64fddd997932d3c767af606960444b4476e697bdde4",
+      "e:ff3ae4e49ed29a83": "sha256:ec84172d8fca2039c0e1a5e262030193e1290b285fce0d1cd1aa947381559336"
+    },
+    "elements": {
+      "bus:links-plugin": "sha256:bcdf7272fe21df263d67b33e20cb0126a7f9955552510a7f0f60a5d016840303",
+      "bus:presets-embed": "sha256:12875d1ce444bb4bb00527144179868ef40a2a097916f559331343582b0b1571",
+      "bus:verify-runs": "sha256:6b678a2053d2f0ae8c0b46b9b3531c4a532ca128e7f74c0d345a585cf6b2e172",
+      "hub:impl": "sha256:e02f07f1e619348747cdc748c5ba482cdb25f6de66f5538c65b53b508074b8cb",
+      "hub:sandbox": "sha256:42b4638373bac220b05ced2cdf89e1d3cc5be021b366c0336d6e21e965c8b305",
+      "hub:swarm": "sha256:c9e716db4ecf42051e0af4fd39f450de0f5911a0fd1c6ae7de1d802853008ff9",
+      "hub:verify": "sha256:2759e75737053ba9fb32ed77e6e5ea6edeed4d30d9b75971b093b918e984228d",
+      "lane:page": "sha256:4d35608a9214b51235c81a93da9da1f733f52a1017c4b224071bba4636e3f0ff",
+      "lane:parity": "sha256:a31d944510d350484506dfd7a88bf1db2b2535f3008d3684e0e99fdb6690e513",
+      "loop:sandbox": "sha256:742c98e35fd15bb5a214bf170d9f9e874be4e4e27b7e723507c09289b699c713",
+      "sec:build": "sha256:0277a696dfa9a61fe6e03af35a508df37eb7adbef36d1b1f6e548ac5dd4025bf",
+      "sec:checks": "sha256:4071016a362d76ad82c3725af7cd6be4e6293920962ea9986879fbce2aa6cba3",
+      "sec:chk-armor": "sha256:b8c987a67621034342971bb48fa03a6e0b030f0e4a9ce030829f1615b12c58ed",
+      "sec:chk-bench": "sha256:7bea2ccf230bba66a1be12c878d92c53467d3df9c7c189ffd2d2faddd07de7aa",
+      "sec:chk-cores": "sha256:98c3b0007c08161ea18a812cac622d72fcad6e78bc6456d6af94d5001017abf5",
+      "sec:chk-golden": "sha256:d76755a88bbccb07a3e9b160a23b9e22a228c13fc4511d56db2968431e95f0d4",
+      "sec:chk-h2": "sha256:7079f3e6048d5c2507b2c62a182fd3f6d2fa58e14306b4c5558320bc25523d10",
+      "sec:chk-h2-harness": "sha256:fa03f2c6f28d3ed78d9ddd91d3d3d534ad6a19d51c42436900c6f85860cda113",
+      "sec:chk-h2-parity": "sha256:0fc532bc190a9755c6f09e1765bf59e9c28ef94bf79101ec7d45d535980c490e",
+      "sec:chk-labs": "sha256:26d6ee297feefbd66e10657f77016c559ff772a5b6507f606ba29641cf72dd39",
+      "sec:chk-legsrc": "sha256:2a3f4ce17d248e609ee60cbfd0e4e7372394a00444e1faa3ac7905c59e51683c",
+      "sec:chk-night": "sha256:e67317418378fdc2dd198f69aaa642365e29c57eaea8f17457509870011b8f52",
+      "sec:chk-parked": "sha256:8d02f9f6a0d5d849c5c8be1d2dbacf987197645ed2e657cef040a9968c560f1b",
+      "sec:chk-patch": "sha256:fc6f5a3090c756905b7a3e7424b26016aa5eea2fc1adc53b9f14a5ab16ea8ad4",
+      "sec:chk-pl-param": "sha256:92242d9b993e98ce1e1f43a1ee45e11f9bae6fa6ca817d061b538cce28f8833c",
+      "sec:chk-pl-sound": "sha256:ad75ed1982cf5eb971b9c674982b2b99e5ef1e9038247ce51e964807cc13d54a",
+      "sec:chk-pl-state": "sha256:de51bff5d39b78914fc4f84a832ca76d3ffd194b444ff2053491c4ef8cede8f3",
+      "sec:chk-plugin": "sha256:9507c3d0299b8d5a46cf184b450f1cdb24935da8ad17423ef42cf923d85435bb",
+      "sec:chk-rack": "sha256:4cb4998a3f319430bd6fe79c00198c3d1d7d7d0f50031c7e06fcdb7490745357",
+      "sec:chk-repo": "sha256:c71b592f859f7e90258c56cfc1d89025747574572bc37f9b954cf7098487d2d5",
+      "sec:demo": "sha256:02f51e73eedaf38c6a91e67842a34a5fb8f581310429d4d8be898c3b6548c8d8",
+      "sec:design": "sha256:f5cfdb857c8a7a215ae7a21f3560321d14d63c5f2a920bc8792265b74b69ac0a",
+      "sec:design-bundle": "sha256:9585208cb840b9cac5ab75398de701e829ac2e34a10020603edb41d08f435033",
+      "sec:design-master": "sha256:a017ebc42b65add1569d388782f11ac0bc1aaa21fac6268edbfbc4efb8449007",
+      "sec:engine2": "sha256:e1f5100b3882c0f4f97fc715154f6488a9dbec2f2c32050b92751fd15def2b4b",
+      "sec:engine2-core": "sha256:9db5a7a6e86c3a3e44d5f55678dbdbd4cfdbfca4202ed0da16db97902c712a2a",
+      "sec:engine2-data": "sha256:9a7035b2a73d499f8fccfb37d48f79c5e821b33b32bc0755c59bbb524b2c50b4",
+      "sec:gui3": "sha256:57737b033922dd27d2a9bff3e94d7eb2de3a30c519654cda3a0838820fa97134",
+      "sec:h2-cores": "sha256:f9d7f51c23f81cd6e06f5ceaa8b068691a5a0ce37646961d8d6ecc4e755ce902",
+      "sec:h2-engine": "sha256:2a4909a8c2984c99931131efdbb4ec0bb9f0e3b8b5173e131d4136b99fac348d",
+      "sec:horde2": "sha256:21e6a65c3483d026061c5de9c4bae2d63221ba0435c704b90c71f6bdcee8c3cf",
+      "sec:labs-fx": "sha256:200f359db5f9ae4ea97d30de3cab5aff4c973c80552624e93d194904aa3e6139",
+      "sec:labs-layout": "sha256:56bab23cfa3aa7df694419076dc3c9c5982ace4d29c974e538926f135c6d7858",
+      "sec:labs-morph": "sha256:b53c0fc1fe1d655cec060fcf4f4eb00c49da99ef9e28613d7b218ab3f1d727ca",
+      "sec:labs-sound": "sha256:ddd4b8cdad21e2e5a346390d8b682020c856df9be2fede6e7d8b9038f03dc673",
+      "sec:legacy": "sha256:4899dc804d6bd38ac247088a764c5db39465249b3df09003e372e21b9ec31a27",
+      "sec:legacy-cores": "sha256:cf05be4d05ba9ce2b12d3ca4d6a11a59b50e8a53decaa4e1e03fa3fa3d6131de",
+      "sec:legacy-parked": "sha256:de739552c94defcc8e06430427afe1ccc1365761bafa02472573ffa3bda5228e",
+      "sec:legacy-presets": "sha256:942792b91ead6ebfae2833d388ad7e357156f446baab5d1399bf083e0e493aa2",
+      "sec:legacy-shell": "sha256:cc51d03a6de772dff94ee89400d39c400d9d089ed65ba485059dd263fada51da",
+      "sec:legacy-window": "sha256:a88a53266a6f08ce79c7d273a6ee97a28eb0d91322b96eb79f4f588467a737ee",
+      "sec:mail": "sha256:e32b5d60da7cbc64dd481303e02f70f4283fd8491fe65b64d4d99b1d2048422c",
+      "sec:mail-arp": "sha256:717d2b44785d4f19a72dfb6f70be8fab26d8a7dda1a516af240daa267a8a63b2",
+      "sec:mail-autonomous": "sha256:62c44fbb4c1cb94da4ce140872832ed3e07f3ce4bdb98de1661758b3bed77a2d",
+      "sec:mail-bulwark": "sha256:ade3bbd6570afacb6a9db512023389d3fae8c2612b82033eec8782a6f7f9de63",
+      "sec:mail-echo": "sha256:cbbe68f7d0818255863ede1ad4bb95cd7c97e344aee956fa3a307a18dcf200e5",
+      "sec:mail-kiln": "sha256:f09bccac08a7ba4efeb694b9f8a8ae8e4e4066ba803d3610d2ce5c408684287f",
+      "sec:mail-loupe": "sha256:9bdbd51dee4e440d336f452fce1022531c617839b546577d499dbd72a0f71c90",
+      "sec:mail-mangle": "sha256:0e7fbcb4d6f98db4d333bef2ae5cd156b8c2c46d8212927eb5806e04d4c8f0a1",
+      "sec:mail-maw": "sha256:c14d6fdd60131b3c3e41175c1aa247e4265edb218bbf937716797e47ec4aa70e",
+      "sec:mail-scape": "sha256:3b313f3faf0eba3a2b5ca4653382f93354bb94f4337e3748595ded8e30a7c8b8",
+      "sec:mail-sluice": "sha256:dd2d13388623cc4254a86496ec091f84f1e7cdbd03f1460ff04976c61e9f9bee",
+      "sec:mail-weir": "sha256:bf289d0bcaf50cabfd907a9935f079ae04ee21acab7358616ad4f4dca4ea1d25",
+      "sec:manual": "sha256:a65e156813023f2fbf3bfcdc2c60b13cf9cbb045cbc791a1d4630a3bec67d18e",
+      "sec:os": "sha256:9fa51c2c4036db3d624cde18913fc6ba7773e91b22699794eda17c5663609ee3",
+      "sec:plans": "sha256:9a10888ae684f22e9d39e05b48a486c9bf87899078b76ad5e34de8d58bfc737c",
+      "sec:port": "sha256:15502f3c3b8dccbc335dba9a0280692a2694e3973b9f2a455ca325b4f81a6f3d",
+      "sec:preview": "sha256:d3a800ff7e305da29055e6a3ef32d120a1ba63c7e621b873f194471ea4160c3f",
+      "sec:rack": "sha256:9bd17ed38d19eae4526186046c18ee72055e6db2e025ad8c23211dc28d9662f8",
+      "sec:records": "sha256:c874c0cdc0908c4fead42c6165354695eb62768bf585a89ea9d5785760e0485a",
+      "sec:refs-cand": "sha256:957829ee9356febb4b8adf83a4698955b356a67d0bf09314d5cc592f905e2cf4",
+      "sec:refs-parity": "sha256:565ed22ba7c1142460baafa9ecbfec206ce82835621fe907818d4c1c393683b3",
+      "sec:release": "sha256:c2e5c7ba71a515b591b4ac08b81e4fd20c48929fd90c26ade2028b6541b35f3b",
+      "sec:sdk": "sha256:f36486c41e76123111b3c004e361b7e5c66bed4e029d1c1290bb9ff9a0345f8d",
+      "sec:sdk-au": "sha256:9d76987f000139b9d9dea700a5c094f0f5f129c7a6e186d5ced32c1dc6f86ef9",
+      "sec:sdk-vst3": "sha256:ad5d1da2aaf34dc867f64bfba713522d1f76ab20baed129a31193e4c7ec4c5be",
+      "sec:sdk-wrap": "sha256:ab342ea22489b5e62b9c79da3eb43ba1a83c193fa54247ade871fd1f6347e14e",
+      "sec:siblings": "sha256:c512d2148678a0ac61625585621aab1d06528c1a5b355b36b49b2983a5292552",
+      "sec:specs": "sha256:95ec84e7b44120d3fc0f512c576c23ac8e331c1f87512071e789a2ae782176fe",
+      "sec:specs-docs": "sha256:a57ab70d36ce635bae7e0f7648463a2df89fa486c4ac0b8a6ae34e544c270705",
+      "sec:studies": "sha256:70d452987b8856dd96236ac772bb1e16998e74e46663f629ddcce5aeb9eed53c",
+      "sec:traces": "sha256:36dd39999136104392f518cbbe5e2e056383a127e255a14086499f35fa952f01",
+      "sec:wavetable": "sha256:16b4e0f9a3d131d05168d93f9f855697d03ae0d7d8a06cf7ca7bcbd0699423d5",
+      "sec:win-mac": "sha256:7ef5d9e5dd94304651051ea25f7d2d68052d693f6764c56f43f81deeb97b4aa6",
+      "sec:win-win": "sha256:97fbe8351a7006d5d3f7b56f9f2f133da0616945a063f4e7b5a2a8af892fe108",
+      "set:blades": "sha256:c0c08af90fbfe85c0ebe4e8b8277479d4ed003a78c50a08d69c21ce02908d45a",
+      "set:parked": "sha256:05dfea20c2671e0006c9a1863c79bab4c2e6ab25ee70c435073fd76dcb14154c",
+      "twins:window": "sha256:fbbd073eed8b85c393cd4529e2e0a737425860924eb1dec843d1136692b160b3"
+    },
+    "questions": {
+      "q1": "sha256:5f8fb366a84f62f0f299cdd0a2f8c6c69da34dd26bcfb1fdd0095851a82398eb",
+      "q2": "sha256:595fd05183c75afc30c1d8eef8712c8eb55b06eca69b8f6e8960d5b6b2153502",
+      "q3": "sha256:b4a4648962eb60238576ccd30541fb6b5124ac5e16245c38f135a6e0654cba15",
+      "q4": "sha256:31395cf91e2efac864081a6b72392d936b0ad08342be3732bfd4ae9b502c1ca5",
+      "q5": "sha256:33495f3e9e54ae1f815bc41056f1daddeed542110d8a58d063cc3d8fbcb783f5"
+    },
+    "roles": {},
+    "view": "sha256:4234f1d088691088172702608fcc73561303c30650feaa59e6a8856d770f79f6"
+  },
+  "brief": "loupe-007",
+  "commit": "e013f9ba3b2e56ac374c745c953631287f1de890",
+  "graph": {
+    "hash": "sha256:d61bb64254f47b7bed729bdb960a3fd968abe7197bfc7d93ca76c29c68548893"
+  },
+  "layerE": "P3's gate asks whether the Structure agent proposes the legacy / horde 2 split unprompted. It did: its first proposal and its top level, from a session that had not seen Loupe's ROADMAP, traces, earlier maps or mailbox in HORDE, on instructions that name nothing about HORDE. Weak evidence all the same: HORDE's README.md:15 says in bold \"Two products live in this repository\", and the session read it. One run, so a yes, not a rate.",
+  "note": "Stand-in for stage 3 until Q-005 writes its schema. handed-back.view.json is the map as the Structure session returned it, and as the brief described it. baseline is that map after a critic's corrections and before any answer. The provenance rule is Q-044's: HORDE's answers enter as inferred or proposed, naming its session; only Julian's confirmation makes one annotated.",
+  "proposals": [
+    {
+      "claim": "Two generations of the same instrument live here and do not share code. The legacy plugin in src/ is the only plugin the root build makes. horde 2 is in h2/, engine2/, tools/ and docs/design, and no file of it includes a legacy file.",
+      "elements": [
+        "sec:legacy",
+        "sec:horde2"
+      ],
+      "evidence": [
+        "graph: 0 edges from sec:legacy to sec:horde2; the only edge back is a reference from docs/design/gui3/shell-data.js to src/gui/gui2.html",
+        "DECISIONS.md ADR-186 item 4: cores are copied forward, never shared",
+        "README.md:631: horde 2 has no plugin shell on main"
+      ],
+      "id": "p1",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "The engine horde 2 will ship is not in this repository. h2/engine is an earlier one that only checks and benches build, engine2/core is an outline with no code, and the engine the preview plays comes from a separate private repository.",
+      "elements": [
+        "sec:h2-engine",
+        "sec:engine2-core",
+        "sec:preview",
+        "sec:siblings"
+      ],
+      "evidence": [
+        "graph: every includer of h2/engine from outside it is in sec:checks",
+        "engine2/core: 31 files, 1968 bytes in all, only comments, #pragma once and #include lines (checked by script)",
+        "graph: miss:horde_engine.h, included by 11 files, all in tools/engine-preview",
+        "README.md:513 and :600: the tests and build live in two private clean-room repositories",
+        "tools/engine-preview/build.sh:21 takes the engine from HORDE_ENGINE2_REPO, by default a folder named cleanroom-engine"
+      ],
+      "id": "p2",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "The browser prototypes are the specification: scripts run them to make reference renders, and the C++ is compared with those. Two of these references are filed under docs/design, where they look like labs.",
+      "elements": [
+        "lane:parity",
+        "sec:refs-parity",
+        "sec:chk-golden"
+      ],
+      "evidence": [
+        "verify, full suite: gen_goldens.mjs runs, then \"$build_dir/parity_check\"",
+        "h2/engine/engine.h:6: the parity target is docs/design/scalpel-horde-engine.js",
+        "tools/golden/extract_glide.mjs reads docs/design/bend-lab.html"
+      ],
+      "id": "p3",
+      "review": {
+        "note": "True of the legacy cores and the old blade engine only. The 1.0 engine answers to specs/SPEC-ENGINE.md (README.md:509-515). Found by the critic, and separately by HORDE's session (response-007).",
+        "verdict": "corrected"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "Everything is judged by one script, ./verify. It is the start of nearly every test, and CI runs the same script.",
+      "elements": [
+        "hub:verify",
+        "bus:verify-runs",
+        "sec:checks"
+      ],
+      "evidence": [
+        "graph: verify has more outgoing edges than any other file",
+        "overlay: 77 built programs it uses, invisible to the crawl because they are named \"$build_dir/<name>\"",
+        ".github/workflows/ci.yml, docs.yml and nightly.yml each run ./verify"
+      ],
+      "id": "p4",
+      "review": {
+        "note": "./verify full is the main judge, run locally. CI runs only its fast and nightly parts, plus sanitizers and pluginval of its own (ci.yml:133, nightly.yml:60).",
+        "verdict": "corrected"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "A second playable plugin sits under tools/: the engine preview, with the FX rack and the GUI 3 page. It looks like tooling and is where horde 2 can be played today, but its README calls it throwaway.",
+      "elements": [
+        "sec:preview",
+        "sec:rack",
+        "sec:gui3"
+      ],
+      "evidence": [
+        "tools/engine-preview/CMakeLists.txt is its own project, not reached from the root CMakeLists.txt",
+        "tools/engine-preview/README.md:3",
+        "tools/gui3_inline.py:29 reads docs/design/gui3.html"
+      ],
+      "id": "p5",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "The blade engine is on its way out. h2/engine and the checks around it serve a sound source already ruled out of 1.0, so size here does not mean future.",
+      "elements": [
+        "set:blades",
+        "sec:h2-engine"
+      ],
+      "evidence": [
+        "docs/PARKED.md entry 27 (ADR-424)",
+        "DECISIONS.md ADR-437: how the blade engine is retired; h2/ goes in one PR"
+      ],
+      "id": "p6",
+      "review": {
+        "note": "Most of the checks around h2/engine, not all: metrics.mjs stays, and the clean-room checks guard the new engine (ADR-437).",
+        "verdict": "narrowed"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "Six headers in src/ are in no plugin. Each is included by one check and nothing else, so its test passing says nothing about the product.",
+      "elements": [
+        "sec:legacy-parked",
+        "sec:chk-parked"
+      ],
+      "evidence": [
+        "graph: filter_core, station_core, strata_core, svf_core, swarmalator_core and osc_preset have one includer each, in tools/",
+        "src/hypersaw_clap.cpp, comment \"OSCILLATOR PRESETS (B20)\": the plugin side is deliberately not wired"
+      ],
+      "id": "p7",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "The factory presets are product code filed as documentation: the JSON files under docs/presets/factory are compiled into the plugin.",
+      "elements": [
+        "bus:presets-embed",
+        "sec:legacy-presets"
+      ],
+      "evidence": [
+        "CMakeLists.txt:158-182",
+        "graph: 45 preset files are inputs of generated/factory_bank.h"
+      ],
+      "id": "p8",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "The job demo is built from the GUI 3 page, not the other way round. A change approved on the demo reaches GUI 3 only when someone carries it, and a check makes each ruling record whether that happened.",
+      "elements": [
+        "sec:demo",
+        "sec:gui3"
+      ],
+      "evidence": [
+        "docs/design/demo/page.py:227 reads gui3.html and patches it",
+        "tools/bench_carry_check.py, header (ADR-436, B762)"
+      ],
+      "id": "p9",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "Effects come from sibling projects. The rack hosts them through one interface, module.h, and holds none of their sound code; the default build takes two, Weir (filters) and Scape (reverb).",
+      "elements": [
+        "sec:rack",
+        "sec:siblings"
+      ],
+      "evidence": [
+        "tools/rack/modules.json: two entries with test_only false",
+        "graph: weir, scape, kiln and mangle headers are all missing files"
+      ],
+      "id": "p10",
+      "review": {
+        "note": "horde 2's effects. The legacy plugin has its own in src/fx_rack.h.",
+        "verdict": "narrowed"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "The README says the flush-to-zero switch is run by the engines, the rack and the shell. In this tree neither src/ nor h2/engine includes it.",
+      "elements": [
+        "sec:horde2"
+      ],
+      "evidence": [
+        "README.md map, shared/flush_to_zero.h",
+        "graph: its includers are the preview, the rack, their tests and tools/h2_engine_stream.h"
+      ],
+      "id": "p11",
+      "review": {
+        "note": "The README is right: the engines run under the switch, which their caller sets (shared/flush_to_zero.h; tools/h2_engine_stream.h:205). The map misread it.",
+        "verdict": "withdrawn"
+      },
+      "unprompted": true
+    },
+    {
+      "claim": "twocluster_check links the whole plugin but only includes src/swarm_core.h, so the link looks unneeded (not tried without it).",
+      "elements": [
+        "sec:chk-cores",
+        "bus:links-plugin"
+      ],
+      "evidence": [
+        "tools/twocluster_check.cpp includes only src/swarm_core.h from src/",
+        "graph: depends edge from target:twocluster_check to target:HYPERSAW-impl"
+      ],
+      "id": "p12",
+      "review": {
+        "note": "Checked against the code by the critic, 2026-12-26.",
+        "verdict": "held"
+      },
+      "unprompted": true
+    }
+  ],
+  "questions": [
+    {
+      "answer": "It fills engine2/",
+      "answeredBy": "agent:HYPERSAW (response-007)",
+      "applied": {
+        "conditions": [],
+        "edges": [],
+        "elements": [
+          "sec:engine2",
+          "sec:engine2-core"
+        ],
+        "roles": []
+      },
+      "askedBy": "the Structure session",
+      "confirmation": null,
+      "elements": [
+        "sec:engine2",
+        "sec:engine2-core"
+      ],
+      "id": "q1",
+      "mapNow": "engine2 is a collapsed part of horde 2, called a start tree; horde_engine.h is under Sibling code, not here.",
+      "nodes": [
+        "file:engine2/core/api/engine.h"
+      ],
+      "note": "engine2/core stays a skeleton until then, and its inner folders may change.",
+      "options": [
+        {
+          "answer": "It fills engine2/",
+          "effect": "The map says so, and opens that section by default."
+        },
+        {
+          "answer": "It goes elsewhere",
+          "effect": "engine2 is marked as a finished starting kit and moves down, beside the input data."
+        }
+      ],
+      "owner": null,
+      "question": "When the new engine moves into this repository, will it fill the outline in engine2/, or go somewhere else?",
+      "source": "horde integrations/loupe/response-007.md (seq 19)",
+      "why": "The records say the engine \"moves in\" but not where. The outline is either the shape of the future product or a leftover."
+    },
+    {
+      "answer": "The rack carries over; the rest is not decided",
+      "answeredBy": "agent:HYPERSAW (response-007)",
+      "applied": {
+        "conditions": [],
+        "edges": [],
+        "elements": [
+          "sec:preview",
+          "sec:rack"
+        ],
+        "roles": []
+      },
+      "askedBy": "the Structure session",
+      "confirmation": null,
+      "effect": "Both stay in horde 2. The rack is described as carrying over, and the preview as temporary, not as the early shell.",
+      "elements": [
+        "sec:preview",
+        "sec:rack"
+      ],
+      "id": "q2",
+      "mapNow": "Both are in horde 2; the preview is labelled throwaway.",
+      "nodes": [
+        "file:tools/engine-preview/preview_plugin.cpp",
+        "file:tools/rack/rack.cpp"
+      ],
+      "note": "tools/rack was written for both the test plug-in and the shell. The preview's bridge_core is planned as the shell's first slice: a plan, not a ruling. The preview plug-in is temporary, and reuse of its other code is open.",
+      "options": [
+        {
+          "answer": "Both carry over",
+          "effect": "Both stay in horde 2 and the preview is renamed as the early shell."
+        },
+        {
+          "answer": "Only the rack",
+          "effect": "The rack stays; the preview moves to Checks as a test bench."
+        },
+        {
+          "answer": "Neither",
+          "effect": "Both move out of horde 2 to a tooling section."
+        },
+        {
+          "answer": "Not decided",
+          "effect": "They stay as drawn, and the map says it is undecided."
+        }
+      ],
+      "owner": null,
+      "question": "Will the real horde 2 plugin reuse the FX rack and the preview plug-in's code, or start afresh?",
+      "source": "horde integrations/loupe/response-007.md (seq 19)",
+      "why": "DECISIONS.md (near line 14027) leaves open whether the later plugin reuses tools/engine-preview. It decides whether these are product or tooling."
+    },
+    {
+      "answer": "Finished with",
+      "answeredBy": "agent:HYPERSAW (response-007)",
+      "applied": {
+        "conditions": [],
+        "edges": [],
+        "elements": [
+          "sec:legacy-parked",
+          "set:parked"
+        ],
+        "roles": []
+      },
+      "asked": "The session also asked about STRATA; HORDE's ROADMAP already says that is open work (B77).",
+      "askedBy": "the Structure session",
+      "confirmation": null,
+      "elements": [
+        "sec:legacy-parked",
+        "set:parked"
+      ],
+      "id": "q3",
+      "mapNow": "All six unused headers sit together under Legacy plugin, Not in the plugin.",
+      "nodes": [
+        "file:src/filter_core.h",
+        "file:src/svf_core.h",
+        "file:src/osc_preset.h"
+      ],
+      "note": "HORDE's reading; no ruling names the three. Two rules from osc_preset.h carry into horde 2's oscillator presets (ADR-382); the file does not.",
+      "options": [
+        {
+          "answer": "Waiting for horde 2",
+          "effect": "The map says they are to be copied forward."
+        },
+        {
+          "answer": "Finished with",
+          "effect": "They are drawn with the archived engines, and leave with the legacy plugin."
+        },
+        {
+          "answer": "Kept only because src/ is frozen",
+          "effect": "They stay as drawn, and the map says so."
+        }
+      ],
+      "owner": null,
+      "question": "What are src/filter_core.h, src/svf_core.h and src/osc_preset.h kept for?",
+      "source": "horde integrations/loupe/response-007.md (seq 19)",
+      "why": "STATION and the swarmalator are archived on record. These four are kept, but I found no statement of what they are kept for."
+    },
+    {
+      "answer": null,
+      "answeredBy": null,
+      "applied": {
+        "conditions": [],
+        "edges": [],
+        "elements": [],
+        "roles": []
+      },
+      "askedBy": "the lead session",
+      "confirmation": null,
+      "elements": [
+        "sec:checks",
+        "sec:legacy",
+        "sec:horde2"
+      ],
+      "id": "q4",
+      "mapNow": "All 422 nodes of checks are one top-level section.",
+      "nodes": [
+        "file:verify"
+      ],
+      "options": [
+        {
+          "answer": "One section, as drawn",
+          "effect": "No change."
+        },
+        {
+          "answer": "By product",
+          "effect": "Whole-plugin and core checks move under Legacy plugin, horde 2 and rack checks under horde 2; the shared ones stay in a Checks section."
+        }
+      ],
+      "owner": "julian",
+      "question": "Should every check sit in one top-level section, as this map draws it, or under the product it tests, as Julian chose for the November map?",
+      "view": {
+        "by": "agent:HYPERSAW (response-007)",
+        "text": "By product, with a small separate section for the checks that guard the repository itself. Thread safety and saved state are gated on the legacy plugin only today, and that grouping would show it."
+      },
+      "why": "Both are true to the code. One section shows that ./verify judges everything; by product shows what each product carries, and what leaves with it."
+    },
+    {
+      "answer": "One is wrong",
+      "answeredBy": "agent:HYPERSAW (response-007)",
+      "applied": {
+        "conditions": [],
+        "edges": [],
+        "elements": [
+          "sec:refs-parity",
+          "sec:specs"
+        ],
+        "roles": []
+      },
+      "askedBy": "the lead session",
+      "confirmation": null,
+      "elements": [
+        "sec:refs-parity",
+        "sec:specs"
+      ],
+      "id": "q5",
+      "mapNow": "The prototypes section says the browser prototypes are the specification.",
+      "nodes": [
+        "file:reference/swarmsaw.html"
+      ],
+      "note": "Four hold. The third, that the prototypes are the specification, is true of the legacy plugin and the blade engine, not of the 1.0 engine, which is held to specs/SPEC-ENGINE.md (ADR-224).",
+      "options": [
+        {
+          "answer": "All right",
+          "effect": "No change."
+        },
+        {
+          "answer": "One is wrong",
+          "effect": "The section that makes the claim is reworded."
+        }
+      ],
+      "owner": null,
+      "question": "Are the five things the map would tell a newcomer first right?",
+      "source": "horde integrations/loupe/response-007.md (seq 19)",
+      "why": "A wrong first impression costs more than a wrong detail."
+    }
+  ],
+  "schema": "loupe.dialogue-standin/0"
+}
