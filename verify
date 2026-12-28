@@ -54,10 +54,17 @@ fast() {
   # The engine2 structure adapter (Q-015 criterion 2; Julian, 2026-10-31: tests join fast): nothing the declaration
   # carries is dropped unreported. The snapshot-vs-declaration checks need a HORDE checkout and say SKIPPED without one.
   node tools/engine-structure.test.mjs || ok=1
+  # Every visible box shows its whole name (Q-051; Julian, 2026-12-28: in fast): names in the box or beside the map on a
+  # pointer, none covered or cut, no line or file under them, on every snapshot at five pane sizes. About half a minute, so
+  # it runs beside the stress cases (neither writes anything the other reads); its output and exit code are read after them.
+  local names_log names_pid; names_log="$(mktemp)"
+  node tools/names.test.mjs > "$names_log" 2>&1 & names_pid=$!
   # The ten stress cases (Q-029; Julian, 2026-10-27: in fast): the nine committed snapshots equal a fresh
   # tools/stress-gen.mjs run, the 4,000-file case is generated in memory, every case balances at every level of
   # detail, and what each case tests has a geometry check on the rendered frame.
   node tools/stress.test.mjs || ok=1
+  wait "$names_pid" || ok=1
+  cat "$names_log"; rm "$names_log"
   # Crawler build layer (Q-012): runs `cmake` configure on fixtures/cmake-basic (never a build), compares the
   # facts with the golden, and proves the scratch directory is deleted, also when configure fails. Needs cmake.
   node crawler/build.test.ts || ok=1
