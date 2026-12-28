@@ -986,13 +986,22 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   4. Pointing at a name lights its box, and the reverse. Clicking a name does what clicking its box does.
   5. A geometry check in `./verify fast` over every snapshot, whole and isolated, at five zooms, planted to fail; the meter balances;
      critic review with screenshots; `./verify full` exit 0.
-- **Not met as drafted, for Julian** (figures for `horde-demo` at the fitted zoom, 75 sections, 2026-12-28): (a) where the map and all
-  its names do not fit, the map keeps at least three quarters of its fitted size and a pill counts the names left out: Design leaves
-  out 0 at 1440 x 900 and 1366 x 768, 2 at 1280 x 720, 54 on a phone; Both leaves out 38, 41 and 44 at those three window sizes. (b) In
-  a crowded map some pointers run behind another name or a count: about 1 in 18 in the test's frames of `horde-demo`; the name stays
-  readable on top. (c) The check of criterion 5, `tools/names.test.mjs`, is not in `./verify fast` until Julian agrees.
-- **Zoomed in**, the columns of names are the map's edges: it is clipped between them, so what lies past them is off the view, as past
-  the pane's edge.
+- **Not met as drafted, for Julian** (`horde-demo`, whole map fitted, 75 sections, fresh load, 2026-12-28): (a) where the map and all its
+  names do not fit, the map keeps at least three quarters of its fitted size and a pill counts the names left out:
+
+  | Window | Design | Both |
+  |---|---|---|
+  | 1440 x 900 | 0 | 38 |
+  | 1366 x 768 | 0 | 41 |
+  | 1280 x 800 | 0 | 43 |
+  | 1280 x 720 | 2 | 44 |
+  | 375 x 812 | 54 | 21 |
+
+  (b) In a crowded map some pointers run behind another name or a count: at the opening 1440 x 900 view, 11 of 64 pass a name and 8 a
+  count (critic, in the browser, on 10387d2); the text stays readable on top. (c) The check of criterion 5, `tools/names.test.mjs`, is not
+  in `./verify fast` until Julian agrees. (d) A fitted frame in a small pane takes about three times as long to draw as before.
+- **The columns are the map's edges** when zoomed in, and zoomed out once the map is dragged to one: it is clipped between them, so what
+  lies past them is off the view, as past the pane's edge. The key starts folded on a window with under 640 px for the map.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
 - **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.

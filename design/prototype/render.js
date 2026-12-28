@@ -264,25 +264,33 @@ export function render(container, data, state) {
     // The larger type comes in with zoom, so the count can rise again: the most from here on in decides, and a column that
     // has gone while zooming in stays gone (critic M2: one blinked five times between 55% and 86%).
     const all = [k0, ...[0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1, 1.25].filter(k => k > k0)].map(at), pc = Math.max(...all.map(q => q[1])); let count = Math.max(...all.map(q => q[0]));
-    if (!whole || zs.column || Object.keys(pinned).length) count = Math.max(count, 1); // the pane can cut boxes off their names, or a pin lie on one
+    if (whole && !all[0][0] && !all[0][1] && !zs.column && !Object.keys(pinned).length) return { count: 0 }; // fitted, and every name fits: no empty column
+    if (secs.length + ports.length) count = Math.max(count, 1); // the pane can cut boxes off their names, or a pin lie on one
     return { count: count + pc, both: pc > 0, longest: Math.max(1, ...secs.map(([id]) => data.elements[id].label.length), ...ports.map(P => portName(P).length)) };
   };
-  if (zs.auto) {
+  // The columns for a zoom. The fitted map keeps the same least width here as in the fit, so a first drag changes no column.
+  const colsFor = (k, whole, kFit, b) => columns({ W, ...needNames(k, whole), mapW: OUT.keep * kFit * b.w });
+  {
     // padTop (Q-031): in Both each pane's own meter stands over its top-left corner, so the fit keeps below it.
     const padB = zs.padBottom || 0, padT = zs.padTop || 0, pad = zs.pad ?? 24;
     // The room is floored at 24 px: a pane shorter than its pads (Both, stacked, the divider far over) gave a negative k.
     // 12 px beside a column: what a follow asks for (split.js followPan), so a fitted pane stays still.
     const fitB = (b, { left: gl, right: gr } = { left: 0, right: 0 }) => { const k = Math.min(Math.max(24, W - Math.max(pad, gl + 12) - Math.max(pad, gr + 12)) / b.w, Math.max(24, H - pad * 2 - padB - padT) / b.h, zs.maxK || 1.25); return { k, x: clamp((W - b.w * k) / 2, gl + (gl && 12), Math.max(gl + (gl && 12), W - gr - (gr && 12) - b.w * k)) - b.x * k, y: padT + (H - padB - padT - b.h * k) / 2 - b.y * k }; };
+    if (zs.auto) {
     let fb = zs.focus ? elementBounds(data, D, zs.focus) : null;
     if (fb) fb = { x: fb.x - 28, y: fb.y - 34, w: fb.w + 56, h: fb.h + 62 };
     const db = fb || D.bounds;
-    if (em > 0) { const k0 = fitB(db).k; for (let i = 0; i < 2; i++) gut = columns({ W, ...needNames(fitB(db, gut).k, !fb), mapW: OUT.keep * k0 * db.w }); }
+    if (em > 0) { const k0 = fitB(db).k; for (let i = 0; i < 2; i++) gut = colsFor(fitB(db, gut).k, !fb, k0, db); }
     const zd = fitB(db, gut), zf = fitB(F.bounds);
     z = { k: lerp(zf.k, zd.k, em), x: lerp(zf.x, zd.x, em), y: lerp(zf.y, zd.y, em) };
-  } else {
-    z = { k: zs.k, x: zs.x, y: zs.y };
-    if (designish) gut = columns({ W, ...needNames(z.k, false) }); // one column always stands, so none comes or goes with a drag
+    } else {
+      z = { k: zs.k, x: zs.x, y: zs.y };
+      if (designish) gut = colsFor(z.k, false, fitB(D.bounds).k, D.bounds); // one column always stands, so none comes or goes with a drag
+    }
   }
+  // Where the map reaches a column, or is zoomed in, the columns are its edges: it is clipped to the room between them, as
+  // to the pane. Zoomed out it stands clear of them until it is dragged there; then names lay over its lines (critic H-A).
+  const inset = decor > 0 && (gut.left > 0 || gut.right > 0) && (lodFor(z.k) !== 'overview' || (gut.left > 0 && D.bounds.x * z.k + z.x < gut.left + 2) || (gut.right > 0 && (D.bounds.x + D.bounds.w) * z.k + z.x > W - gut.right - 2));
   // The part of the map the viewer's own controls leave free: below a pane's meter, above the key.
   const pane = { x: 2, y: (zs.padTop || 0) + 2, x2: W - 2, y2: H - (zs.padBottom || 0) - 2 };
   const onPane = b => b.x >= pane.x && b.y >= pane.y && b.x + b.w <= pane.x2 && b.y + b.h <= pane.y2;
@@ -295,8 +303,7 @@ export function render(container, data, state) {
   const drawnTop = id => { let s = data.home[id], best = null; while (s) { if (D.sections[s]) best = s; s = data.parentOf[s]; } return best; };
   const S = r => ({ x: r.x * z.k + z.x, y: r.y * z.k + z.y, w: r.w * z.k, h: r.h * z.k });
   const cw = charW();
-  // Zoomed in, the columns of names are the map's edges: it is clipped to the room between them, as to the pane.
-  const view = ovw ? pane : { ...pane, x: pane.x + gut.left, x2: pane.x2 - gut.right };
+  const view = !inset ? pane : { ...pane, x: pane.x + gut.left, x2: pane.x2 - gut.right };
   const seenPart = (r, f = view) => { const x = Math.max(r.x, f.x), y = Math.max(r.y, f.y), x2 = Math.min(r.x + r.w, f.x2), y2 = Math.min(r.y + r.h, f.y2); return x2 - x >= Math.min(8, r.w) && y2 - y >= Math.min(8, r.h) && x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null; };
   const inView = b => b.x >= view.x && b.y >= view.y && b.x + b.w <= view.x2 && b.y + b.h <= view.y2;
   const outside = []; // boxes on screen whose whole name is not in them (Q-051), placed beside the map once all are known
@@ -370,7 +377,7 @@ export function render(container, data, state) {
     // A label is whole or not there: cut by a column of names, "×23" read "23" (critic H1). It moves in by what was cut.
     // free: one that was placed, clear of the columns and of the others (placePill, totalsTab).
     // One mostly behind the column goes behind it, as past the pane's edge, and so does one that would land on a section's name.
-    if (!ovw && !o.free) for (const [on, e, s] of [[gut.left, view.x, 1], [gut.right, view.x2, -1]]) if (on && ax < e && ax + w > e) {
+    if (inset && !o.free) for (const [on, e, s] of [[gut.left, view.x, 1], [gut.right, view.x2, -1]]) if (on && ax < e && ax + w > e) {
       const into = s > 0 ? e + 1 : e - w - 1, onName = textBoxes.some(b => into < b.x + b.w && b.x < into + w && y - 8.5 < b.y + b.h && b.y < y + 8.5);
       ax = (ax + w / 2 - e) * s > 0 && !onName ? into : s > 0 ? e - w - 1 : e + 1;
     }
@@ -553,13 +560,13 @@ export function render(container, data, state) {
       const beside = n => {
         const { r, el, tn } = n, w = el.label.length * NW + 14, h = 17, cx = r.x + r.w / 2, cy = r.y + r.h / 2, g = 7;
         const bp = { ...pane, x: pane.x + gut.left, x2: pane.x2 - gut.right }, onBp = b => b.x >= bp.x && b.y >= bp.y && b.x + b.w <= bp.x2 && b.y + b.h <= bp.y2; // the columns of names keep their room
-        const seen = r.x < pane.x2 && r.x + r.w > pane.x && r.y < pane.y2 && r.y + r.h > pane.y;
+        const seen = r.x < view.x2 && r.x + r.w > view.x && r.y < view.y2 && r.y + r.h > view.y;
         const ok = b => free({ x: b.x - 1, y: b.y - 1, w: w + 2, h: h + 2 }) && !boxes.some(q => cross({ x: b.x - 2, y: b.y - 2, w: w + 4, h: h + 4 }, q));
         const near = [[cx - w / 2, r.y - g - h], [cx - w / 2, r.y + r.h + g], [r.x + r.w + g, r.y], [r.x - g - w, r.y], [r.x + r.w + g, cy - h / 2], [r.x - g - w, cy - h / 2], [r.x, r.y - g - h], [r.x + r.w - w, r.y - g - h], [r.x, r.y + r.h + g], [r.x + r.w - w, r.y + r.h + g]].map(([x, y]) => ({ x, y, w, h }));
         // Then the map in rows one label high, nearest first: rows pack where a spiral leaves unusable gaps (40 modules in the
         // half-height pane of Both). A box off the map gets a spiral outwards from it instead, as no pane bounds it.
         let far = null;
-        const rows = () => { const out = []; for (let y = pane.y; y + h <= pane.y2; y += h + 2) for (let x = pane.x; x + w <= pane.x2; x += 4) out.push({ x, y, w, h, d: Math.hypot(x + w / 2 - clamp(x + w / 2, r.x, r.x + r.w), y + h / 2 - clamp(y + h / 2, r.y, r.y + r.h)) }); return out.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x); };
+        const rows = () => { const out = []; for (let y = view.y; y + h <= view.y2; y += h + 2) for (let x = view.x; x + w <= view.x2; x += 4) out.push({ x, y, w, h, d: Math.hypot(x + w / 2 - clamp(x + w / 2, r.x, r.x + r.w), y + h / 2 - clamp(y + h / 2, r.y, r.y + r.h)) }); return out.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x); };
         const spiral = () => Array.from({ length: 4000 }, (_, i) => { const a = (i + 1) * 2.39996, rr = 9 * Math.sqrt(i + 1); return { x: cx + rr * Math.cos(a) - w / 2, y: r.y + rr * Math.sin(a) - h / 2, w, h }; });
         const find = test => near.find(test) || (far = far || (seen ? rows() : spiral())).find(test);
         const lead = q => { const mx = q.x + w / 2, my = q.y + h / 2; return [clamp(mx, r.x, r.x + r.w), clamp(my, r.y, r.y + r.h), mx, my]; };
@@ -567,9 +574,9 @@ export function render(container, data, state) {
         const thru = ([x1, y1, x2, y2], o) => { for (let i = 1; i < 60; i++) { const x = x1 + (x2 - x1) * i / 60, y = y1 + (y2 - y1) * i / 60; if (x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h) return true; } return false; };
         // The same for other names: a leader running behind one chains the two (side by side: "Outside the repo - Build").
         const plain = q => { const l = lead(q); return Math.hypot(l[2] - l[0], l[3] - l[1]) < 260 && !boxes.some(o => o !== r && thru(l, o)) && !nameAt.some(o => thru(l, o)) && !leads.some(o => thru(o, q)); };
-        const clean = seen && (find(q => onBp(q) && ok(q) && plain(q)) || find(q => onPane(q) && ok(q) && plain(q)));
+        const clean = seen && (find(q => onBp(q) && ok(q) && plain(q)) || find(q => inView(q) && ok(q) && plain(q)));
         if (seen && !clean) crowded.push(n);
-        const b = clean || (seen && find(q => onPane(q) && ok(q))) || (!seen && (find(ok) || near[0]));
+        const b = clean || (seen && find(q => inView(q) && ok(q))) || (!seen && (find(ok) || near[0]));
         if (!b) { nameOutside(n.id, el.label, r, { attr: `data-el="${n.id}"`, tip: el.label + ' · ' + n.countText, tn }); return; }
         const [ex, ey, mx, my] = lead(b); leads.push([ex, ey, mx, my]);
         underLg.push(`<line data-name-leader="${n.id}" x1="${f1(ex)}" y1="${f1(ey)}" x2="${f1(mx)}" y2="${f1(my)}" style="stroke:${v('tier-' + tn)};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/>`);
@@ -588,7 +595,7 @@ export function render(container, data, state) {
       const leads = [];
       // Greedy in order; a name left without a clean spot goes first in the next try (the sixth stands).
       let order = named.filter(n => isTop(n.id)), crowded = [];
-      const logs = [taken, nameAt, textBoxes, lg, underLg, leads], from = logs.map(l => l.length);
+      const logs = [taken, nameAt, textBoxes, lg, underLg, leads, outside], from = logs.map(l => l.length);
       for (let go = 0; go < 6; go++) {
         crowded = [];
         order.forEach(n => { if (!((n.r.h >= 18 && n.el.label.length * NW <= n.r.w - 14 && across(n, n.el.label)) || down(n))) beside(n); });
@@ -610,8 +617,8 @@ export function render(container, data, state) {
     if (iso0) Object.values(D.iso.ports).forEach(P => {
       const r = S(P), text = portName(P, nodeInfo); if (!portFits(P, r)) nameOutside(P.key, text, r, { attr: P.kind === 'file' ? `data-node="${esc(P.file)}"` : `data-port="${esc(P.key)}"`, tip: `${P.side === 'in' ? 'Input from' : 'Output to'} ${text}: ${P.edges} edge${P.edges === 1 ? '' : 's'}`, tn: 0 });
     });
-    if (!ovw) for (const [k, x] of [['left', 0], ['right', W - gut.right - 2]]) if (gut[k]) outLg.push(`<rect data-names="${k}" x="${f1(x)}" y="0" width="${f1(gut[k] + 2)}" height="${H}" style="fill:${v('surface-panel')}"/><line x1="${f1(k === 'left' ? gut.left + 2 : x)}" x2="${f1(k === 'left' ? gut.left + 2 : x)}" y1="0" y2="${H}" style="stroke:${v('rule')};stroke-width:1px"/>`);
-    map.gutter = gut;
+    if (inset) for (const [k, x] of [['left', 0], ['right', W - gut.right - 2]]) if (gut[k]) outLg.push(`<rect data-names="${k}" x="${f1(x)}" y="0" width="${f1(gut[k] + 2)}" height="${H}" style="fill:${v('surface-panel')}"/><line x1="${f1(k === 'left' ? gut.left + 2 : x)}" x2="${f1(k === 'left' ? gut.left + 2 : x)}" y1="0" y2="${H}" style="stroke:${v('rule')};stroke-width:1px"/>`);
+    map.gutter = gut; map.inset = inset;
     if (outside.length) {
       // names: how far down each side the page's own controls reach, from the top and from the bottom (index.html).
       const nm = zs.names || {}, span = Object.fromEntries(['left', 'right'].map(k => { const [a, b] = nm[k] || [0, 0]; return [k, [Math.max(pane.y, a) + 4, Math.max(pane.y + 24, (nm[k] ? H - b : pane.y2) - 4)]]; }));
@@ -625,13 +632,13 @@ export function render(container, data, state) {
         // Over the edges and dotted, so it reads as a pointer, not as one of them; under the files, so it strikes no name.
         ptr.push(`<g data-out-line="${esc(o.id)}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${c};stroke-width:${v(on ? 'stroke-hub' : 'stroke-group')};stroke-dasharray:2 2"/></g>`);
         lg.push(`<circle cx="${x2}" cy="${y2}" r="2.5" style="fill:${c}"/>`);
-        outLg.push(`<g ${o.attr} data-out="${esc(o.id)}" style="cursor:pointer"><title>${esc(o.tip)}</title><rect x="${f1(x)}" y="${f1(y - 1)}" width="${f1(w)}" height="${h + 2}" rx="3" style="fill:${v(on ? 'accent-soft' : ovw ? 'surface-canvas' : 'surface-panel')}"/>${lines.map((l, i) => `<text x="${f1(lx)}" y="${f1(y + 10 + i * OUT.line)}" text-anchor="${sd === 'left' ? 'end' : 'start'}" style="font:${v('type-group-label-compact')};fill:${v('ink')}">${esc(l)}</text>`).join('')}</g>`);
+        outLg.push(`<g ${o.attr} data-out="${esc(o.id)}" style="cursor:pointer"><title>${esc(o.tip)}</title><rect x="${f1(x)}" y="${f1(y - 1)}" width="${f1(w)}" height="${h + 2}" rx="3" style="fill:${v(on ? 'accent-soft' : inset ? 'surface-panel' : 'surface-canvas')}"/>${lines.map((l, i) => `<text x="${f1(lx)}" y="${f1(y + 10 + i * OUT.line)}" text-anchor="${sd === 'left' ? 'end' : 'start'}" style="font:${v('type-group-label-compact')};fill:${v('ink')}">${esc(l)}</text>`).join('')}</g>`);
         textBoxes.push({ x, y, w, h });
       });
       // A pane too short for them all says so, never silently (the Both view's half-height pane).
       if (over.length) {
         const text = `${over.length} more names: zoom in`, w = text.length * cw * 0.92 + 14, spots = [];
-        for (let y = Math.min(pane.y2, H - ((zs.names && zs.names.left) || [0, 0])[1]) - 12; y > pane.y + 12; y -= 6) for (const x of [W / 2, W * 0.4, W * 0.6, W * 0.3, W * 0.7]) spots.push([clamp(x, w / 2 + 4, W - w / 2 - 4), y]);
+        for (let y = Math.min(pane.y2, H - ((zs.names && zs.names.left) || [0, 0])[1]) - 12; y > pane.y + 12; y -= 6) for (const x of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9].map(q => q * W)) spots.push([clamp(x, w / 2 + 4, W - w / 2 - 4), y]);
         const [x, y] = spots.find(([x, y]) => !textBoxes.some(b => x - w / 2 - 2 < b.x + b.w && b.x < x + w / 2 + 2 && y - 10 < b.y + b.h && b.y < y + 10)) || spots[0];
         outLg.push(pill(x, y, text, { free: true, anchor: 'middle', attr: 'data-names-over="1"', title: over.map(o => o.text).join(', ') }));
       }
@@ -801,7 +808,7 @@ export function render(container, data, state) {
   });
   const placedPills = [], heavyOf = {};
   // Zoomed in, a count across the inner edge of a column of names would be cut in two (Q-051, critic H1): no spot for one.
-  const atColumn = b => !ovw && ((gut.left > 0 && b.x < view.x && b.x + b.w > view.x) || (gut.right > 0 && b.x < view.x2 && b.x + b.w > view.x2));
+  const atColumn = b => inset && ((gut.left > 0 && b.x < view.x && b.x + b.w > view.x) || (gut.right > 0 && b.x < view.x2 && b.x + b.w > view.x2));
   const pillBox = (p, n) => { const pw = ('×' + n).length * cw * 0.92 + 14; return { x: p.x - pw / 2 - 2, y: p.y - 10.5, w: pw + 4, h: 21 }; };
   // A pill keeps off other pills and box labels and, zoomed in, off every drawn file when its line allows (critic S2).
   const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !atColumn(a) && !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !(fileBoxes().some(on) || headerKeep.some(on) || Object.values(D.folds).some(r => on(S(r))))); };
@@ -1444,7 +1451,6 @@ export function render(container, data, state) {
     const b = designish && !iso ? elementBounds(data, D, sel.id) : null;
     return b ? S(b) : union(elementFiles(data, sel.id).map(whereIs));
   };
-  const inset = !ovw && (gut.left || gut.right);
   svg.innerHTML = markerDefs(uid) + (inset ? `<clipPath id="${uid}-map"><rect x="${f1(view.x)}" y="0" width="${f1(Math.max(0, view.x2 - view.x))}" height="${H}"/></clipPath><g data-map="1" clip-path="url(#${uid}-map)">` : '<g data-map="1">') + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="pointers">${ptr.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${underLg.join('')}${lg.join('')}${matrix.join('')}</g></g><g data-layer="names">${outLg.join('')}</g>`;
   return map;
 }

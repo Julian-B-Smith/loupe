@@ -1245,10 +1245,14 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
     if (map.lod !== 'overview') continue;
     frames++;
     const html = svg.innerHTML, D = map.layout, S = (r) => Sz(map, r), at = `${n} ${pane} ${zoom.auto ? 'fit' : zoom.k} stage ${stage}`;
-    const names = [...html.matchAll(/<g data-el="([^"]*)"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]*)<\/text>/g)].filter((m) => D.sections[un(m[1])] && m[3]).map((m) => {
-      const x = +/(?:^| )x="([\d.-]+)"/.exec(m[2])[1], y = +/ y="([\d.-]+)"/.exec(m[2])[1], t = un(m[3]), len = t.length * CW;
-      return { id: un(m[1]), t, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : /text-anchor="end"/.test(m[2]) ? x - len : x, y: y - 9, w: len, h: 11 }) };
+    const names = [...html.matchAll(/<g data-el="([^"]*)"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]*)<\/text>((?:<text [^>]*font:var\(--loupe-type-group-label[^>]*>[^<]*<\/text>)*)/g)].filter((m) => D.sections[un(m[1])] && m[3]).map((m) => {
+      // A name beside the map may wrap (Q-051): its lines are one name, as tall as they are and as wide as the widest.
+      const more = [...m[4].matchAll(/>([^<]+)<\/text>/g)].map((q) => un(q[1])), out = / data-out="/.test(m[0]);
+      const x = +/(?:^| )x="([\d.-]+)"/.exec(m[2])[1], y = +/ y="([\d.-]+)"/.exec(m[2])[1], t = [un(m[3]), ...more].join(' '), len = Math.max(un(m[3]).length, ...more.map((q) => q.length)) * CW;
+      return { id: un(m[1]), t, out, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : /text-anchor="end"/.test(m[2]) ? x - len : x, y: y - 9, w: len, h: 11 + more.length * 13 }) };
     });
+    // Where the map is clipped at the columns of names (Q-051), a name in a column lies on no box: what is past the clip is not drawn.
+    const cl = /<clipPath id="[^"]*-map"><rect x="([\d.-]+)" y="0" width="([\d.-]+)" height="([\d.-]+)"/.exec(html), drawnPart = (r) => { if (!cl) return r; const x = Math.max(r.x, +cl[1]), x2 = Math.min(r.x + r.w, +cl[1] + +cl[2]); return { ...r, x, w: Math.max(0, x2 - x) }; };
     const tops = Object.keys(D.sections).filter((id) => !dn.parentOf[id] || !D.sections[dn.parentOf[id]]);
     counted[n] = Math.max(counted[n] || 0, names.length);
     for (const id of tops) {
@@ -1257,8 +1261,8 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
       if (zoom.auto && !inside(mine[0], { x: 0, y: padTop, w, h: h - 96 - padTop })) bad.push(`${at}: "${want}" runs off the pane`);
       // Inside its box or clear of it, never half out (horde-sample in Both: "FOUNDATIONS" hung out of a 10 px box).
       const own = S(D.sections[id]);
-      if (overlap(mine[0], own) && !inside(mine[0], own, 2)) bad.push(`${at}: "${want}" hangs out of its box`);
-      const other = tops.find((o) => o !== id && overlap(mine[0], S(D.sections[o])));
+      if (overlap(mine[0], mine[0].out ? drawnPart(own) : own) && !inside(mine[0], own, 2)) bad.push(`${at}: "${want}" hangs out of its box`);
+      const other = tops.find((o) => o !== id && overlap(mine[0], mine[0].out ? drawnPart(S(D.sections[o])) : S(D.sections[o])));
       if (other) bad.push(`${at}: "${want}" lies on the box of "${dn.elements[other].label}"`);
     }
     for (const [i, j] of pairs(names, overlap)) bad.push(`${at}: two names overlap: ${i.t || names[i].t} / ${j.t || names[j].t}`);

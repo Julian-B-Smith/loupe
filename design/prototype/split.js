@@ -69,7 +69,7 @@ function zoomTo(z, rect, k, W, H, top) {
 export function followFor(m, sel, data, W, H, pad = 12, top = 0) {
   if (!m || !m.locate || !sel) return null;
   const g = m.gutter;
-  if (g && (g.left || g.right)) { // the columns of names beside the map (Q-051) are no place to show a file: frame between them
+  if (g && m.inset) { // the columns of names beside the map (Q-051) are no place to show a file: frame between them
     const inner = { ...m, gutter: null, zoom: { ...m.zoom, x: m.zoom.x - g.left }, locate: (q) => { const r = m.locate(q); return r && { ...r, x: r.x - g.left }; } };
     const w = W - g.left - g.right, t = followFor(inner, sel, data, w, H, pad, top), r = m.locate(sel);
     // Wider than the room between them, it takes the whole pane's middle, as with no columns.

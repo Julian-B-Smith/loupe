@@ -349,9 +349,13 @@ function nameRoom() {
   });
   return room;
 }
+let keyByHand = false;
 function paint() {
   pending = false;
   if (!canvas.clientWidth || !canvas.clientHeight) return;
+  // Until the reader opens or folds it, the key is folded on a narrow or short window: open, it covered half the map (Q-051).
+  // At every draw, not once at load: the header wraps later and makes the map shorter (critic H-B).
+  if (!keyByHand) $('legend').classList.toggle('closed', canvas.clientWidth < 760 || canvas.clientHeight < 640);
   lastSize = canvas.clientWidth + 'x' + canvas.clientHeight;
   const s = store.get();
   document.documentElement.dataset.theme = s.theme;
@@ -575,8 +579,7 @@ function legend(s) {
   $('legend').innerHTML = `<button class="kt" data-keytoggle>${$('legend').classList.contains('closed') ? 'Key' : 'Hide'}</button>${nodeCol}<div class="col" style="grid-template-columns:repeat(${kinds.length > 4 ? 2 : 1},auto);column-gap:14px">${kinds.map(([k, e]) => `<button class="lk" data-kind="${k}" aria-pressed="${!s.dimmedKinds.includes(k)}" title="Dim or show ${k} edges">${swatch({ ...e, provenance: 'static' })}${k}</button>`).join('')}</div>
     <div class="col">${provs.map(p => `<div class="lk">${swatch({ kind: 'call', role: null, provenance: p }).replace(/var\(--loupe-edge-1\)/g, v('ink-muted'))}${p}</div>`).join('')}${mix ? `<div class="lk" style="color:${v('ink-faint')}">${MIXED_NOTE}</div>` : ''}${s.view !== 'flow' ? `<div class="lk"><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" style="stroke:${v('ink-faint')};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/><circle cx="26" cy="5" r="2.5" style="fill:${v('ink-faint')}"/></svg>a name and its box, not an edge</div>` : ''}</div>${strip(mix)}`;
 }
-$('legend').onclick = e => { if (e.target.closest('[data-keytoggle]')) { $('legend').classList.toggle('closed'); legend(store.get()); schedule(); return; } const b = e.target.closest('[data-kind]'); if (b) A.toggleKind(b.dataset.kind); };
-if (canvas.clientWidth < 760 || canvas.clientHeight < 640) $('legend').classList.add('closed'); // on a short window the open key covered half the map (Q-051)
+$('legend').onclick = e => { if (e.target.closest('[data-keytoggle]')) { keyByHand = true; $('legend').classList.toggle('closed'); legend(store.get()); schedule(); return; } const b = e.target.closest('[data-kind]'); if (b) A.toggleKind(b.dataset.kind); };
 
 // ---------- canvas interaction
 const hit = t => {
