@@ -1,7 +1,7 @@
 // Names that do not fit in their box go beside the map, each tied to its box by a pointer line (Q-051; Julian,
 // 2026-12-26: "each visible box always has a visible label even if they need to be connected to pointer lines").
 // Pure geometry, no DOM: render.js says which boxes need a name and draws what comes back.
-export const OUT = { line: 13, gap: 5, char: 7.2, pad: 8, edge: 8, share: 0.4, keep: 0.75, min: 84, few: 10 };
+export const OUT = { line: 13, gap: 5, char: 7.2, pad: 8, edge: 8, share: 0.4, keep: 0.75, min: 84, few: 10, rest: 38 }; // rest: the fit's margins beside one column and the map (render.js fitB)
 
 // The columns' widths. They depend on the pane, the layout and the zoom, never on the pan, so nothing jumps as the map is
 // dragged. Together they take at most `share` of the pane, and `mapW` (the least the fitted map may keep) is left alone:
@@ -9,7 +9,7 @@ export const OUT = { line: 13, gap: 5, char: 7.2, pad: 8, edge: 8, share: 0.4, k
 // H: a pane where two columns could not hold them all keeps its map whole instead, and says how many names wait for a zoom.
 export function columns({ W, H = Infinity, count, longest, mapW = 0, both = false }) {
   if (!count || count * OUT.line > 2 * H) return { left: 0, right: 0 };
-  const room = Math.max(OUT.min, Math.min(W * OUT.share, W - mapW - 4 * OUT.edge)), want = longest * OUT.char + OUT.pad + OUT.edge;
+  const room = Math.max(OUT.min, Math.min(W * OUT.share, W - mapW - OUT.rest)), want = longest * OUT.char + OUT.pad + OUT.edge;
   const two = (both || count > OUT.few) && room / 2 >= OUT.min, w = Math.min(want, two ? room / 2 : room);
   return { left: w, right: two ? w : 0 };
 }

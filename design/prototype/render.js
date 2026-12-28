@@ -265,7 +265,8 @@ export function render(container, data, state) {
     // padTop (Q-031): in Both each pane's own meter stands over its top-left corner, so the fit keeps below it.
     const padB = zs.padBottom || 0, padT = zs.padTop || 0, pad = zs.pad ?? 24;
     // The room is floored at 24 px: a pane shorter than its pads (Both, stacked, the divider far over) gave a negative k.
-    const fitB = (b, { left: gl, right: gr } = { left: 0, right: 0 }) => { const k = Math.min(Math.max(24, W - Math.max(pad, gl + 8) - Math.max(pad, gr + 8)) / b.w, Math.max(24, H - pad * 2 - padB - padT) / b.h, zs.maxK || 1.25); return { k, x: clamp((W - b.w * k) / 2, gl + (gl && 8), Math.max(gl + (gl && 8), W - gr - (gr && 8) - b.w * k)) - b.x * k, y: padT + (H - padB - padT - b.h * k) / 2 - b.y * k }; };
+    // 12 px beside a column: what a follow asks for (split.js followPan), so a fitted pane stays still.
+    const fitB = (b, { left: gl, right: gr } = { left: 0, right: 0 }) => { const k = Math.min(Math.max(24, W - Math.max(pad, gl + 12) - Math.max(pad, gr + 12)) / b.w, Math.max(24, H - pad * 2 - padB - padT) / b.h, zs.maxK || 1.25); return { k, x: clamp((W - b.w * k) / 2, gl + (gl && 12), Math.max(gl + (gl && 12), W - gr - (gr && 12) - b.w * k)) - b.x * k, y: padT + (H - padB - padT - b.h * k) / 2 - b.y * k }; };
     let fb = zs.focus ? elementBounds(data, D, zs.focus) : null;
     if (fb) fb = { x: fb.x - 28, y: fb.y - 34, w: fb.w + 56, h: fb.h + 62 };
     const db = fb || D.bounds;

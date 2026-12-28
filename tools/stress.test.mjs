@@ -889,6 +889,8 @@ const pairs = (xs, f) => { const out = []; xs.forEach((a, i) => xs.slice(i + 1).
     const bad = []; let fitN = 0, stillN = 0, readN = 0, panned = 0, stayed = 0, longN = 0, endIn = 0;
     const W = half.clientWidth, Hh = half.clientHeight - PADB;
     const okAx = (p, size, L) => (size <= L - 24 ? p >= 11.9 && p + size <= L - 11.9 : p <= L / 2 + 0.1 && p + size >= L / 2 - 0.1);
+    // An end that a column of names covers, or stands within its margin, is not in view (Q-051): the pane must go to it.
+    const underNames = (m, q) => { const g = m.gutter || { left: 0, right: 0 }; return (g.left && q.x < g.left + 12) || (g.right && q.x + q.w > W - g.right - 12); };
     const inView = (q) => q && okAx(q.x, q.w, W) && okAx(q.y - PADT, q.h, Hh - PADT);
     // The heights that decide readability, measured here from the frame's own locate (not from followFor).
     const itemsOf = (m, dn, sel) => sel.type === 'edge' ? [dn.edgeById[sel.id].src, dn.edgeById[sel.id].dst].map((id) => m.locate({ type: 'node', id })).filter(Boolean)
@@ -914,13 +916,17 @@ const pairs = (xs, f) => { const out = []; xs.forEach((a, i) => xs.slice(i + 1).
           if (z.k < READ.maxK - 1e-9 && its2.some((q) => q.h < READ.min - 0.5)) bad.push(`${n} ${pane}: ${sel.id} still ${Math.min(...its2.map((q) => q.h)).toFixed(1)} px after the zoom`);
         }
         if (ex.matrix) continue; // the matrix's zoomed-in run is the fit's: it fits 11 files readable
-        const zin = { auto: false, k: 2.5, x: 0, y: 0 };
+        // Two places: the map's corner, and the source of its longest edge in the middle of the pane, clear of the names.
+        const zc = { auto: false, k: 2.5, x: 0, y: 0 }, mc = frame(dn, base(dn, { ...ex, zoom: zc, flowZoom: zc }), pane).m;
+        const far = dn.edges.map((e) => [mc.locate({ type: 'edge', id: e.id }), mc.locate({ type: 'node', id: e.src })]).filter(([u, q]) => u && q).sort((a, b) => b[0].w + b[0].h - a[0].w - a[0].h)[0][1];
+        for (const [cx, cy] of [[0, 0], [W / 2 - far.x - far.w / 2, (PADT + Hh) / 2 - far.y - far.h / 2]]) {
+        const zin = { auto: false, k: 2.5, x: cx, y: cy };
         const st = base(dn, { ...ex, zoom: zin, flowZoom: zin }), m0 = frame(dn, st, pane).m;
         for (const sel of sels) {
           const r = m0.locate(sel); if (!r) continue;
           const z = followFor(m0, sel, dn, W, Hh, 12, PADT);
           const e0 = sel.type === 'edge' && dn.edgeById[sel.id];
-          if (e0 && (r.w > W - 24 || r.h > Hh - PADT - 24) && [e0.src, e0.dst].some((id) => !followPan(m0.zoom, m0.locate({ type: 'node', id }), W, Hh, 12, PADT))) { endIn++; if (z) bad.push(`${n} ${pane} edge ${sel.id}: an end was in view, yet the pane panned`); }
+          if (e0 && (r.w > W - 24 || r.h > Hh - PADT - 24) && [e0.src, e0.dst].some((id) => !followPan(m0.zoom, m0.locate({ type: 'node', id }), W, Hh, 12, PADT) && !underNames(m0, m0.locate({ type: 'node', id })))) { endIn++; if (z) bad.push(`${n} ${pane} edge ${sel.id}: an end was in view, yet the pane panned (${JSON.stringify([m0.gutter, W, m0.locate({ type: 'node', id: e0.src }), m0.locate({ type: 'node', id: e0.dst })])})`); }
           if (!z) { stayed++; continue; }
           panned++;
           if (z.k !== zin.k) bad.push(`${n} ${pane} ${sel.id}: readable, yet the zoom changed`);
@@ -928,6 +934,8 @@ const pairs = (xs, f) => { const out = []; xs.forEach((a, i) => xs.slice(i + 1).
           const long = e0 && r2 && (r2.w > W - 24 || r2.h > Hh - PADT - 24);
           if (long) { longN++; if (![e0.src, e0.dst].some((id) => inView(m2.locate({ type: 'node', id })))) bad.push(`${n} ${pane} edge ${sel.id}: neither end in view after the pan`); }
           else if (!inView(r2)) bad.push(`${n} ${pane} ${sel.type} ${sel.id}: after the pan at ${r2 && [r2.x, r2.y, r2.w, r2.h].map((x) => x.toFixed(0)).join(',')}`);
+          else { const g2 = m2.gutter || { left: 0, right: 0 }; if (r2.w <= W - g2.left - g2.right - 24 && underNames(m2, r2)) bad.push(`${n} ${pane} ${sel.type} ${sel.id}: after the pan it is under the names`); }
+        }
         }
       }
     }

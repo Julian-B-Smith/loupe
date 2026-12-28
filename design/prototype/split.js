@@ -71,8 +71,9 @@ export function followFor(m, sel, data, W, H, pad = 12, top = 0) {
   const g = m.gutter;
   if (g && (g.left || g.right)) { // the columns of names beside the map (Q-051) are no place to show a file: frame between them
     const inner = { ...m, gutter: null, zoom: { ...m.zoom, x: m.zoom.x - g.left }, locate: (q) => { const r = m.locate(q); return r && { ...r, x: r.x - g.left }; } };
-    const t = followFor(inner, sel, data, W - g.left - g.right, H, pad, top);
-    return t && { ...t, x: t.x + g.left };
+    const w = W - g.left - g.right, t = followFor(inner, sel, data, w, H, pad, top), r = m.locate(sel);
+    // Wider than the room between them, it takes the whole pane's middle, as with no columns.
+    if (!r || r.w * (t ? t.k / m.zoom.k : 1) <= w - 2 * pad) return t && { ...t, x: t.x + g.left };
   }
   const z = m.zoom, pan = (r) => followPan(z, r, W, H, pad, top);
   const kRead = (r) => (r && r.h < READ.min && z.k < READ.maxK ? Math.min(z.k * READ.to / r.h, READ.maxK) : z.k);
