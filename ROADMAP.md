@@ -968,10 +968,58 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 ### Q-049 — Section names missing just above the overview (from Q-045)
 - **Status:** open (2026-12-24). `horde-sample` opens at structure zoom just above the overview limit, where a header band
   is under 15 px high, so no section on it shows a name. Q-045 covers the overview only.
-- **Acceptance criteria:** to be agreed with Julian.
+- **Acceptance criteria:** folded into Q-051.
+
+### Q-051 — Every visible box has a visible label (Julian, 2026-12-26; takes in Q-049)
+- **Status:** open, criteria drafted. Julian: "Can we make it so each visible box always has a visible label even if they need to be
+  connected to pointer lines and moved away from the diagram surface?"
+- **Measured 2026-12-26 on `horde-demo`** (1440 × 900 pane, 75 sections): at the opening view 19 names are whole, 36 cut short and 20
+  missing; at 33% and 36% zoom all 75 are missing (Q-049); at 100%, 6 are cut. With a section isolated, its input and output boxes
+  have no name at the fitted zoom.
+- **Criteria (draft):**
+  1. Every section box and every input or output box on screen shows its full name, at every zoom: inside where it fits, otherwise
+     in the margin beside the map, tied to its box by a pointer line. Pointer lines do not cross each other or a name.
+  2. A file box is never drawn blank. Where files are too small for a readable name they are not drawn one by one: their section
+     shows their number, as the overview does now. A shortened file name keeps its full name in the tooltip.
+  3. No line, pill, count or pin covers a name.
+  4. Pointing at a name lights its box, and the reverse. Clicking a name does what clicking its box does.
+  5. A geometry check in `./verify fast` over every snapshot, whole and isolated, at five zooms, planted to fail; the meter balances;
+     critic review with screenshots; `./verify full` exit 0.
+- **For Julian:** criterion 2. The whole map draws 778 files, and the margin holds roughly 100 pointer labels, so files cannot all have one.
+
+### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
+- **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.
+- **The fault.** On `horde-demo`, the whole map at 100%, about 1,000 of 1,932 lines run under 1 px from another, so crowded gaps read
+  as grey walls and no line can be followed or clicked.
+- **Criteria (draft):**
+  1. Where a gap cannot hold its lines at a readable distance, they are drawn as one line with a count for that stretch, and part
+     again after it. Elsewhere lines stay separate.
+  2. Nothing is hidden: the count is exact, a click lists the edges, the meter counts each edge once, and hovering or selecting an
+     edge shows its own way through the merged stretch.
+  3. Edges of different provenance or kind are never merged silently: the merged line shows which it holds.
+  4. On every snapshot no two separate lines run closer than the readable distance along a shared gap; the merged line and its count
+     keep off files, names and other counts.
+  5. The drawing time of a new zoom level does not grow. No existing test weakened; planted faults caught; `./verify full` green;
+     an independent critic with screenshots; a trace.
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
-- **Status:** open (2026-12-26); criteria to be agreed with Julian.
+- **Status:** built (2026-12-26); criteria agreed by Julian 2026-12-28. PR #71 merged into PR #70's branch just after that branch had
+  merged to main, so it reaches main by `p3/q050-to-main`; done when that merges. The critic's findings were fixed; the fixes had no
+  second critic pass. Julian, on the demo map: "I don't like how vertical everything is"; on the prototype: "yes, fix the preset bus
+  and the crossing lines".
+- **Criteria (agreed 2026-12-28):**
+  1. Subsections, and files in a nested section, pack side by side, aiming for twice as wide as tall; none overlap or leave their
+     section, on every snapshot, folded, unfolded, collapsed or isolated.
+  2. On `horde-demo` no top-level section with subsections is taller than wide, save where a shared bus keeps files in one column.
+  3. A bus wholly inside one section runs across the top of its files, and they fill a grid under it. Factory presets and Legacy
+     plugin are wider than tall; the bus's name covers no count.
+  4. Zoomed in, no line, rail, bus tap, bus exit or collector bar is drawn through a file, on every snapshot, whole and with each
+     section isolated, and on `horde-demo` with sections folded, unfolded or collapsed. A line keeps its way when the map is panned.
+     Every edge stays accounted for, and fewer than 1 line in 100 is hidden for most of its length under others.
+  5. No existing test is weakened. `./verify full` green; an independent critic with screenshots; a trace.
+- **Julian (2026-12-28):** lines in a gap too full to show them apart merge into one counted line, as its own item: Q-052.
+- **Left out:** the overview's thick lines still cross section names' boxes (Q-034's drawing). A section whose files feed a bus shared
+  with other sections stays in one column (Core-by-core checks), as does a top-level section with no subsections.
 - **The fault.** A section's children stack in a single column, so on `horde-demo` the overview is a set of thin columns, the
   largest running off the pane, with more than half of the pane empty. Isolating a section does the same. The names can be read
   (Q-045); the shape of the project cannot. Q-045 left the layout out of scope.

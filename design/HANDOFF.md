@@ -15,6 +15,7 @@ Unpack this folder over the Loupe repo root. Everything sits under `design/`, th
   - `index.html` loads a snapshot (`?snapshot=snapshots/<name>/`, default `horde-sample`) and links `../tokens.css`.
   - `render.js`: `render(container, data, state)` returns the element map `{zoom, lod, nodes, edges, elements, layout}`.
   - `layout.js`: `layout(data, state)` returns positions only. Placeholder, for infrastructure to replace.
+  - `route.js`: takes a line round the files, along the gaps the layout leaves. World units, no drawing.
   - `state.js`: the state object and its actions.
   - `snapshot.js` loads `graph.json`, `overlay.json` and `view.json`, hashes the graph for the stale check, and indexes ids.
   - `standins.js`: `conserve()`, `counterflow()` and `conformity()`. Logic infrastructure replaces.
