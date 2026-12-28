@@ -1239,7 +1239,7 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
     const html = svg.innerHTML, D = map.layout, S = (r) => Sz(map, r), at = `${n} ${pane} ${zoom.auto ? 'fit' : zoom.k} stage ${stage}`;
     const names = [...html.matchAll(/<g data-el="([^"]*)"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]*)<\/text>/g)].filter((m) => D.sections[un(m[1])] && m[3]).map((m) => {
       const x = +/(?:^| )x="([\d.-]+)"/.exec(m[2])[1], y = +/ y="([\d.-]+)"/.exec(m[2])[1], t = un(m[3]), len = t.length * CW;
-      return { id: un(m[1]), t, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : x, y: y - 9, w: len, h: 11 }) };
+      return { id: un(m[1]), t, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : /text-anchor="end"/.test(m[2]) ? x - len : x, y: y - 9, w: len, h: 11 }) };
     });
     const tops = Object.keys(D.sections).filter((id) => !dn.parentOf[id] || !D.sections[dn.parentOf[id]]);
     counted[n] = Math.max(counted[n] || 0, names.length);
@@ -1296,7 +1296,7 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
     const dn = cases['horde-structure'], hit = []; let n = 0;
     for (const id of dn.sections) for (const [w, h, padTop] of Object.values(PANES)) {
       const map = render({ ...container, clientWidth: w, clientHeight: h }, dn, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: 96, padTop }, isolate: id }), html = svg.innerHTML; if (map.lod !== 'overview' || !map.layout.iso) continue;
-      const nm = [...html.matchAll(/<g data-el="[^"]*"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]+)<\/text>/g)].map((m) => { const x = +/(?:^| )x="([\d.-]+)"/.exec(m[1])[1], y = +/ y="([\d.-]+)"/.exec(m[1])[1], len = un(m[2]).length * CW; return /rotate/.test(m[1]) ? { x: x - 2, y, w: 11, h: len } : { x: /middle/.test(m[1]) ? x - len / 2 : x, y: y - 9, w: len, h: 11 }; });
+      const nm = [...html.matchAll(/<g data-el="[^"]*"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]+)<\/text>/g)].map((m) => { const x = +/(?:^| )x="([\d.-]+)"/.exec(m[1])[1], y = +/ y="([\d.-]+)"/.exec(m[1])[1], len = un(m[2]).length * CW; return /rotate/.test(m[1]) ? { x: x - 2, y, w: 11, h: len } : { x: /middle/.test(m[1]) ? x - len / 2 : /text-anchor="end"/.test(m[1]) ? x - len : x, y: y - 9, w: len, h: 11 }; });
       const heads = [...html.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)" text-anchor="(start|end)"[^>]*>((?:Inputs|Outputs) · \d+)<\/text>/g)].map((m) => { const len = m[4].length * 8.2; return { x: m[3] === 'end' ? +m[1] - len : +m[1], y: +m[2] - 9, w: len, h: 11 }; });
       n += nm.length && heads.length ? 1 : 0;
       if (nm.some((a) => heads.some((b) => overlap(a, b)))) hit.push(id);
