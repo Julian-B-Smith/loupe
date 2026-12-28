@@ -367,13 +367,13 @@ function paint() {
     const fs = paneState(s, 'flow'), ds = paneState(s, 'design');
     // padTop: each pane's own meter stands over its top-left corner; the fit and the matrix's title band keep below it.
     fmap = render(paneFlow, data, { ...fs, zoom: { ...fs.zoom, padBottom: padB, padTop: paneTop() } });
-    map = render(paneMain, data, { ...ds, zoom: { ...ds.zoom, padBottom: padB, padTop: paneTop() } });
+    map = render(paneMain, data, { ...ds, moving, zoom: { ...ds.zoom, padBottom: padB, padTop: paneTop() } });
     const cf = conserve(data, fs, fmap), cd = conserve(data, ds, map); paneC = { flow: cf, main: cd };
     paneMeter('pmFlow', cf, 'Flow', 'flow'); paneMeter('pmMain', cd, 'Design', 'design');
     const w = worse({ c: cd, m: map, pane: 'Design' }, { c: cf, m: fmap, pane: 'Flow' });
     c = w.c; meter(c, w.m, w.pane);
     $('flod').textContent = { overview: 'ovw', structure: 'str', detail: 'det' }[fmap.lod] || ''; $('flod').title = 'Level of detail: ' + fmap.lod;
-  } else map = render(paneMain, data, works || s.view === 'spine' ? { ...st, view: 'design' } : st);
+  } else map = render(paneMain, data, works || s.view === 'spine' ? { ...st, view: 'design' } : { ...st, moving });
   if (!both) { fmap = null; c = conserve(data, s, map); meter(c, map); }
   $('lod').textContent = { overview: 'ovw', structure: 'str', detail: 'det' }[map.lod] || ''; $('lod').title = 'Level of detail: ' + map.lod;
   chrome(s);
@@ -395,6 +395,7 @@ function follow(s, padB) {
     if (z) set(z);
   });
 }
+let moving = false; // a section is being dragged: the map draws its lines plainly until it is dropped (Q-050)
 const schedule = () => { if (!pending) { pending = true; setTimeout(paint, 0); } };
 store.on(schedule);
 new ResizeObserver(schedule).observe(canvas);
@@ -620,7 +621,7 @@ canvas.addEventListener('pointermove', e => {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; if (longPress) { clearTimeout(longPress); longPress = null; } }
     if (drag.moved && stepDrag) { canvas.classList.add('moving'); const k = drag.z.k, sd = stepDrag; A.editStory(sd.story, ed => { ed.pos = ed.pos || {}; ed.pos[sd.step] = { dx: (sd.o0.dx || 0) + dx / k, dy: (sd.o0.dy || 0) + dy / k }; return ed; }); if (store.get().zoom.auto) A.setZoom({ auto: false, ...drag.z }); return; }
-    if (drag.moved && drag.sec) { canvas.classList.add('moving'); A.hover(null); A.moveSection(drag.sec, drag.o0.dx + dx / drag.z.k, drag.o0.dy + dy / drag.z.k); if (store.get().zoom.auto) A.setZoom({ auto: false, ...drag.z }); }
+    if (drag.moved && drag.sec) { moving = true; canvas.classList.add('moving'); A.hover(null); A.moveSection(drag.sec, drag.o0.dx + dx / drag.z.k, drag.o0.dy + dy / drag.z.k); if (store.get().zoom.auto) A.setZoom({ auto: false, ...drag.z }); }
     else if (drag.moved) { canvas.classList.add('dragging'); setCam(drag.pane)({ auto: false, k: drag.z.k, x: drag.z.x + dx, y: drag.z.y + dy }); }
     return;
   }
@@ -631,7 +632,7 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerleave', () => A.hover(null));
 let longPress = null;
 let stepDrag = null;
-const endDrag = () => { if (longPress) { clearTimeout(longPress); longPress = null; } const d = drag; drag = null; if (d && (d.sec || stepDrag)) H.resume(); stepDrag = null; return d; };
+const endDrag = () => { if (longPress) { clearTimeout(longPress); longPress = null; } const d = drag; drag = null; if (moving) { moving = false; schedule(); } if (d && (d.sec || stepDrag)) H.resume(); stepDrag = null; return d; };
 canvas.addEventListener('pointercancel', () => { canvas.classList.remove('dragging', 'moving'); endDrag(); });
 canvas.addEventListener('lostpointercapture', () => { if (drag) { canvas.classList.remove('dragging', 'moving'); endDrag(); } });
 canvas.addEventListener('pointerup', e => {
@@ -666,7 +667,8 @@ const zoomAt = (f, cx, cy, pane = 'main') => {
   if (cx == null) { cx = el.clientWidth / 2; cy = el.clientHeight / 2; }
   setCam(pane)({ auto: false, k, x: cx - (cx - z.x) * (k / z.k), y: cy - (cy - z.y) * (k / z.k) });
 };
-canvas.addEventListener('wheel', e => { e.preventDefault(); const pane = paneOf(e.target), r = (pane === 'flow' ? paneFlow : mainEl()).getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top, pane); }, { passive: false });
+let still = 0; // Q-050: the zoom counts as turning until the wheel has been quiet for 160 ms
+canvas.addEventListener('wheel', e => { e.preventDefault(); moving = true; clearTimeout(still); still = setTimeout(() => { moving = false; schedule(); }, 160); const pane = paneOf(e.target), r = (pane === 'flow' ? paneFlow : mainEl()).getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top, pane); }, { passive: false });
 // ---------- right-click menu: actions for whatever is under the pointer, plus Back/Forward and Back to full map.
 let menu = null, menuReturn = null;
 const menuOpen = () => !!menu;

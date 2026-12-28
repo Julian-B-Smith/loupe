@@ -2,6 +2,7 @@
 // Draws in screen space: boxes scale with zoom, strokes and text stay a fixed size.
 // No structural decisions here: grouping, bundling and membership come from view.json via layout().
 import { layout, L, hubPlacement } from './layout.js';
+import { routerFor, routed, spreadTracks, bentPath } from './route.js';
 import { counterflow, conformity } from './standins.js';
 import { diffKindOf, diffBoxText } from './inspect.js';
 import { matrixPartition, MX } from './matrix.js';
@@ -180,7 +181,21 @@ function edgePath(a, b) {
 }
 // A point at t along a cubic path "M x0 y0 C x1 y1 x2 y2 x3 y3" (Q-034: pills slide along their line).
 const bezAt = (d, t) => { const n = d.match(/-?[\d.]+/g).map(Number), c = 1 - t; return { x: c * c * c * n[0] + 3 * c * c * t * n[2] + 3 * c * t * t * n[4] + t * t * t * n[6], y: c * c * c * n[1] + 3 * c * c * t * n[3] + 3 * c * t * t * n[5] + t * t * t * n[7] }; };
-const bezMid = d => { const n = d.match(/-?[\d.]+/g).map(Number); const t = 0.5, c = 1 - t; return { x: c * c * c * n[0] + 3 * c * c * t * n[2] + 3 * c * t * t * n[4] + t * t * t * n[6], y: c * c * c * n[1] + 3 * c * c * t * n[3] + 3 * c * t * t * n[5] + t * t * t * n[7] }; };
+// The same along any drawn line: a routed one (Q-050) is straight runs and small turns, measured by its length.
+const alongLine = d => {
+  if (d.includes('C')) return t => bezAt(d, t);
+  // A turn's control point is off the line: the line passes halfway between it and the turn's chord.
+  const p = [];
+  for (const [, c, args] of d.matchAll(/([MLQ])([^MLQ]*)/g)) {
+    const n = args.trim().split(' ').map(Number), from = p[p.length - 1];
+    if (c === 'Q') p.push([(from[0] + n[2]) / 4 + n[0] / 2, (from[1] + n[3]) / 4 + n[1] / 2], [n[2], n[3]]); else p.push(n);
+  }
+  const len = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1])), all = len.reduce((a, b) => a + b, 0);
+  return t => {
+    let at = t * all, i = 0; while (i < len.length - 1 && at > len[i]) at -= len[i++];
+    const u = len[i] ? at / len[i] : 0; return { x: p[i][0] + (p[i + 1][0] - p[i][0]) * u, y: p[i][1] + (p[i + 1][1] - p[i][1]) * u };
+  };
+};
 
 export function markerDefs(uid) {
   let s = '';
@@ -669,13 +684,13 @@ export function render(container, data, state) {
   const placedPills = [], heavyOf = {};
   const pillBox = (p, n) => { const pw = ('×' + n).length * cw * 0.92 + 14; return { x: p.x - pw / 2 - 2, y: p.y - 10.5, w: pw + 4, h: 21 }; };
   // A pill keeps off other pills and box labels and, zoomed in, off every drawn file when its line allows (critic S2).
-  const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !fileBoxes().some(on)); };
+  const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !(fileBoxes().some(on) || headerKeep.some(on) || Object.values(D.folds).some(r => on(S(r))))); };
   // A pill takes the first spot along its own line, from the middle out, clear of every pill placed so far; failing
   // that, a spot spiralling out from the middle, tied back to the line by a leader (Q-034: slide, Julian's choice
   // zoomed in; the leader is the fallback that keeps "no two pills overlap" true when a line has no room).
   const placePill = (d, n, setLeader) => {
-    const m0 = bezMid(d);
-    const along = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(t => bezAt(d, t));
+    const on = alongLine(d), m0 = on(0.5);
+    const along = (d.includes('C') ? [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82] : Array.from({ length: 41 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.021)).map(on);
     // On its line clear of files first; else on its line over a file (HORDE's crawl: its lines cross a grid of files,
     // and keeping off them sent 71 of 73 pills out on leaders); a leader only when its line has no room at all.
     // Zoomed out, a pill whose line's middle is on the map stays on the map (Q-045: whole-repo lost 6 to 12 of 40 off its edge).
@@ -747,71 +762,72 @@ export function render(container, data, state) {
       g.sort(order);
       const b = g[0].rb;
       if (g.length < 8 && b.h / (g.length + 1) >= ARROW) { g.forEach((l, i) => { arrive[l.id] = { x: b.x, y: b.y + b.h * (i + 1) / (g.length + 1), w: b.w, h: 0, spread: true }; }); return; }
-      const fromLeft = g.filter(l => mid(l.ra).x < b.x).length >= g.length / 2, bx = fromLeft ? b.x - 16 : b.x + b.w + 16;
-      const span = Math.max(b.h, Math.min(g.length * 5, 220)), y0 = mid(b).y - span / 2;
+      const fromLeft = g.filter(l => mid(l.ra).x < b.x).length >= g.length / 2, off = Math.min(16, Math.max(8, 18 * z.k)), bx = fromLeft ? b.x - off : b.x + b.w + off; // inside the gap beside it, zoomed out too
+      const want = Math.max(b.h, Math.min(g.length * 5, 220)), room = designish && !ovw ? routerFor(D).clearAround((bx - z.x) / z.k, (mid(b).y - z.y) / z.k).map(y => y * z.k + z.y) : [-Infinity, Infinity];
+      // Centred on its element, then moved or shortened to keep off a wider box above or below it (Q-050).
+      const y0 = Math.max(room[0], Math.min(mid(b).y - want / 2, room[1] - want)), span = Math.min(want, room[1] - y0);
       g.forEach((l, i) => { arrive[l.id] = { x: bx, y: y0 + span * (i + 0.5) / g.length, w: 0, h: 0, bar: end }; });
       collectors.push({ key: end, x: bx, y1: y0, y2: y0 + span, to: fromLeft ? b.x : b.x + b.w, y: mid(b).y, e: g[0].e, n: g.reduce((a, l) => a + l.edges.length, 0) });
     });
   }
-  // Zoomed out (Q-034, "heavy", Julian 2026-10-28): a bundle is a line whose weight grows with its count; only each
-  // box's heaviest outgoing line keeps a pill; every box carries its totals. Every line and pill still opens its edges.
-  Object.entries(bundles).forEach(([key, b]) => {
-    const cut = key.indexOf('>', 2), ends = [key.slice(0, cut), key.slice(cut + 1)];
-    const bar = arrive['b:' + key] && arrive['b:' + key].bar;
-    b.edges.forEach(e => { map.edges[e.id] = { via: 'folded', bundle: key, ends, ...(bar ? { collector: bar } : {}) }; });
-    const slots = new Set(b.edges.map(slotOf)), provs = new Set(b.edges.map(e => e.provenance));
-    const slot = slots.size === 1 ? [...slots][0] : 0, prov = leastTrusted(provs), counts = provCounts(b.edges);
-    // The cap is part of the pattern: runtime's 0.1 px dashes are dots only when round (critic H1: butt drew ~3% ink).
-    // A provenance outside TRUST takes the inferred dash, as spine.js does, never solid.
-    const dash = TRUST.includes(prov) ? provDash(prov) : provDash('inferred');
-    const anyFocus = rel && b.edges.some(e => rel.has(e.src) && rel.has(e.dst));
-    const dim = rel && !anyFocus;
-    const at = arrive['b:' + key], d = edgePath(b.ra, at || b.rb), c = slot ? v('edge-' + slot) : v('ink-muted');
-    const sel = !!(state.selection && state.selection.type === 'bundle' && state.selection.id === key);
-    if (ovw) {
-      const [ka, kb] = ends;
-      outT[ka] = (outT[ka] || 0) + b.edges.length; inT[kb] = (inT[kb] || 0) + b.edges.length;
-      eg.push(`<path data-bundle="${esc(key)}" data-count="${b.edges.length}" d="${d}" style="cursor:pointer;stroke:${sel ? v('accent') : c};stroke-width:${f1(Math.min(7, 0.8 + Math.log2(b.edges.length)))}px;stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${dim ? 0.2 : 0.55}"${at && !at.spread ? '' : ` marker-end="url(#${uid}-${slot}-arrow-filled)"`}><title>${b.edges.length} edges folded · ${counts}. Click to list them.</title></path>`);
-      if (!heavyOf[ka] || heavyOf[ka].n < b.edges.length || (heavyOf[ka].n === b.edges.length && key < heavyOf[ka].key)) heavyOf[ka] = { key, n: b.edges.length, d, c, sel, dim, provs, counts };
-      return;
+  // A rail inside its own section (Q-050) carries its label at the section's right edge: above the rail stands the
+  // section's name, and at its near end the count of its merged taps. Its place is taken before any pill is placed.
+  const insideLabel = id => { const R = D.rails[id], s = S(D.sections[R.inside]), el = data.elements[id], n = el.edges.filter(e => data.edgeById[e]).length, w = `${el.label} · ${n}`.length * cw * 0.92 + 14, x2 = s.x + s.w - 6; return { x: x2 - w, x2, y: R.y * z.k + z.y - 8.5, w, h: 17 }; };
+  if (designish && !ovw && !linesOff && decor > 0) Object.keys(D.rails).filter(id => D.rails[id].inside).forEach(id => textBoxes.push(insideLabel(id)));
+  // Zoomed in, a line whose plain curve would run through a file goes round it, along the gaps between files (Q-050;
+  // Julian, 2026-12-26: "fix ... the crossing lines"). Not zoomed out, where no file is drawn, nor mid-morph; nor,
+  // past ROUTE_LIVE lines, while a section is dragged or the zoom turns (state.moving): each step routes afresh, and the
+  // whole of HORDE takes a second or so. A pane whose own routes stand (Both, the other pane turning) keeps them. The viewer draws once more when the hand stops.
+  const ROUTE_LIVE = 600, pathOf = {}, router = designish && !ovw && !linesOff && map.settled && !(state.moving && singles.length + Object.keys(bundles).length > ROUTE_LIVE && !routed(D, z.k)) ? routerFor(D) : null;
+  const world = r => ({ x: Math.round((r.x - z.x) / z.k * 10) / 10, y: Math.round((r.y - z.y) / z.k * 10) / 10, w: Math.round(r.w / z.k * 10) / 10, h: Math.round(r.h / z.k * 10) / 10 });
+  if (router) {
+    // Which lines there are and where they run depends on the layout and the zoom, not the pan, so a pan reuses them.
+    const lines = [...Object.entries(bundles).map(([key, b]) => ['b:' + key, b.ra, b.rb]), ...singles.map(sg => [sg.e.id, sg.ra, sg.rb])];
+    const plan = router.plan && router.plan.k === z.k ? router.plan : (router.plan = { k: z.k, by: new Map() }), runs = [];
+    if (!plan.done) router.begin();
+    // The first run stays outside its own box and the last outside the box, or the collector bar, it leads to: moved
+    // further in, the line would overshoot and come back.
+    const outside = ([lo, hi], at, box, side, gap) => { const x = side === 'l' ? box.x - gap - at : box.x + box.w + gap - at; return side === 'l' ? [Math.min(lo, x), Math.min(hi, x)] : [Math.max(lo, x), Math.max(hi, x)]; };
+    if (!plan.done) lines.forEach(([id, ra, rb]) => {
+      const at = arrive[id], off = r => ({ ...r, x: r.x - z.x, y: r.y - z.y }), n = edgePath(off(ra), off(at || rb)).match(/-?[\d.]+/g).map(Number), a = world(ra), b = world(rb), by = at ? Math.round((mid(at).y - z.y) / z.k * 10) / 10 : b.y + b.h / 2;
+      if (!router.crosses(n.map(c => c / z.k))) return;
+      const r = router.route(a, b, at && at.bar ? (at.x < rb.x ? 'l' : 'r') : null, by), t = r.turns.slice();
+      plan.by.set(id, { r, t, a, b, by, end: at && at.bar ? Math.round((at.x - z.x) / z.k * 10) / 10 : r.side === 'l' ? b.x : b.x + b.w });
+      const ends = [a.y + a.h / 2, ...r.turns, by], last = r.turns.length - 1;
+      const hop = (y, side, x) => { if (Math.abs(x - side) > 30) runs.push({ line: id, o: 'h', at: y, lo: Math.min(x, side), hi: Math.max(x, side), fixed: true, slack: [0, 0], set() {} }); };
+      hop(ends[0], t[0] > a.x + a.w ? a.x + a.w : a.x, t[0]); hop(by, r.side === 'l' ? b.x : b.x + b.w, t[t.length - 1]);
+      r.turns.forEach((v, i) => { const p = ends[i], q = ends[i + 2], o = i % 2 ? 'h' : 'v', lo = Math.min(p, q), hi = Math.max(p, q); let room = router.slack(o, v, lo, hi); if (!i) room = outside(room, v, a, v > a.x + a.w / 2 ? 'r' : 'l', 6); if (i === last) room = outside(room, v, b, r.side, at && at.bar ? Math.abs(at.x - (r.side === 'l' ? rb.x : rb.x + rb.w)) / z.k + 1 : 6); runs.push({ line: id, o, at: v, lo, hi, slack: room, set: d => { t[i] = v + d; } }); });
+    });
+    if (!plan.done) {
+      spreadTracks(runs, 4 / z.k); plan.done = true;
+      // Moving one run lengthens the runs it joins, which can take them into a file the gap's middle cleared. Such a line
+      // gives up as little of its track as clears it: one run back to the middle, else all of them part way, else all.
+      plan.by.forEach(line => {
+        const { r, t, a, b, by, end } = line;
+        const ay = a.y + a.h / 2, at = T => { const pts = [{ x: T[0] > a.x + a.w ? a.x + a.w : a.x, y: ay }, { x: T[0], y: ay }]; for (let i = 1; i < T.length; i += 2) pts.push({ x: T[i - 1], y: T[i] }, { x: T[i + 1], y: T[i] }); pts.push({ x: T[T.length - 1], y: by }, { x: end, y: by }); return pts; };
+        const turn = () => { line.radius = router.clips(at(t), 6 / z.k) ? 1.5 : 6; };
+        if (!router.hits(at(t))) return turn();
+        const part = f => t.map((v, i) => r.turns[i] + (v - r.turns[i]) * f), tries = [...t.map((_, k) => t.map((v, i) => (i === k ? r.turns[i] : v))), part(0.5), part(0.25), part(0)];
+        const ok = tries.find(T => !router.hits(at(T))); if (ok) ok.forEach((v, i) => { t[i] = v; });
+        turn();
+      });
     }
-    let leader = null;
-    const m = placePill(d, b.edges.length, lp => { leader = lp; });
-    // Clickable (ADR 0029): the line and its ×N pill open the bundle's edges in the inspector (inspect.js).
-    eg.push(`<path data-bundle="${esc(key)}" data-count="${b.edges.length}" d="${d}" style="cursor:pointer;stroke:${sel ? v('accent') : c};stroke-width:${sel ? v('stroke-hub') : v('stroke-edge-emph')};stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${dim ? v('opacity-dim') : 1}" ${at && !at.spread ? '' : ` marker-end="url(#${uid}-${slot}-arrow-filled)"`}><title>${b.edges.length} edges folded · ${counts}</title></path>`);
-    bundlePill(key, b.edges.length, m, { c, sel, dim, provs, counts }, leader);
-  });
-  function bundlePill(key, n, m, o, leader) {
-    if (leader) (ovw ? underLg : lg).push(`<line x1="${f1(leader.x1)}" y1="${f1(leader.y1)}" x2="${f1(leader.x2)}" y2="${f1(leader.y2)}" style="stroke:${o.c};stroke-width:1px;stroke-dasharray:2 2"/>`);
-    lg.push(`<g data-bundle="${esc(key)}" data-count="${n}" style="cursor:pointer;opacity:${o.dim ? v('opacity-dim') : 1}">${pill(m.x, m.y, '×' + n, { anchor: 'middle', stroke: o.sel ? v('accent') : o.c, sw: o.sel ? v('stroke-hub') : '1px', ink: v('ink'), title: n + ' edges folded into one line' + (o.provs.size > 1 ? ` · mixed provenance, drawn as ${leastTrusted(o.provs)}: ${o.counts}` : ' · ' + o.counts) + '. Click to list them.' })}</g>`);
+    lines.forEach(([id, ra, rb]) => {
+      if (!plan.by.has(id)) return;
+      const { r, t, radius } = plan.by.get(id), at = arrive[id];
+      const T = t.map((c, i) => c * z.k + (i % 2 ? z.y : z.x)), n = T.length, ay = mid(ra).y, by = mid(at || rb).y;
+      const pts = [{ x: T[0] > ra.x + ra.w ? ra.x + ra.w : ra.x, y: ay }, { x: T[0], y: ay }];
+      for (let i = 1; i < n; i += 2) pts.push({ x: T[i - 1], y: T[i] }, { x: T[i + 1], y: T[i] });
+      pts.push({ x: T[n - 1], y: by }, { x: at && at.bar ? at.x : r.side === 'l' ? rb.x : rb.x + rb.w, y: by });
+      pathOf[id] = bentPath(pts, radius);
+    });
   }
-  // Deepest boxes first: a nested box's tab takes its own border, and its parent's moves around it.
-  const depthOf = k => (k.startsWith('s:') && D.sections[k.slice(2)] ? D.sections[k.slice(2)].depth : -1);
-  // Lines off, every drawn box carries a tab, ↑0 ↓0 included (criterion 7: "every box"); zoomed out, every box with folded lines.
-  // Zoomed out a file stands in by its top box (drawnTop), so only top boxes count edges and only they carry tabs.
-  const allBoxes = linesOff ? [...Object.keys(D.sections).filter(sx => !ovw || !data.parentOf[sx] || !D.sections[data.parentOf[sx]]).map(sx => 's:' + sx), ...(D.loose ? ['o:loose'] : [])] : [];
-  if (ovw || linesOff) [...new Set([...allBoxes, ...Object.keys(outT), ...Object.keys(inT), ...Object.keys(inBox)])].sort((a, b) => depthOf(b) - depthOf(a) || (a < b ? -1 : 1)).forEach(totalsTab);
-  Object.keys(heavyOf).sort().forEach(k => { const h = heavyOf[k]; let leader = null; const m = placePill(h.d, h.n, lp => { leader = lp; }); bundlePill(h.key, h.n, m, h, leader); });
-  if (linesOff) map.linesOff = true;
   const edgeTitle = e => `${(nodeInfo(e.src) || {}).label} → ${(nodeInfo(e.dst) || {}).label} · ${e.kind}${e.role ? ' / ' + e.role : ''} · ${e.provenance}${e.condition ? ' · ' + e.condition.condition : ''}`;
   const edgeFocus = e => {
     if (!rel) return { emph: false, dim: false };
     const nodeF = focus.type === 'node' ? (e.src === focus.id || e.dst === focus.id) : focus.type === 'edge' ? e.id === focus.id : rel.has(e.src) && rel.has(e.dst);
     return { emph: nodeF, dim: !nodeF };
   };
-  // Collector (Q-034; Julian, 2026-10-28): eight or more single edges into one element end on a short bar beside it, spread by where
-  // they come from, and one arrow runs from the bar into the element (stress case wide-hub: 40 arrowheads on one point).
-  // Every edge is still its own drawn line.
-  singles.forEach(({ e, ra, rb, ends }) => {
-    if (arrive[e.id]) rb = arrive[e.id];
-    const { emph, dim } = edgeFocus(e), off = dimK.has(e.role || e.kind);
-    // No bus fade here: a single always draws. (A fade to 0 once counted an edge as drawn that was invisible; review v4 B2.)
-    const op = dim || off ? 0.22 : 1;
-    map.edges[e.id] = { via: 'drawn', ends, ...(arrive[e.id] && arrive[e.id].bar ? { collector: arrive[e.id].bar } : {}) };
-    eg.push(`<path data-edge="${e.id}" d="${edgePath(ra, rb)}" style="${edgeStyle(e, emph, hoverTier(e, emph))};opacity:${f1(op * 100) / 100}"${arrive[e.id] && arrive[e.id].bar ? ' data-collected="1"' : ` marker-end="url(#${uid}-${hoverTier(e, emph) ? 't' + hoverTier(e, emph) : slotOf(e)}-${glyphOf(e)})"`}><title>${esc(edgeTitle(e))}</title></path>`);
-  });
-  // A collector bar stands for the edges it gathers, so it opens to them (ADR 0029; critic F3: it opened to nothing).
-  collectors.forEach(cl => { const c = v('edge-' + slotOf(cl.e)); eg.push(`<g data-holds="c:${esc(cl.key)}" data-count="${cl.n}" style="cursor:pointer"><title>${cl.n} edges arrive here. Click to list them.</title><line x1="${f1(cl.x)}" x2="${f1(cl.x)}" y1="${f1(cl.y1)}" y2="${f1(cl.y2)}" style="stroke:${c};stroke-width:${v('stroke-rail')};stroke-linecap:round"/><path d="M${f1(cl.x)} ${f1(cl.y)}H${f1(cl.to)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slotOf(cl.e)}-${glyphOf(cl.e)})"/></g>`); });
   // Bus spec: past BUS_MERGE taps on one side of a rail, taps from the same section merge into one with a count. A merged
   // tap also splits by provenance, since "each tap keeps its own provenance pattern". Its edges stay `via: 'bus'` (in the
   // bus, counted by the meter); `tap` names the merged tap, which opens to exactly them (ADR 0029, inspect.js heldEdges).
@@ -853,11 +869,14 @@ export function render(container, data, state) {
     const sec = data.home[e.src], from = sec && data.elements[sec] ? data.elements[sec].label : 'files in no section';
     const tk = g.edges.map((x, i) => { const f = edgeFocus(x).emph; return `<path${f ? ` data-edge="${x.id}"` : ''} d="${ticks[i]}" style="${edgeStyle(x, f, hoverTier(x, f))}"/>`; }).join('');
     map.drawn.add(g.key);
+    const pw = String(n).length * cw * 0.92 + 14, x = px + (side === 'start' ? 4 : side === 'end' ? -4 - pw : -pw / 2); textBoxes.push({ x: x - 2, y: py - 10.5, w: pw + 4, h: 21 });
     return `<g data-holds="${esc(g.key)}" data-count="${n}" style="cursor:pointer"><title>${esc(`${n} taps from ${from} merged into one (${e.provenance}). Click to list the edges.`)}</title><path d="${bar}" style="${st}"/><path d="${tap}" style="${st}"/>${tk}<circle cx="${f1(jx)}" cy="${f1(jy)}" r="3" data-taps="${n}" style="fill:${v('edge-' + slotOf(e))}"/>${pill(px + (side === 'start' ? 4 : side === 'end' ? -4 : 0), py, String(n), { anchor: side, stroke: v('edge-' + slotOf(e)), ink: v('ink') })}</g>`;
   };
   // rails
-  if (decor > 0 && !ovw) {
-    eg.push(`<g style="opacity:${decor}">`);
+  // Buses are drawn first, into layers of their own (added in their old place below), so the ×N pills and tabs keep off a
+  // merged tap's count (Q-050 critic H4: a ×2 covered the presets' 45).
+  const busEg = [], busLg = [];
+  const drawBuses = (eg, lg) => {
     (data.byPrimitive.bus || []).forEach(id => {
       const R = D.rails[id], el = data.elements[id];
       if (!R) return;
@@ -870,13 +889,23 @@ export function render(container, data, state) {
       const gOp = rel && !anyRel && !on ? 0.22 : 1;
       eg.push(`<g data-el="${id}" style="opacity:${gOp}">`);
       const exits = new Set(), used = []; // used: where taps already meet the rail
+      // A tap or exit whose straight line would run through a file goes round it (Q-050); the rail then reaches to where
+      // it meets. `far` keeps those points; `round` returns the way in screen units, or null for a straight line.
+      const far = [], ends = R.o === 'v' ? [R.y1, R.y2] : [R.x1, R.x2], round = (r, at) => {
+        const taken = used.map(u => (u - (R.o === 'v' ? z.y : z.x)) / z.k);
+        // 9 px from every other tap (the spec's memberGap); on a rail with no such gap left, closer rather than through a file.
+        const q = router && [9, 3, 0].reduce((got, px) => got || router.toRail(world(r), R.o, (at - (R.o === 'v' ? z.x : z.y)) / z.k, taken, px / z.k, ends), null);
+        if (!q) return null;
+        const sx = q.sx * z.k + z.x, x1 = q.x1 * z.k + z.x, meet = q.meet * z.k + (R.o === 'v' ? z.y : z.x); used.push(meet); far.push(meet);
+        return { meet, pts: R.o === 'v' ? [{ x: sx, y: mid(r).y }, { x: x1, y: mid(r).y }, { x: x1, y: meet }, { x: at, y: meet }] : [{ x: sx, y: mid(r).y }, { x: x1, y: mid(r).y }, { x: x1, y: at }] };
+      };
       let fr = null; const files = () => fr || (fr = Object.keys(D.nodes).map(nodeRect).filter(Boolean)); // drawn files, once a rail merges
       // A comb sits beyond every drawn file of its section, not just its own sources: a second comb 5 px further out
       // would otherwise land in the next row of files (horizontal rail, wrapping flow section).
       const homeRects = src => Object.keys(D.nodes).filter(n => data.home[n] === data.home[src]).map(nodeRect).filter(Boolean);
       if (R.o === 'v') {
-        const rx = R.x * z.k + z.x, y1 = R.y1 * z.k + z.y, y2 = R.y2 * z.k + z.y;
-        eg.push(`<line x1="${f1(rx)}" x2="${f1(rx)}" y1="${f1(y1 - 6)}" y2="${f1(y2 + 6)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
+        const rx = R.x * z.k + z.x, railAt = eg.push('') - 1; let y1 = R.y1 * z.k + z.y, y2 = R.y2 * z.k + z.y;
+        const rail = () => (`<line x1="${f1(rx)}" x2="${f1(rx)}" y1="${f1(y1 - 6)}" y2="${f1(y2 + 6)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
         tapGroups(id, mine, e => (nodeRect(e.src).x + nodeRect(e.src).w <= rx ? 'l' : 'r')).forEach(g => {
           if (g.key) { // merged: a comb along the files' near edges, one tap from its middle to the rail
             const rs = g.edges.map(e => nodeRect(e.src)), left = g.side === 'l';
@@ -884,21 +913,23 @@ export function render(container, data, state) {
             const ys = rs.map(r => mid(r).y), y0 = Math.min(...ys), y1 = Math.max(...ys), so = ys.slice().sort((a, b) => a - b);
             const xa = Math.min(cx, rx), xb = Math.max(cx, rx), clear = y => !files().some(r => y > r.y && y < r.y + r.h && r.x < xb && r.x + r.w > xa);
             const ty = freeAlong(used, so.length > 1 ? so.slice(1).map((p, i) => (p + so[i]) / 2) : so, y0, y1, clear);
-            eg.push(mergedTap(g, rs.map(r => `M${f1(left ? r.x + r.w : r.x)} ${f1(mid(r).y)}H${f1(cx)}`), `M${f1(cx)} ${f1(y0)}V${f1(y1)}`, `M${f1(cx)} ${f1(ty)}H${f1(rx)}`, rx, ty, cx, ty, left ? 'start' : 'end'));
+            const way = round({ x: cx, y: ty, w: 0, h: 0 }, rx);
+            eg.push(mergedTap(g, rs.map(r => `M${f1(left ? r.x + r.w : r.x)} ${f1(mid(r).y)}H${f1(cx)}`), `M${f1(cx)} ${f1(y0)}V${f1(y1)}`, way ? bentPath(way.pts, 6) : `M${f1(cx)} ${f1(ty)}H${f1(rx)}`, rx, way ? way.meet : ty, cx, ty, left ? 'start' : 'end'));
             return;
           }
           const e = g.edges[0], a = nodeRect(e.src), ay = mid(a).y, { emph } = edgeFocus(e);
-          const ax = a.x + a.w <= rx ? a.x + a.w : a.x; used.push(ay);
-          eg.push(`<path data-edge="${e.id}" d="M${f1(ax)} ${f1(ay)}H${f1(rx)}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(rx)}" cy="${f1(ay)}" r="3" style="fill:${c}"/>`);
+          const ax = a.x + a.w <= rx ? a.x + a.w : a.x, way = round(a, rx), jy = way ? way.meet : ay; if (!way) used.push(ay);
+          eg.push(`<path data-edge="${e.id}" d="${way ? bentPath(way.pts, 6) : `M${f1(ax)} ${f1(ay)}H${f1(rx)}`}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(rx)}" cy="${f1(jy)}" r="3" style="fill:${c}"/>`);
         });
         mine.forEach(e => {
           const b = nodeRect(e.dst), by = mid(b).y, bx = b.x >= rx ? b.x : b.x + b.w;
-          if (!exits.has(e.dst)) { exits.add(e.dst); eg.push(`<path d="M${f1(rx)} ${f1(by)}H${f1(bx)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/><circle cx="${f1(rx)}" cy="${f1(by)}" r="2.5" style="fill:${v('surface-canvas')};stroke:${c};stroke-width:1.25px"/>`); }
+          if (!exits.has(e.dst)) { exits.add(e.dst); const way = round(b, rx), jy = way ? way.meet : by; eg.push(`<path data-exit-of="${id}" d="${way ? bentPath(way.pts.reverse(), 6) : `M${f1(rx)} ${f1(by)}H${f1(bx)}`}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/><circle cx="${f1(rx)}" cy="${f1(jy)}" r="2.5" style="fill:${v('surface-canvas')};stroke:${c};stroke-width:1.25px"/>`); }
         });
+        y1 = Math.min(y1, ...far); y2 = Math.max(y2, ...far); eg[railAt] = rail();
         lg.push(`<g style="opacity:${decor * gOp}">${pill(rx, y2 + 20, `${el.label} · ${mine.length}`, { anchor: 'middle', stroke: c, ink: v('ink'), attr: `data-el="${id}" data-bus-count="${mine.length}" style="cursor:pointer"`, title: el.contract && el.contract.signature })}${on && el.contract ? pill(rx, y2 + 40, el.contract.signature, { anchor: 'middle', stroke: c, ink: v('ink'), fill: v('surface-node') }) : ''}</g>`);
       } else {
-        const ry = R.y * z.k + z.y, x1 = R.x1 * z.k + z.x, x2 = R.x2 * z.k + z.x;
-        eg.push(`<line x1="${f1(x1 - 6)}" x2="${f1(x2 + 6)}" y1="${f1(ry)}" y2="${f1(ry)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
+        const ry = R.y * z.k + z.y, railAt = eg.push('') - 1; let x1 = R.x1 * z.k + z.x, x2 = R.x2 * z.k + z.x;
+        const rail = () => (`<line x1="${f1(x1 - 6)}" x2="${f1(x2 + 6)}" y1="${f1(ry)}" y2="${f1(ry)}" style="stroke:${c};stroke-width:${on ? 4.5 : v('stroke-rail')};stroke-linecap:round"/>`);
         tapGroups(id, mine, e => (nodeRect(e.src).y + nodeRect(e.src).h < ry ? 'a' : 'b')).forEach(g => {
           if (g.key) {
             // Sources in a wrapping flow section sit in rows: a tick runs out of its file's side into the column gap and
@@ -907,27 +938,87 @@ export function render(container, data, state) {
             const all = homeRects(g.edges[0].src), ey = above ? Math.max(...all.map(r => r.y + r.h)) : Math.min(...all.map(r => r.y)), cy = ey + (above ? 6 + 5 * g.j : -6 - 5 * g.j);
             const gx = rs.map(r => r.x + r.w + Math.min(gap, 10)), x0 = Math.min(...gx), x1 = Math.max(...gx);
             const ya = Math.min(cy, ry), yb = Math.max(cy, ry), clear = x => !files().some(r => x > r.x && x < r.x + r.w && r.y < yb && r.y + r.h > ya);
-            const tx = freeAlong(used, [...new Set(gx)], x0, x1, clear);
+            const tx = freeAlong(used, [...new Set(gx)], x0, R.inside ? x0 : x1, clear); // inside: at the near end, clear of the bus's name at the far one
             eg.push(mergedTap(g, rs.map((r, i) => `M${f1(r.x + r.w)} ${f1(mid(r).y)}H${f1(gx[i])}V${f1(cy)}`), `M${f1(x0)} ${f1(cy)}H${f1(x1)}`, `M${f1(tx)} ${f1(cy)}V${f1(ry)}`, tx, ry, tx, cy + (above ? 12 : -12), 'middle'));
             return;
           }
           const e = g.edges[0], a = nodeRect(e.src), ax = mid(a).x, { emph } = edgeFocus(e);
-          const ay = a.y + a.h < ry ? a.y + a.h : a.y; used.push(ax);
-          eg.push(`<path data-edge="${e.id}" d="M${f1(ax)} ${f1(ay)}V${f1(ry)}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(ax)}" cy="${f1(ry)}" r="3" style="fill:${c}"/>`);
+          const ay = a.y + a.h < ry ? a.y + a.h : a.y, way = round(a, ry), jx = way ? way.meet : ax; if (!way) used.push(ax);
+          eg.push(`<path data-edge="${e.id}" d="${way ? bentPath(way.pts, 6) : `M${f1(ax)} ${f1(ay)}V${f1(ry)}`}" style="${edgeStyle(e, emph, hoverTier(e, emph))}"><title>${esc(edgeTitle(e))}</title></path><circle cx="${f1(jx)}" cy="${f1(ry)}" r="3" style="fill:${c}"/>`);
         });
         mine.forEach(e => {
           const b = nodeRect(e.dst);
           if (!exits.has(e.dst)) {
             exits.add(e.dst);
             const bx = mid(b).x;
-            if (b.y > ry) eg.push(`<path d="M${f1(bx)} ${f1(ry)}V${f1(b.y)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/>`);
+            if (b.y > ry) { const way = round(b, ry); eg.push(`<path data-exit-of="${id}" d="${way ? bentPath(way.pts.reverse(), 6) : `M${f1(bx)} ${f1(ry)}V${f1(b.y)}`}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/>`); }
             else { eg.push(`<path d="M${f1(b.x - 18)} ${f1(ry)}H${f1(b.x)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/><path d="M${f1(b.x + b.w + 18)} ${f1(ry)}H${f1(b.x + b.w)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slot}-${glyphOf(e)})"/>`); }
           }
         });
-        lg.push(`<g style="opacity:${decor * gOp}">${pill(x1 - 6, ry - 14, `${el.label} · ${mine.length}`, { stroke: c, ink: v('ink'), attr: `data-el="${id}" data-bus-count="${mine.length}" style="cursor:pointer"`, title: el.contract && el.contract.signature })}${on && el.contract ? pill(x1 - 6, ry - 34, el.contract.signature, { stroke: c, ink: v('ink'), fill: v('surface-node') }) : ''}</g>`);
+        x1 = Math.min(x1, ...far); x2 = Math.max(x2, ...far); eg[railAt] = rail();
+        lg.push(`<g style="opacity:${decor * gOp}">${pill(R.inside ? insideLabel(id).x2 : x1 - 6, R.inside ? ry : ry - 14, `${el.label} · ${mine.length}`, { anchor: R.inside ? 'end' : 'start', stroke: c, ink: v('ink'), attr: `data-el="${id}" data-bus-count="${mine.length}" style="cursor:pointer"`, title: el.contract && el.contract.signature })}${on && el.contract ? pill(x1 - 6, ry - 34, el.contract.signature, { stroke: c, ink: v('ink'), fill: v('surface-node') }) : ''}</g>`);
       }
       eg.push('</g>');
     });
+  };
+  if (decor > 0 && !ovw) drawBuses(busEg, busLg);
+  // Zoomed out (Q-034, "heavy", Julian 2026-10-28): a bundle is a line whose weight grows with its count; only each
+  // box's heaviest outgoing line keeps a pill; every box carries its totals. Every line and pill still opens its edges.
+  Object.entries(bundles).forEach(([key, b]) => {
+    const cut = key.indexOf('>', 2), ends = [key.slice(0, cut), key.slice(cut + 1)];
+    const bar = arrive['b:' + key] && arrive['b:' + key].bar;
+    b.edges.forEach(e => { map.edges[e.id] = { via: 'folded', bundle: key, ends, ...(bar ? { collector: bar } : {}) }; });
+    const slots = new Set(b.edges.map(slotOf)), provs = new Set(b.edges.map(e => e.provenance));
+    const slot = slots.size === 1 ? [...slots][0] : 0, prov = leastTrusted(provs), counts = provCounts(b.edges);
+    // The cap is part of the pattern: runtime's 0.1 px dashes are dots only when round (critic H1: butt drew ~3% ink).
+    // A provenance outside TRUST takes the inferred dash, as spine.js does, never solid.
+    const dash = TRUST.includes(prov) ? provDash(prov) : provDash('inferred');
+    const anyFocus = rel && b.edges.some(e => rel.has(e.src) && rel.has(e.dst));
+    const dim = rel && !anyFocus;
+    const at = arrive['b:' + key], d = pathOf['b:' + key] || edgePath(b.ra, at || b.rb), c = slot ? v('edge-' + slot) : v('ink-muted');
+    const sel = !!(state.selection && state.selection.type === 'bundle' && state.selection.id === key);
+    if (ovw) {
+      const [ka, kb] = ends;
+      outT[ka] = (outT[ka] || 0) + b.edges.length; inT[kb] = (inT[kb] || 0) + b.edges.length;
+      eg.push(`<path data-bundle="${esc(key)}" data-count="${b.edges.length}" d="${d}" style="cursor:pointer;stroke:${sel ? v('accent') : c};stroke-width:${f1(Math.min(7, 0.8 + Math.log2(b.edges.length)))}px;stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${dim ? 0.2 : 0.55}"${at && !at.spread ? '' : ` marker-end="url(#${uid}-${slot}-arrow-filled)"`}><title>${b.edges.length} edges folded · ${counts}. Click to list them.</title></path>`);
+      if (!heavyOf[ka] || heavyOf[ka].n < b.edges.length || (heavyOf[ka].n === b.edges.length && key < heavyOf[ka].key)) heavyOf[ka] = { key, n: b.edges.length, d, c, sel, dim, provs, counts };
+      return;
+    }
+    let leader = null;
+    const m = placePill(d, b.edges.length, lp => { leader = lp; });
+    // Clickable (ADR 0029): the line and its ×N pill open the bundle's edges in the inspector (inspect.js).
+    eg.push(`<path data-bundle="${esc(key)}" data-count="${b.edges.length}" d="${d}" style="cursor:pointer;stroke:${sel ? v('accent') : c};stroke-width:${sel ? v('stroke-hub') : v('stroke-edge-emph')};stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${dim ? v('opacity-dim') : 1}" ${at && !at.spread ? '' : ` marker-end="url(#${uid}-${slot}-arrow-filled)"`}><title>${b.edges.length} edges folded · ${counts}</title></path>`);
+    bundlePill(key, b.edges.length, m, { c, sel, dim, provs, counts }, leader);
+  });
+  function bundlePill(key, n, m, o, leader) {
+    if (leader) (ovw ? underLg : lg).push(`<line x1="${f1(leader.x1)}" y1="${f1(leader.y1)}" x2="${f1(leader.x2)}" y2="${f1(leader.y2)}" style="stroke:${o.c};stroke-width:1px;stroke-dasharray:2 2"/>`);
+    lg.push(`<g data-bundle="${esc(key)}" data-count="${n}" style="cursor:pointer;opacity:${o.dim ? v('opacity-dim') : 1}">${pill(m.x, m.y, '×' + n, { anchor: 'middle', stroke: o.sel ? v('accent') : o.c, sw: o.sel ? v('stroke-hub') : '1px', ink: v('ink'), title: n + ' edges folded into one line' + (o.provs.size > 1 ? ` · mixed provenance, drawn as ${leastTrusted(o.provs)}: ${o.counts}` : ' · ' + o.counts) + '. Click to list them.' })}</g>`);
+  }
+  // Deepest boxes first: a nested box's tab takes its own border, and its parent's moves around it.
+  const depthOf = k => (k.startsWith('s:') && D.sections[k.slice(2)] ? D.sections[k.slice(2)].depth : -1);
+  // Lines off, every drawn box carries a tab, ↑0 ↓0 included (criterion 7: "every box"); zoomed out, every box with folded lines.
+  // Zoomed out a file stands in by its top box (drawnTop), so only top boxes count edges and only they carry tabs.
+  const allBoxes = linesOff ? [...Object.keys(D.sections).filter(sx => !ovw || !data.parentOf[sx] || !D.sections[data.parentOf[sx]]).map(sx => 's:' + sx), ...(D.loose ? ['o:loose'] : [])] : [];
+  if (ovw || linesOff) [...new Set([...allBoxes, ...Object.keys(outT), ...Object.keys(inT), ...Object.keys(inBox)])].sort((a, b) => depthOf(b) - depthOf(a) || (a < b ? -1 : 1)).forEach(totalsTab);
+  Object.keys(heavyOf).sort().forEach(k => { const h = heavyOf[k]; let leader = null; const m = placePill(h.d, h.n, lp => { leader = lp; }); bundlePill(h.key, h.n, m, h, leader); });
+  if (linesOff) map.linesOff = true;
+  // Collector (Q-034; Julian, 2026-10-28): eight or more single edges into one element end on a short bar beside it, spread by where
+  // they come from, and one arrow runs from the bar into the element (stress case wide-hub: 40 arrowheads on one point).
+  // Every edge is still its own drawn line.
+  singles.forEach(({ e, ra, rb, ends }) => {
+    if (arrive[e.id]) rb = arrive[e.id];
+    const { emph, dim } = edgeFocus(e), off = dimK.has(e.role || e.kind);
+    // No bus fade here: a single always draws. (A fade to 0 once counted an edge as drawn that was invisible; review v4 B2.)
+    const op = dim || off ? 0.22 : 1;
+    map.edges[e.id] = { via: 'drawn', ends, ...(arrive[e.id] && arrive[e.id].bar ? { collector: arrive[e.id].bar } : {}) };
+    eg.push(`<path data-edge="${e.id}" d="${pathOf[e.id] || edgePath(ra, rb)}" style="${edgeStyle(e, emph, hoverTier(e, emph))};opacity:${f1(op * 100) / 100}"${arrive[e.id] && arrive[e.id].bar ? ' data-collected="1"' : ` marker-end="url(#${uid}-${hoverTier(e, emph) ? 't' + hoverTier(e, emph) : slotOf(e)}-${glyphOf(e)})"`}><title>${esc(edgeTitle(e))}</title></path>`);
+  });
+  // A collector bar stands for the edges it gathers, so it opens to them (ADR 0029; critic F3: it opened to nothing).
+  collectors.forEach(cl => { const c = v('edge-' + slotOf(cl.e)); eg.push(`<g data-holds="c:${esc(cl.key)}" data-count="${cl.n}" style="cursor:pointer"><title>${cl.n} edges arrive here. Click to list them.</title><line x1="${f1(cl.x)}" x2="${f1(cl.x)}" y1="${f1(cl.y1)}" y2="${f1(cl.y2)}" style="stroke:${c};stroke-width:${v('stroke-rail')};stroke-linecap:round"/><path d="M${f1(cl.x)} ${f1(cl.y)}H${f1(cl.to)}" style="stroke:${c};stroke-width:${v('stroke-edge-emph')};fill:none" marker-end="url(#${uid}-${slotOf(cl.e)}-${glyphOf(cl.e)})"/></g>`); });
+  // rails, tethers, loops
+  if (decor > 0 && !ovw) {
+    eg.push(`<g style="opacity:${decor}">`);
+    eg.push(...busEg); lg.push(...busLg);
     D.tethers.forEach(t => {
       const a = nodeRect(t.node), s = D.sections[t.section]; if (!a || !s) return;
       const r = S(s);
@@ -1089,7 +1180,8 @@ export function render(container, data, state) {
     const nameOf = p => p.startsWith('fold:') ? `the folded row of ${(data.elements[p.slice(5).split('#')[0]] || {}).label || p.slice(5)}` : p === 'loose' ? 'files in no section'
       : p === 'lens-outside' ? 'outside the lens' : data.elements[p] ? data.elements[p].label
       : iso && iso.ports[p] ? `the ${iso.ports[p].side === 'in' ? 'input' : 'output'} port ${iso.ports[p].kind === 'section' ? (data.elements[iso.ports[p].sec] || {}).label || iso.ports[p].sec : iso.ports[p].kind === 'rest' ? 'of more files' : (nodeInfo(iso.ports[p].file) || {}).label || iso.ports[p].file}` : p;
-    const hits = b => [...placedPills, ...textBoxes, ...headerKeep].some(o => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h);
+    // A pixel of air above and below: a chip that only just cleared a nested name still touched its letters (Q-050).
+    const hits = b => [...placedPills, ...textBoxes, ...headerKeep].some(o => b.x < o.x + o.w && o.x < b.x + b.w && b.y - 1 < o.y + o.h && o.y < b.y + b.h + 1);
     map.diffTallies = {};
     proxies.forEach(p => {
       const at = rectOfProxy(p); if (!at) return;
