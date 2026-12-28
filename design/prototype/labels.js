@@ -1,16 +1,15 @@
 // Names that do not fit in their box go beside the map, each tied to its box by a pointer line (Q-051; Julian,
 // 2026-12-26: "each visible box always has a visible label even if they need to be connected to pointer lines").
 // Pure geometry, no DOM: render.js says which boxes need a name and draws what comes back.
-export const OUT = { line: 13, gap: 5, char: 7.2, pad: 8, edge: 8, share: 0.4, keep: 0.75, min: 84, few: 10, rest: 38 }; // rest: the fit's margins beside one column and the map (render.js fitB)
+export const OUT = { line: 13, gap: 5, char: 7.2, pad: 8, edge: 8, share: 0.4, keep: 0.75, min: 84, one: 150, few: 10, rest: 38 }; // rest: the fit's margins beside one column and the map (render.js fitB)
 
 // The columns' widths. They depend on the pane, the layout and the zoom, never on the pan, so nothing jumps as the map is
 // dragged. Together they take at most `share` of the pane, and `mapW` (the least the fitted map may keep) is left alone:
 // a phone's columns once squeezed the map to 24 px. longest: characters of the longest name; count: how many need one.
-// H: a pane where two columns could not hold them all keeps its map whole instead, and says how many names wait for a zoom.
-export function columns({ W, H = Infinity, count, longest, mapW = 0, both = false }) {
-  if (!count || count * OUT.line > 2 * H) return { left: 0, right: 0 };
+export function columns({ W, count, longest, mapW = 0, both = false }) {
+  if (!count) return { left: 0, right: 0 };
   const room = Math.max(OUT.min, Math.min(W * OUT.share, W - mapW - OUT.rest)), want = longest * OUT.char + OUT.pad + OUT.edge;
-  const two = (both || count > OUT.few) && room / 2 >= OUT.min, w = Math.min(want, two ? room / 2 : room);
+  const two = (both || count > OUT.few) && room / 2 >= OUT.min, w = Math.min(want, two ? room / 2 : Math.min(room, Math.max(OUT.one, W * OUT.share / 2)));
   return { left: w, right: two ? w : 0 };
 }
 
@@ -73,9 +72,8 @@ export function placeOutside(items, frame, texts = [], keepOff = []) {
     while (lo < n && !fits('right', all.slice(lo))) lo++;
     while (hi > 0 && !fits('left', all.slice(0, hi))) hi--;
     if (lo <= hi) {
-      const half = all.findIndex(q => mid(q.it) > (frame.x + frame.x2) / 2), near = half < 0 ? n : half;
-      // Near the pane's middle, but neither column much longer than the other: none hangs far below the boxes it names.
-      cut = Math.max(lo, Math.min(hi, frame.left && frame.right ? Math.max(Math.floor(n * 0.4), Math.min(Math.ceil(n * 0.6), near)) : frame.left ? n : 0)); break;
+      // Half each: neither column hangs far below the boxes it names, and a drag moves few names across.
+      cut = Math.max(lo, Math.min(hi, frame.left && frame.right ? n >> 1 : frame.left ? n : 0)); break;
     }
     const small = all.reduce((m, q) => (q.it.area < m.it.area ? q : m)); over.push(small.it); all = all.filter(q => q !== small);
   }

@@ -50,11 +50,17 @@ export function faults(data, map, html, seen = {}, [W, H, top] = [1440, 900, 0])
     if (!(names[id] || []).includes(label)) bad.push(`"${label}" reads ${JSON.stringify(names[id] || 'nothing')}`);
   }
   if (over.size && !/data-names-over/.test(cols)) bad.push(`${over.size} names left out without saying so`);
+  const told = />(\d+) more names: zoom in</.exec(cols); if (told && +told[1] !== over.size) bad.push(`the pill says ${told[1]} names are left out, not ${over.size}`);
   // Pills, tabs and counts on a name. Tabs may touch a header's border, so a name is its letters' height.
-  const marks = [...inner.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="17" rx="8.5"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: 17 }));
+  const marksIn = (part) => [...part.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="17" rx="8.5"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: 17 }));
+  const mapMarks = marksIn(inner), nameMarks = marksIn(cols);
+  // Zoomed in the map is clipped between the columns, so nothing of it lies under them, and a count is never cut there.
+  const clip = /<clipPath id="[^"]*-map"><rect x="([\d.-]+)" y="0" width="([\d.-]+)"/.exec(html), inset = map.lod !== 'overview' && g.left + g.right > 0;
+  if (inset && !(clip && html.includes('<g data-map="1" clip-path=') && +clip[1] >= g.left && +clip[1] + +clip[2] <= W - g.right)) bad.push('the map runs under the columns of names');
+  if (inset && clip) mapMarks.forEach((q) => { for (const [e, on] of [[+clip[1], g.left], [+clip[1] + +clip[2], g.right]]) if (on && q.x < e - 0.5 && q.x + q.w > e + 0.5) bad.push(`a count is cut at ${e.toFixed(0)} by a column of names`); });
   for (const b of boxes) {
     seen.names = (seen.names || 0) + 1;
-    const m = marks.find((q) => meet(b, q)); if (m && !(b.out && map.lod !== 'overview')) bad.push(`a pill or tab covers "${b.text}"`);
+    const m = (b.out && inset ? nameMarks : [...mapMarks, ...nameMarks]).find((q) => meet(b, q)); if (m) bad.push(`a pill or tab covers "${b.text}"`);
     const o = boxes.find((q) => q !== b && meet(b, q)); if (o && (b.out || !o.out) && (b.out || map.lod === 'overview')) bad.push(`"${b.text}" and "${o.text}" overlap`);
   }
   // Room: the columns take at most their share, and on a pane of 1120 px or more no name is left out.
@@ -62,13 +68,18 @@ export function faults(data, map, html, seen = {}, [W, H, top] = [1440, 900, 0])
   if (over.size && W >= 1120) bad.push(`${over.size} names left out of a wide pane`);
   // Pins and badges are drawn over names.
   const pins = [...html.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="15" height="15" rx="3"/g)].map((m) => ({ x: +m[1], y: +m[2], w: 15, h: 15 })); seen.pins = (seen.pins || 0) + pins.length;
-  for (const b of boxes) if (!(b.out && map.lod !== 'overview') && names[b.id].filter((t) => t === (data.elements[b.id] || {}).label).length === 1 && b.text === (data.elements[b.id] || {}).label && pins.some((q) => meet(b, q))) bad.push(`a pin covers "${b.text}"`);
+  for (const b of boxes) if (!(b.out && inset) && names[b.id].filter((t) => t === (data.elements[b.id] || {}).label).length === 1 && b.text === (data.elements[b.id] || {}).label && pins.some((q) => meet(b, q))) bad.push(`a pin covers "${b.text}"`);
   const rows = (map.outside || { rows: [] }).rows; seen.pointers = (seen.pointers || 0) + rows.length;
+  // The pointers as drawn: one per name beside the map, each a dotted line with a dot at its end.
+  const drawn = [...html.matchAll(/<g data-out-line="([^"]*)"><line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"/g)].map((m) => ({ id: un(m[1]), line: m.slice(2, 6).map(Number) }));
+  const outs = [...cols.matchAll(/data-out="([^"]*)"/g)].map((m) => un(m[1])); seen.lines = (seen.lines || 0) + drawn.length;
+  if (outs.length !== drawn.length || outs.some((id) => drawn.filter((l) => l.id === id).length !== 1)) bad.push(`${outs.length} names beside the map, ${drawn.length} pointer lines`);
   rows.forEach((a, i) => {
+    const dl = drawn.find((l) => l.id === a.item.id); if (dl && dl.line.some((v, n) => Math.abs(v - a.line[n]) > 0.11)) bad.push(`the pointer of "${a.item.text}" is drawn elsewhere`);
     rows.slice(i + 1).forEach((b) => { if (crosses(a.line, b.line)) bad.push(`the pointers of "${a.item.text}" and "${b.item.text}" cross`); });
     const behind = boxes.find((q) => !q.out && q.id !== a.item.id && through(a.line, q)); if (behind) seen.behind = (seen.behind || 0) + 1;
     const box = S(D.sections[a.item.id] || D.iso.ports[a.item.id]), [, , x, y] = a.line;
-    if (!shown(box)) return; // under a strip: its pointer ends at the strip
+    if (!shown(box)) bad.push(`"${a.item.text}" names a box that is not on the map`);
     if (x < box.x - 1 || x > box.x + box.w + 1 || y < box.y - 1 || y > box.y + box.h + 1) bad.push(`the pointer of "${a.item.text}" misses its box`);
     if (a.x < 0 || a.x + a.w > W || a.y < 0 || a.y + a.h > H) bad.push(`"${a.item.text}" is off the pane`);
   });
@@ -106,7 +117,7 @@ for (const dir of dirs) {
   Object.entries(seen).forEach(([k, v]) => { total[k] = (total[k] || 0) + v; });
   console.log(`note  ${n}: ${frames} frames, ${JSON.stringify(seen)}`);
 }
-check(`every section, input and output box on screen shows its whole name, clear of pills and other names; no file is blank; no pointers cross; the map keeps three quarters of its fitted size (${JSON.stringify(total)})`, bad.length === 0 && (only || (total.boxes > 1000 && total.pointers > 100 && total.files > 1000 && total.pins > 10)), `${bad.length} faults: ${bad.slice(0, 5).join('; ')}`);
+check(`every section, input and output box on screen shows its whole name, clear of pills and other names; no file is blank; no pointers cross; the map keeps three quarters of its fitted size (${JSON.stringify(total)})`, bad.length === 0 && (only || (total.boxes > 1000 && total.pointers > 100 && total.files > 1000 && total.pins > 10 && total.lines > 1000)), `${bad.length} faults: ${bad.slice(0, 5).join('; ')}`);
 if (process.env.PROBE) bad.forEach((b) => console.log('fault', b));
 
 { // Plants: each fault is caught.
@@ -118,6 +129,17 @@ if (process.env.PROBE) bad.forEach((b) => console.log('fault', b));
   plant('a pointer that misses its box', { ...map, outside: { ...map.outside, rows: [{ ...row, line: [row.line[0], row.line[1], 5, 5] }, ...map.outside.rows.slice(1)] } }, html);
   const nm = /<g data-layer="labels">[^]*?<text x="([\d.-]+)" y="([\d.-]+)" style="font:var\(--loupe-type-group-label/.exec(html);
   plant('a pill on a name', map, html.replace('<g data-layer="labels">', `<g data-layer="labels"><rect x="${nm[1]}" y="${+nm[2] - 9}" width="40" height="17" rx="8.5"/>`));
+  plant('no pointer lines', map, html.replace(/<g data-out-line="[^"]*"><line [^>]*><\/g>/g, ''));
+  plant('crossing pointers', { ...map, outside: { ...map.outside, rows: map.outside.rows.map((q, i, a) => (i < 2 ? { ...q, line: [...q.line.slice(0, 2), ...a[1 - i].line.slice(2)] } : q)) } }, html);
+  plant('a name left out of a wide pane', { ...map, outside: { ...map.outside, over: [{ id: 'x', text: 'x' }] } }, html);
+  plant('a pin on a name', map, html.replace('<g data-layer="labels">', `<g data-layer="labels"><rect x="${nm[1]}" y="${+nm[2] - 12}" width="15" height="15" rx="3"/>`));
+  const b1 = map.layout.bounds, zin = { k: 0.6, x: 720 - (b1.x + b1.w / 2) * 0.6, y: 405 - (b1.y + b1.h * 0.45) * 0.6, padBottom: PAD };
+  const mz = render(paneOf(1440, 900), data, { view: 'design', stage: 2, settings: {}, moving: true, zoom: zin }), hz = svg.innerHTML, cz = faults(data, mz, hz).length, plantZ = (name, h) => check(`planted: ${name} is caught`, faults(data, mz, h).length > cz);
+  plantZ('the map running under the names', hz.replace(/ clip-path="[^"]*"/, ''));
+  plantZ('a count cut by a column', hz.replace('<g data-layer="labels">', `<g data-layer="labels"><rect x="${mz.gutter.left - 5}" y="300" width="40" height="17" rx="8.5"/>`));
+  plantZ('a blank file', hz.replace(/(<g data-node="[^>]*>(?:(?!<\/g>)[^])*?<text [^>]*type-node-label[^>]*>)[^<]*/g, '$1'));
+  const small = render(paneOf(375, 700), data, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: PAD } }), hs = svg.innerHTML, P = [375, 700, 0];
+  check('planted: a wrong count of names left out is caught', /\d+ more names/.test(hs) && faults(data, small, hs.replace(/\d+ more names/, '999 more names'), {}, P).length > faults(data, small, hs, {}, P).length);
   plant('columns that take the whole pane', { ...map, gutter: { left: 700, right: 700 } }, html);
   const it = (id, y, area) => ({ id, text: id, area, box: { x: 300, y, w: 10, h: 10 }, at: { left: [303, y], right: [307, y] } });
   const o = placeOutside([it('a', 100, 9), it('b', 101, 1), it('c', 99, 5)], { x: 0, x2: 1000, left: 100, right: 0, span: { left: [0, 30], right: [0, 0] } });

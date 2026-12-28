@@ -251,14 +251,20 @@ export function render(container, data, state) {
   const pinned = pinCounts(data, state);
   // How many boxes cannot hold their own name at this zoom, and the longest name: enough to size the columns before
   // anything is drawn, the same wherever the map is panned.
-  const needNames = (k, whole) => {
-    const ov = lodFor(k) === 'overview', ports = Object.values((D.iso && D.iso.ports) || {}), secs = Object.entries(D.sections).filter(([id]) => data.elements[id]);
-    // As the header is drawn below: at detail a wide one takes the larger type and leaves room for its +/−.
-    const tight = (label, w, id) => { const large = id && k >= 0.6 && w * k >= 100 && L.header * k >= 27; return label.length * (large ? 8.2 : OUT.char) > w * k - (id && k >= 0.6 && twin.has(id) ? 72 : large ? 42 : 14); };
+  const needNames = (k0, whole) => {
+    const ports = Object.values((D.iso && D.iso.ports) || {}), secs = Object.entries(D.sections).filter(([id]) => data.elements[id]);
     const twin = new Set((data.byPrimitive.twins || []).flatMap(t => data.elements[t].members));
-    let count = secs.filter(([id, q]) => (ov ? !!(data.parentOf[id] && D.sections[data.parentOf[id]]) : (q.collapsed ? q.h : L.header) * k < 11 || tight(data.elements[id].label + (q.collapsed ? ' '.repeat(22) : ''), q.w, id))).length; // a collapsed box's header holds its counts too
-    const pc = ports.filter(P => P.h * k < 12 || tight(portName(P) + P.edges + '   ', P.w)).length;
-    if (!whole || zs.column || Object.keys(pinned).length) count = Math.max(count, 1); // the pane cuts boxes off their names, or a pin lies on one
+    const at = k => {
+      const ov = lodFor(k) === 'overview';
+      // As the header is drawn below: at detail a wide one takes the larger type and leaves room for its +/−.
+      const tight = (label, w, id) => { const large = id && k >= 0.6 && w * k >= 100 && L.header * k >= 27; return label.length * (large ? 8.2 : OUT.char) > w * k - (id && k >= 0.6 && twin.has(id) ? 72 : large ? 42 : 14); };
+      return [secs.filter(([id, q]) => (ov ? !!(data.parentOf[id] && D.sections[data.parentOf[id]]) : (q.collapsed ? q.h : L.header) * k < 11 || tight(data.elements[id].label + (q.collapsed ? ' '.repeat(22) : ''), q.w, id))).length, // a collapsed box's header holds its counts too
+        ports.filter(P => P.h * k < 12 || tight(portName(P) + P.edges + '   ', P.w)).length];
+    };
+    // The larger type comes in with zoom, so the count can rise again: the most from here on in decides, and a column that
+    // has gone while zooming in stays gone (critic M2: one blinked five times between 55% and 86%).
+    const all = [k0, ...[0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1, 1.25].filter(k => k > k0)].map(at), pc = Math.max(...all.map(q => q[1])); let count = Math.max(...all.map(q => q[0]));
+    if (!whole || zs.column || Object.keys(pinned).length) count = Math.max(count, 1); // the pane can cut boxes off their names, or a pin lie on one
     return { count: count + pc, both: pc > 0, longest: Math.max(1, ...secs.map(([id]) => data.elements[id].label.length), ...ports.map(P => portName(P).length)) };
   };
   if (zs.auto) {
@@ -270,13 +276,12 @@ export function render(container, data, state) {
     let fb = zs.focus ? elementBounds(data, D, zs.focus) : null;
     if (fb) fb = { x: fb.x - 28, y: fb.y - 34, w: fb.w + 56, h: fb.h + 62 };
     const db = fb || D.bounds;
-    if (em > 0) { const k0 = fitB(db).k; for (let i = 0; i < 2; i++) gut = columns({ W, H: H - (zs.padTop || 0) - (zs.padBottom || 0), ...needNames(fitB(db, gut).k, !fb), mapW: OUT.keep * k0 * db.w }); }
+    if (em > 0) { const k0 = fitB(db).k; for (let i = 0; i < 2; i++) gut = columns({ W, ...needNames(fitB(db, gut).k, !fb), mapW: OUT.keep * k0 * db.w }); }
     const zd = fitB(db, gut), zf = fitB(F.bounds);
     z = { k: lerp(zf.k, zd.k, em), x: lerp(zf.x, zd.x, em), y: lerp(zf.y, zd.y, em) };
   } else {
     z = { k: zs.k, x: zs.x, y: zs.y };
-    const b = D.bounds, whole = b.x * z.k + z.x >= 0 && b.y * z.k + z.y >= 0 && (b.x + b.w) * z.k + z.x <= W && (b.y + b.h) * z.k + z.y <= H;
-    if (designish) gut = columns({ W, H: H - (zs.padTop || 0) - (zs.padBottom || 0), ...needNames(z.k, whole) });
+    if (designish) gut = columns({ W, ...needNames(z.k, false) }); // one column always stands, so none comes or goes with a drag
   }
   // The part of the map the viewer's own controls leave free: below a pane's meter, above the key.
   const pane = { x: 2, y: (zs.padTop || 0) + 2, x2: W - 2, y2: H - (zs.padBottom || 0) - 2 };
@@ -290,16 +295,15 @@ export function render(container, data, state) {
   const drawnTop = id => { let s = data.home[id], best = null; while (s) { if (D.sections[s]) best = s; s = data.parentOf[s]; } return best; };
   const S = r => ({ x: r.x * z.k + z.x, y: r.y * z.k + z.y, w: r.w * z.k, h: r.h * z.k });
   const cw = charW();
-  // Zoomed in, a column of names stands on a plain strip over the map's edge, so only what is between the strips is seen.
+  // Zoomed in, the columns of names are the map's edges: it is clipped to the room between them, as to the pane.
   const view = ovw ? pane : { ...pane, x: pane.x + gut.left, x2: pane.x2 - gut.right };
   const seenPart = (r, f = view) => { const x = Math.max(r.x, f.x), y = Math.max(r.y, f.y), x2 = Math.min(r.x + r.w, f.x2), y2 = Math.min(r.y + r.h, f.y2); return x2 - x >= Math.min(8, r.w) && y2 - y >= Math.min(8, r.h) && x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null; };
   const inView = b => b.x >= view.x && b.y >= view.y && b.x + b.w <= view.x2 && b.y + b.h <= view.y2;
   const outside = []; // boxes on screen whose whole name is not in them (Q-051), placed beside the map once all are known
   // hh: the box's own band at its top, clear of what it holds; the pointer lands there.
   const nameOutside = (id, text, r, o = {}) => {
-    // A box a strip hides is still named, its pointer ending at the strip: else the strip would come for its name, hide it, and go.
-    const all = seenPart(r, pane); if (!all) return;
-    const ex = clamp(all.x, view.x, view.x2), q = seenPart(r) || { x: ex, y: all.y, w: Math.max(0, clamp(all.x + all.w, view.x, view.x2) - ex), h: all.h }; const y = q.y + Math.min(q.h, o.hh && q.y === r.y ? o.hh : 12) / 2; outside.push({ id, text, box: q, area: r.w * r.h, at: { left: [q.x + Math.min(3, q.w / 2), y], right: [q.x + q.w - Math.min(3, q.w / 2), y] }, ...o }); };
+    const q = seenPart(r); if (!q || outside.some(o => o.id === id)) return; // the top names' retries come back with the same box
+    const y = q.y + Math.min(q.h, o.hh && q.y === r.y ? o.hh : 12) / 2; outside.push({ id, text, box: q, area: r.w * r.h, at: { left: [q.x + Math.min(3, q.w / 2), y], right: [q.x + q.w - Math.min(3, q.w / 2), y] }, ...o }); };
 
   // stagger by group
   const tops = data.sections.filter(s => !data.parentOf[s]);
@@ -362,7 +366,14 @@ export function render(container, data, state) {
   const busOf = {};
   (data.byPrimitive.bus || []).forEach(b => data.elements[b].edges.forEach(e => { busOf[e] = b; }));
   const pill = (x, y, text, o = {}) => {
-    const w = text.length * (o.cw || cw * 0.92) + 14, ax = o.anchor === 'middle' ? x - w / 2 : o.anchor === 'end' ? x - w : x;
+    const w = text.length * (o.cw || cw * 0.92) + 14; let ax = o.anchor === 'middle' ? x - w / 2 : o.anchor === 'end' ? x - w : x;
+    // A label is whole or not there: cut by a column of names, "×23" read "23" (critic H1). It moves in by what was cut.
+    // free: one that was placed, clear of the columns and of the others (placePill, totalsTab).
+    // One mostly behind the column goes behind it, as past the pane's edge, and so does one that would land on a section's name.
+    if (!ovw && !o.free) for (const [on, e, s] of [[gut.left, view.x, 1], [gut.right, view.x2, -1]]) if (on && ax < e && ax + w > e) {
+      const into = s > 0 ? e + 1 : e - w - 1, onName = textBoxes.some(b => into < b.x + b.w && b.x < into + w && y - 8.5 < b.y + b.h && b.y < y + 8.5);
+      ax = (ax + w / 2 - e) * s > 0 && !onName ? into : s > 0 ? e - w - 1 : e + 1;
+    }
     return `<g ${o.attr || ''}>${o.title ? `<title>${esc(o.title)}</title>` : ''}<rect x="${f1(ax)}" y="${f1(y - 8.5)}" width="${f1(w)}" height="17" rx="8.5" style="fill:${o.fill || v('surface-panel')};stroke:${o.stroke || v('rule')};stroke-width:${o.sw || '1px'};stroke-dasharray:${o.dash || 'none'}"/><text x="${f1(ax + w / 2)}" y="${f1(y + 3.5)}" text-anchor="middle" style="font:${v('type-count')};fill:${o.ink || v('ink-muted')}">${esc(text)}</text></g>`;
   };
   const badge = (x, y, kind) => {
@@ -618,7 +629,12 @@ export function render(container, data, state) {
         textBoxes.push({ x, y, w, h });
       });
       // A pane too short for them all says so, never silently (the Both view's half-height pane).
-      if (over.length) outLg.push(pill(W / 2, pane.y2 - 12, `${over.length} more names: zoom in`, { anchor: 'middle', attr: 'data-names-over="1"', title: over.map(o => o.text).join(', ') }));
+      if (over.length) {
+        const text = `${over.length} more names: zoom in`, w = text.length * cw * 0.92 + 14, spots = [];
+        for (let y = Math.min(pane.y2, H - ((zs.names && zs.names.left) || [0, 0])[1]) - 12; y > pane.y + 12; y -= 6) for (const x of [W / 2, W * 0.4, W * 0.6, W * 0.3, W * 0.7]) spots.push([clamp(x, w / 2 + 4, W - w / 2 - 4), y]);
+        const [x, y] = spots.find(([x, y]) => !textBoxes.some(b => x - w / 2 - 2 < b.x + b.w && b.x < x + w / 2 + 2 && y - 10 < b.y + b.h && b.y < y + 10)) || spots[0];
+        outLg.push(pill(x, y, text, { free: true, anchor: 'middle', attr: 'data-names-over="1"', title: over.map(o => o.text).join(', ') }));
+      }
     }
     // twins plates
     (data.byPrimitive.twins || []).forEach(id => {
@@ -784,9 +800,11 @@ export function render(container, data, state) {
     else singles.push({ e, ra, rb, ends: [a.key, b.key] });
   });
   const placedPills = [], heavyOf = {};
+  // Zoomed in, a count across the inner edge of a column of names would be cut in two (Q-051, critic H1): no spot for one.
+  const atColumn = b => !ovw && ((gut.left > 0 && b.x < view.x && b.x + b.w > view.x) || (gut.right > 0 && b.x < view.x2 && b.x + b.w > view.x2));
   const pillBox = (p, n) => { const pw = ('×' + n).length * cw * 0.92 + 14; return { x: p.x - pw / 2 - 2, y: p.y - 10.5, w: pw + 4, h: 21 }; };
   // A pill keeps off other pills and box labels and, zoomed in, off every drawn file when its line allows (critic S2).
-  const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !(fileBoxes().some(on) || headerKeep.some(on) || Object.values(D.folds).some(r => on(S(r))))); };
+  const freeAt = (p, n, files = true) => { const a = pillBox(p, n), on = q => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h; return !atColumn(a) && !placedPills.some(on) && !textBoxes.some(on) && (ovw || !files || !(fileBoxes().some(on) || headerKeep.some(on) || Object.values(D.folds).some(r => on(S(r))))); };
   // A pill takes the first spot along its own line, from the middle out, clear of every pill placed so far; failing
   // that, a spot spiralling out from the middle, tied back to the line by a leader (Q-034: slide, Julian's choice
   // zoomed in; the leader is the fallback that keeps "no two pills overlap" true when a line has no room).
@@ -816,7 +834,7 @@ export function render(container, data, state) {
     const holds = `data-totals="${esc(k)}" data-holds="t:${esc(k)}" data-count="${(outT[k] || 0) + (inT[k] || 0) + (inBox[k] || 0)}" style="cursor:pointer"`;
     const onText = (x, y, w, h) => textBoxes.some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h);
     // Zoomed in a tab also keeps off every drawn file (a box's bottom padding is ~6 px at structure zoom: big-bus).
-    const hit = (x, y, w, h) => placedPills.some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h) || onText(x, y, w, h) || (!ovw && fileBoxes().some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h));
+    const hit = (x, y, w, h) => atColumn({ x, y, w, h }) || placedPills.some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h) || onText(x, y, w, h) || (!ovw && fileBoxes().some(q => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h));
     // Zoomed out, the tab of a box wholly on the map stays on the map (Q-045: a tab spiralled off its top edge, unread).
     const onMap = ovw && r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H, offMap = (x, y, w, h) => onMap && (x < 0 || y < 0 || x + w > W || y + h > H), inPane = onMap && onPane(r), off = (x, y, w, h) => (inPane ? !onPane({ x, y, w, h }) : offMap(x, y, w, h));
     if (ovw && tw > r.w - 4) {
@@ -846,7 +864,7 @@ export function render(container, data, state) {
     const [tx, ty] = at || spots[0];
     if (lead) (ovw ? underLg : lg).push(`<line data-tab-leader="${esc(k)}" x1="${f1(r.x + r.w / 2)}" y1="${f1(r.y + r.h)}" x2="${f1(tx)}" y2="${f1(ty)}" style="stroke:${v('rule')};stroke-width:1px;stroke-dasharray:2 2"/>`);
     placedPills.push({ x: tx - tw / 2 - 2, y: ty - 10.5, w: tw + 4, h: 21 });
-    lg.push(`<g ${holds}>${pill(tx, ty, t, { anchor: 'middle', stroke: v('rule'), ink: v('ink'), title })}</g>`);
+    lg.push(`<g ${holds}>${pill(tx, ty, t, { free: true, anchor: 'middle', stroke: v('rule'), ink: v('ink'), title })}</g>`);
   };
   // A one-edge bundle is drawn as that edge.
   Object.entries(bundles).forEach(([key, b]) => { if (b.edges.length === 1) { const cut = key.indexOf('>', 2); singles.push({ e: b.edges[0], ra: b.ra, rb: b.rb, ends: [key.slice(0, cut), key.slice(cut + 1)] }); delete bundles[key]; } });
@@ -1095,7 +1113,7 @@ export function render(container, data, state) {
   });
   function bundlePill(key, n, m, o, leader) {
     if (leader) (ovw ? underLg : lg).push(`<line x1="${f1(leader.x1)}" y1="${f1(leader.y1)}" x2="${f1(leader.x2)}" y2="${f1(leader.y2)}" style="stroke:${o.c};stroke-width:1px;stroke-dasharray:2 2"/>`);
-    lg.push(`<g data-bundle="${esc(key)}" data-count="${n}" style="cursor:pointer;opacity:${o.dim ? v('opacity-dim') : 1}">${pill(m.x, m.y, '×' + n, { anchor: 'middle', stroke: o.sel ? v('accent') : o.c, sw: o.sel ? v('stroke-hub') : '1px', ink: v('ink'), title: n + ' edges folded into one line' + (o.provs.size > 1 ? ` · mixed provenance, drawn as ${leastTrusted(o.provs)}: ${o.counts}` : ' · ' + o.counts) + '. Click to list them.' })}</g>`);
+    lg.push(`<g data-bundle="${esc(key)}" data-count="${n}" style="cursor:pointer;opacity:${o.dim ? v('opacity-dim') : 1}">${pill(m.x, m.y, '×' + n, { free: true, anchor: 'middle', stroke: o.sel ? v('accent') : o.c, sw: o.sel ? v('stroke-hub') : '1px', ink: v('ink'), title: n + ' edges folded into one line' + (o.provs.size > 1 ? ` · mixed provenance, drawn as ${leastTrusted(o.provs)}: ${o.counts}` : ' · ' + o.counts) + '. Click to list them.' })}</g>`);
   }
   // Deepest boxes first: a nested box's tab takes its own border, and its parent's moves around it.
   const depthOf = k => (k.startsWith('s:') && D.sections[k.slice(2)] ? D.sections[k.slice(2)].depth : -1);
@@ -1426,7 +1444,8 @@ export function render(container, data, state) {
     const b = designish && !iso ? elementBounds(data, D, sel.id) : null;
     return b ? S(b) : union(elementFiles(data, sel.id).map(whereIs));
   };
-  svg.innerHTML = markerDefs(uid) + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="pointers">${ptr.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${underLg.join('')}${lg.join('')}${matrix.join('')}</g><g data-layer="names">${outLg.join('')}</g>`;
+  const inset = !ovw && (gut.left || gut.right);
+  svg.innerHTML = markerDefs(uid) + (inset ? `<clipPath id="${uid}-map"><rect x="${f1(view.x)}" y="0" width="${f1(Math.max(0, view.x2 - view.x))}" height="${H}"/></clipPath><g data-map="1" clip-path="url(#${uid}-map)">` : '<g data-map="1">') + `<g data-layer="backgrounds">${bg.join('')}</g><g data-layer="set-marks" style="opacity:${decor}">${setMarks.join('')}</g><g data-layer="edges">${eg.join('')}</g><g data-layer="pointers">${ptr.join('')}</g><g data-layer="nodes">${ng.join('')}</g><g data-layer="labels">${underLg.join('')}${lg.join('')}${matrix.join('')}</g></g><g data-layer="names">${outLg.join('')}</g>`;
   return map;
 }
 

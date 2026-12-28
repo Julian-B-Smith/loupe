@@ -576,7 +576,7 @@ function legend(s) {
     <div class="col">${provs.map(p => `<div class="lk">${swatch({ kind: 'call', role: null, provenance: p }).replace(/var\(--loupe-edge-1\)/g, v('ink-muted'))}${p}</div>`).join('')}${mix ? `<div class="lk" style="color:${v('ink-faint')}">${MIXED_NOTE}</div>` : ''}${s.view !== 'flow' ? `<div class="lk"><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" style="stroke:${v('ink-faint')};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/><circle cx="26" cy="5" r="2.5" style="fill:${v('ink-faint')}"/></svg>a name and its box, not an edge</div>` : ''}</div>${strip(mix)}`;
 }
 $('legend').onclick = e => { if (e.target.closest('[data-keytoggle]')) { $('legend').classList.toggle('closed'); legend(store.get()); schedule(); return; } const b = e.target.closest('[data-kind]'); if (b) A.toggleKind(b.dataset.kind); };
-if (canvas.clientWidth < 760) $('legend').classList.add('closed');
+if (canvas.clientWidth < 760 || canvas.clientHeight < 640) $('legend').classList.add('closed'); // on a short window the open key covered half the map (Q-051)
 
 // ---------- canvas interaction
 const hit = t => {

@@ -986,9 +986,13 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   4. Pointing at a name lights its box, and the reverse. Clicking a name does what clicking its box does.
   5. A geometry check in `./verify fast` over every snapshot, whole and isolated, at five zooms, planted to fail; the meter balances;
      critic review with screenshots; `./verify full` exit 0.
-- **Not met as drafted, for Julian:** (a) on a narrow pane (a phone, half of Both) the map and all its names do not fit; the map keeps at
-  least three quarters of its fitted size and a pill counts the names left out. (b) In a crowded map some pointers run behind another
-  name. (c) The check of criterion 5, `tools/names.test.mjs`, is not in `./verify fast` until Julian agrees.
+- **Not met as drafted, for Julian** (figures for `horde-demo` at the fitted zoom, 75 sections, 2026-12-28): (a) where the map and all
+  its names do not fit, the map keeps at least three quarters of its fitted size and a pill counts the names left out: Design leaves
+  out 0 at 1440 x 900 and 1366 x 768, 2 at 1280 x 720, 54 on a phone; Both leaves out 38, 41 and 44 at those three window sizes. (b) In
+  a crowded map some pointers run behind another name or a count: about 1 in 18 in the test's frames of `horde-demo`; the name stays
+  readable on top. (c) The check of criterion 5, `tools/names.test.mjs`, is not in `./verify fast` until Julian agrees.
+- **Zoomed in**, the columns of names are the map's edges: it is clipped between them, so what lies past them is off the view, as past
+  the pane's edge.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
 - **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.
