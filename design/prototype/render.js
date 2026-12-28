@@ -268,7 +268,8 @@ export function render(container, data, state) {
     if (secs.length + ports.length) count = Math.max(count, 1); // the pane can cut boxes off their names, or a pin lie on one
     return { count: count + pc, both: pc > 0, longest: Math.max(1, ...secs.map(([id]) => data.elements[id].label.length), ...ports.map(P => portName(P).length)) };
   };
-  // The columns for a zoom. The fitted map keeps the same least width here as in the fit, so a first drag changes no column.
+  // The columns for a zoom. The fitted map keeps the same least width here as in the fit, so a first drag
+  // changes no column the fit has. Where the fit needs none, the first drag brings one in (ROADMAP Q-051, note e).
   const colsFor = (k, whole, kFit, b) => columns({ W, ...needNames(k, whole), mapW: OUT.keep * kFit * b.w });
   {
     // padTop (Q-031): in Both each pane's own meter stands over its top-left corner, so the fit keeps below it.

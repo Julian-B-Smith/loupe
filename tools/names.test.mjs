@@ -56,9 +56,9 @@ export function faults(data, map, html, seen = {}, [W, H, top] = [1440, 900, 0])
   const marksIn = (part) => [...part.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="17" rx="8.5"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: 17 }));
   const mapMarks = marksIn(inner), nameMarks = marksIn(cols);
   // Zoomed in the map is clipped between the columns, so nothing of it lies under them, and a count is never cut there.
-  const clip = /<clipPath id="[^"]*-map"><rect x="([\d.-]+)" y="0" width="([\d.-]+)"/.exec(html), inset = g.left + g.right > 0;
-  if (inset && !(clip && html.includes('<g data-map="1" clip-path=') && +clip[1] >= g.left && +clip[1] + +clip[2] <= W - g.right)) bad.push('the map runs under the columns of names');
-  if (inset && clip) mapMarks.forEach((q) => { for (const [e, on] of [[+clip[1], g.left], [+clip[1] + +clip[2], g.right]]) if (on && q.x < e - 0.5 && q.x + q.w > e + 0.5) bad.push(`a count is cut at ${e.toFixed(0)} by a column of names`); });
+  const clip = /<clipPath id="([^"]*-map)"><rect x="([\d.-]+)" y="0" width="([\d.-]+)"/.exec(html), inset = g.left + g.right > 0;
+  if (inset && !(clip && html.includes(`<g data-map="1" clip-path="url(#${clip[1]})"`) && +clip[2] >= g.left && +clip[2] + +clip[3] <= W - g.right)) bad.push('the map runs under the columns of names');
+  if (inset && clip) mapMarks.forEach((q) => { for (const [e, on] of [[+clip[2], g.left], [+clip[2] + +clip[3], g.right]]) if (on && q.x < e - 0.5 && q.x + q.w > e + 0.5) bad.push(`a count is cut at ${e.toFixed(0)} by a column of names`); });
   for (const b of boxes) {
     seen.names = (seen.names || 0) + 1;
     const m = (b.out && inset ? nameMarks : [...mapMarks, ...nameMarks]).find((q) => meet(b, q)); if (m) bad.push(`a pill or tab covers "${b.text}"`);
@@ -146,6 +146,7 @@ if (process.env.PROBE) bad.forEach((b) => console.log('fault', b));
   const b1 = map.layout.bounds, zin = { k: 0.6, x: 720 - (b1.x + b1.w / 2) * 0.6, y: 405 - (b1.y + b1.h * 0.45) * 0.6, padBottom: PAD };
   const mz = render(paneOf(1440, 900), data, { view: 'design', stage: 2, settings: {}, moving: true, zoom: zin }), hz = svg.innerHTML, cz = faults(data, mz, hz).length, plantZ = (name, h) => check(`planted: ${name} is caught`, faults(data, mz, h).length > cz);
   plantZ('the map running under the names', hz.replace(/ clip-path="[^"]*"/, ''));
+  plantZ('a clip that names no clip path', hz.replace(/(<g data-map="1" clip-path="url\(#)/, '$1x'));
   plantZ('a count cut by a column', hz.replace('<g data-layer="labels">', `<g data-layer="labels"><rect x="${mz.gutter.left - 5}" y="300" width="40" height="17" rx="8.5"/>`));
   plantZ('a blank file', hz.replace(/(<g data-node="[^>]*>(?:(?!<\/g>)[^])*?<text [^>]*type-node-label[^>]*>)[^<]*/g, '$1'));
   const small = render(paneOf(375, 700), data, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: PAD } }), hs = svg.innerHTML, P = [375, 700, 0];

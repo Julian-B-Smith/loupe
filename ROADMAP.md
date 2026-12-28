@@ -972,7 +972,8 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 
 ### Q-051 — Every visible box has a visible label (Julian, 2026-12-26; takes in Q-049)
 - **Status:** in progress on `p3/q051-labels`; plan approved by Julian 2026-12-28 (full names always, inside or on a pointer line; a file
-  count where files are too small to read). First critic pass on 84bcbaf: rework. Julian: "Can we make it so each visible box always has a visible label even if they need to be
+  count where files are too small to read). Critic: three passes asked for rework, the fourth (e7fef5d)
+  accepted. `./verify full` exit 0. Julian: "Can we make it so each visible box always has a visible label even if they need to be
   connected to pointer lines and moved away from the diagram surface?"
 - **Measured 2026-12-26 on `horde-demo`** (1440 × 900 pane, 75 sections): at the opening view 19 names are whole, 36 cut short and 20
   missing; at 33% and 36% zoom all 75 are missing (Q-049); at 100%, 6 are cut. With a section isolated, its input and output boxes
@@ -1000,6 +1001,8 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   (b) In a crowded map some pointers run behind another name or a count: at the opening 1440 x 900 view, 11 of 64 pass a name and 8 a
   count (critic, in the browser, on 10387d2); the text stays readable on top. (c) The check of criterion 5, `tools/names.test.mjs`, is not
   in `./verify fast` until Julian agrees. (d) A fitted frame in a small pane takes about three times as long to draw as before.
+  (e) Where the fitted map needs no column, the first drag brings one in over the map's edge (`horde-sample`, wide window). (f) A top
+  name cut by a column can show its tail there, and in Both on a phone the "more names" pill can lie on a name.
 - **The columns are the map's edges** when zoomed in, and zoomed out once the map is dragged to one: it is clipped between them, so what
   lies past them is off the view, as past the pane's edge. The key starts folded on a window with under 640 px for the map.
 
