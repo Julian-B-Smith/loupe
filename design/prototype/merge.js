@@ -1,10 +1,10 @@
 // Lines in a gap too full to show them apart are drawn as one counted line (Q-052; Julian, 2026-12-28). Pure geometry in
 // world units, like the router whose runs it places.
 //
-// The rule that makes it safe: every run sits on a lattice of tracks one `pitch` apart, the same lattice for the whole
-// map. So two runs side by side are on one track, and then are drawn as one line that says how many it holds, or are at
-// least a readable distance apart. `sharedStretches` reads what coincides from the finished lines, not from what the
-// placing meant to merge, so lines that meet on a track by accident are counted too: none can lie unseen under another.
+// The rule that makes it safe: runs sit on a lattice of tracks one `pitch` apart, the same for the whole map, and one that
+// cannot (a file is in the way) joins the line it would crowd (`joinNear`). So two lines side by side are on one track,
+// and then are drawn as one that says how many it holds, or are a readable distance apart. `sharedStretches` reads what
+// coincides off the finished lines, not off what the placing meant to merge, so chance meetings are counted too.
 
 export const TRACK = 5; // px on screen between two lines that run side by side
 const EPS = 0.01, r2 = n => Math.round(n * 100) / 100;
@@ -68,33 +68,50 @@ function overfull(g) {
   return full;
 }
 
-// Runs nearer than a track to one they do not share, moved onto its track, or to a track clear of it. `now` on a run says
-// where it lies; `fits(line)` whether the line still clears every file. A run that fits nowhere stays where it was.
-export function joinStrays(runs, pitch, bars, fits) {
-  const by = { v: new Map(), h: new Map() }, cell = x => Math.floor(x / 64), put = s => { s.pos = s.now(); const P = by[s.o], c = cell(s.pos); (P.get(c) || P.set(c, []).get(c)).push(s); };
-  runs.forEach(put);
-  bars.forEach(b => { const P = by[b.o], c = cell(b.pos); (P.get(c) || P.set(c, []).get(c)).push({ ...b, bar: true }); });
-  const near = (s, x) => { const out = []; for (let c = cell(x - pitch); c <= cell(x + pitch); c++) (by[s.o].get(c) || []).forEach(q => { const d = Math.abs(q.pos - x); if (q !== s && (d > EPS || q.bar) && d < pitch - EPS && q.lo < s.hi - EPS && q.hi > s.lo + EPS) out.push(q); }); return out; };
-  const onTrack = x => Math.abs(x / pitch - Math.round(x / pitch)) * pitch < 2 * EPS, move = (s, x) => {
-    const was = s.pos; s.set(x - s.at); if (!fits(s.line)) { s.set(was - s.at); return false; }
-    const L = by[s.o].get(cell(was)); L.splice(L.indexOf(s), 1); put(s); return true;
-  };
-  // A stray goes to its neighbour's place or to a track of its gap, whichever leaves the fewest lines crowding it.
-  const settle = s => {
-    if (onTrack(s.pos)) return false;
-    const beside = near(s, s.pos); if (!beside.length) return false;
-    const was = s.pos, tries = [...new Set([...beside.filter(q => !q.bar).map(q => q.pos), r2(Math.floor(was / pitch) * pitch), r2(Math.ceil(was / pitch) * pitch), ...tracksIn(s.at, s.slack, pitch)])].map(x => [near(s, x).length, Math.abs(x - was), x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    for (const [left, , x] of tries) { if (left >= beside.length) break; if (move(s, x)) return true; }
-    return false;
-  };
-  // One that could not move draws its neighbours to it.
-  const draw = s => {
-    if (!onTrack(s.pos)) return false;
-    const stray = near(s, s.pos).filter(q => !q.bar && !onTrack(q.pos)).sort((a, b) => Math.abs(a.pos - s.pos) - Math.abs(b.pos - s.pos) || a.pos - b.pos)[0];
-    return !!stray && move(s, stray.pos);
-  };
-  // Each move can crowd or free another run, so both go round until nothing moves; eight rounds reach every line on HORDE.
-  for (let pass = 0, moved = true; moved && pass < 8; pass++) { moved = false; runs.forEach(s => { if (settle(s)) moved = true; }); runs.forEach(s => { if (draw(s)) moved = true; }); }
+// Finished lines, made to keep the rule: where one would run nearer than a track to another, it goes over to that line's
+// place for just that stretch, by a small jog, and back after it. The place is clear of files there, since the other
+// line runs along it. What is laid down keeps the rule among itself, so each further line needs only to join it.
+// `lines`: Map id -> { pts } of level and upright runs, changed in place. `least`: the shortest stretch worth a jog (two
+// places under `same` apart look like one line, so those join at any length); `head`, `tail`: a line's first and last bit
+// stay at its files' heights.
+export function joinNear(lines, pitch, { least, same, head, tail }) {
+  const laid = { v: new Map(), h: new Map() }, cell = x => Math.floor(x / 64), all = [];
+  const lay = (o, pos, lo, hi) => { if (hi - lo > EPS) { const P = laid[o], c = cell(pos); (P.get(c) || P.set(c, []).get(c)).push({ pos, lo, hi }); } };
+  lines.forEach((line, id) => {
+    const p = line.pts.filter((q, i) => !i || Math.abs(q.x - line.pts[i - 1].x) > EPS || Math.abs(q.y - line.pts[i - 1].y) > EPS), segs = [];
+    for (let i = 1; i < p.length; i++) { const o = Math.abs(p[i].x - p[i - 1].x) < EPS ? 'v' : 'h', last = segs[segs.length - 1], [pos, a, b] = o === 'v' ? [p[i].x, p[i - 1].y, p[i].y] : [p[i].y, p[i - 1].x, p[i].x]; if (last && last.o === o && Math.abs(last.pos - pos) < EPS) last.b = b; else segs.push({ id, o, pos: r2(pos), a, b }); }
+    line.segs = segs; segs.forEach((s, i) => { s.len = Math.abs(s.b - s.a); s.first = !i; s.last = i === segs.length - 1; s.off = Math.abs(s.pos / pitch - Math.round(s.pos / pitch)) * pitch > 2 * EPS; all.push(s); });
+  });
+  // Lines on the tracks first, then the longest: the strays do the moving.
+  all.sort((a, b) => a.off - b.off || b.len - a.len || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || a.pos - b.pos || a.a - b.a);
+  all.forEach(s => {
+    const lo = Math.min(s.a, s.b), hi = Math.max(s.a, s.b), up = s.b > s.a, near = [];
+    for (let c = cell(s.pos - pitch); c <= cell(s.pos + pitch); c++) (laid[s.o].get(c) || []).forEach(q => { const d = Math.abs(q.pos - s.pos); if (d > 0 && d < pitch - EPS && q.lo < hi - EPS && q.hi > lo + EPS) near.push(q); });
+    s.way = [{ pos: s.pos, lo, hi }];
+    if (near.length) {
+      const from = lo + (up ? (s.first ? head : 0) : (s.last ? tail : 0)), to = hi - (up ? (s.last ? tail : 0) : (s.first ? head : 0));
+      const cuts = [...new Set([lo, hi, from, to, ...near.flatMap(q => [q.lo, q.hi])])].filter(x => x >= lo && x <= hi).sort((a, b) => a - b), way = [];
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const [p, q] = [cuts[i], cuts[i + 1]], m = (p + q) / 2, last = way[way.length - 1]; if (q - p < EPS) continue;
+        const here = m > from && m < to ? near.filter(n => n.lo < m && n.hi > m).map(n => n.pos) : [];
+        const pos = !here.length ? s.pos : last && here.includes(last.pos) ? last.pos : here.reduce((x, y) => (Math.abs(y - s.pos) < Math.abs(x - s.pos) || (Math.abs(y - s.pos) === Math.abs(x - s.pos) && y < x) ? y : x));
+        if (last && last.pos === pos) last.hi = q; else way.push({ pos, lo: p, hi: q });
+      }
+      // Too short for a jog: it stays where it was.
+      way.forEach(w => { if (w.hi - w.lo < least && Math.abs(w.pos - s.pos) > same) w.pos = s.pos; });
+      s.way = way.reduce((o, w) => { const l = o[o.length - 1]; if (l && l.pos === w.pos) l.hi = w.hi; else o.push(w); return o; }, []);
+    }
+    s.way.forEach(w => lay(s.o, w.pos, w.lo, w.hi)); if (!up) s.way.reverse();
+  });
+  lines.forEach(line => {
+    const P = (o, pos, t) => (o === 'v' ? { x: pos, y: t } : { x: t, y: pos }), S = line.segs, pts = [];
+    S.forEach((s, i) => {
+      const up = s.b > s.a, prev = S[i - 1];
+      pts.push(P(s.o, s.way[0].pos, prev ? prev.way[prev.way.length - 1].pos : s.a));
+      s.way.slice(1).forEach((w, j) => { const t = up ? w.lo : w.hi; pts.push(P(s.o, s.way[j].pos, t), P(s.o, w.pos, t)); });
+    });
+    const e = S[S.length - 1]; if (e) { pts.push(P(e.o, e.way[e.way.length - 1].pos, e.b)); line.pts = pts; } delete line.segs;
+  });
 }
 
 // Where finished lines lie on one another. `lines`: Map id -> { pts } of level and upright runs. Returns the stretches,

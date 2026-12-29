@@ -3,7 +3,7 @@
 // No structural decisions here: grouping, bundling and membership come from view.json via layout().
 import { layout, L, hubPlacement } from './layout.js';
 import { routerFor, routed, bentPath } from './route.js';
-import { settleTracks, joinStrays, sharedStretches, tracksIn, TRACK } from './merge.js';
+import { settleTracks, joinNear, sharedStretches, tracksIn, TRACK } from './merge.js';
 import { counterflow, conformity } from './standins.js';
 import { diffKindOf, diffBoxText } from './inspect.js';
 import { matrixPartition, MX } from './matrix.js';
@@ -38,7 +38,7 @@ export const provCounts = edges => {
   return Object.keys(n).sort(byTrust).map(p => `${n[p]} ${p}`).join(' · ');
 };
 export const MIXED_NOTE = 'a bundle of mixed provenance is drawn as its least-trusted edge';
-export const SHARED_NOTE = 'one line for several edges in a full gap; striped when their kinds differ';
+export const SHARED_NOTE = 'one line for several edges in a full gap; striped when their colours differ; point at it to read what it holds';
 export const slotOf = e => SPEC.slot.role[e.role] || SPEC.slot.kind[e.kind] || 8;
 
 // How each node kind looks (node loupe-spec v3, ROADMAP Q-019). One place, used by nodes, isolate ports and the key,
@@ -1066,6 +1066,7 @@ export function render(container, data, state) {
   // How a line that stands for several edges looks: a bundle's look (Q-040), heavier the more it holds (Q-052).
   const lookOf = es => { const slots = new Set(es.map(slotOf)), prov = leastTrusted(new Set(es.map(e => e.provenance))); return { slots, slot: slots.size === 1 ? [...slots][0] : 0, prov, dash: TRUST.includes(prov) ? provDash(prov) : provDash('inferred') }; };
   const weightOf = (L, n) => (L.slots.size > 1 ? 1.25 : f1(Math.min(3, 1 + Math.round(Math.log2(n)) * 0.3)));
+  const kindsIn = es => { const by = {}; es.forEach(e => { const k = `${e.role || e.kind} (${e.provenance})`; by[k] = (by[k] || 0) + 1; }); return Object.keys(by).sort((a, b) => by[b] - by[a] || (a < b ? -1 : 1)).map(k => `${by[k]} ${k}`).join(' · '); };
   // Routed once the buses stand, so that lines side by side keep off rails and taps too (Q-052).
   if (router) {
     // Which lines there are and where they run depends on the layout and the zoom, not the pan, so a pan reuses them.
@@ -1088,10 +1089,10 @@ export function render(container, data, state) {
         const len = Math.abs(x - side); if (len <= 30) return;
         const jx = side + Math.sign(x - side) * Math.min(12, len / 3), lo = Math.min(x, jx), hi = Math.max(x, jx), h = line[key] = { x: jx, d: 0 };
         h.slack = router.slack('h', y, lo, hi).map(d => Math.max(-1.5 * TRACK / z.k, Math.min(1.5 * TRACK / z.k, d)));
-        runs.push({ line: id, cls, o: 'h', at: y, lo, hi, slack: h.slack, hop: true, set: d => { h.d = d; }, now: () => y + h.d });
+        runs.push({ line: id, cls, o: 'h', at: y, lo, hi, slack: h.slack, hop: true, set: d => { h.d = d; } });
       };
       hop('out', ends[0], t[0] > a.x + a.w ? a.x + a.w : a.x, t[0]); hop('into', by, line.end, t[t.length - 1]);
-      r.turns.forEach((v, i) => { const p = ends[i], q = ends[i + 2], o = i % 2 ? 'h' : 'v', lo = Math.min(p, q), hi = Math.max(p, q); let room = router.slack(o, v, lo, hi); if (!i) room = outside(room, v, a, v > a.x + a.w / 2 ? 'r' : 'l', 6); if (i === last) room = outside(room, v, b, r.side, at && at.bar ? Math.abs(at.x - (r.side === 'l' ? rb.x : rb.x + rb.w)) / z.k + 1 : 6); runs.push({ line: id, cls, o, at: v, lo, hi, slack: room, set: d => { t[i] = v + d; }, now: () => t[i] }); });
+      r.turns.forEach((v, i) => { const p = ends[i], q = ends[i + 2], o = i % 2 ? 'h' : 'v', lo = Math.min(p, q), hi = Math.max(p, q); let room = router.slack(o, v, lo, hi); if (!i) room = outside(room, v, a, v > a.x + a.w / 2 ? 'r' : 'l', 6); if (i === last) room = outside(room, v, b, r.side, at && at.bar ? Math.abs(at.x - (r.side === 'l' ? rb.x : rb.x + rb.w)) / z.k + 1 : 6); runs.push({ line: id, cls, o, at: v, lo, hi, slack: room, set: d => { t[i] = v + d; } }); });
     });
     if (!plan.done) {
       const pitch = TRACK / z.k, bars = busRuns([...busEg, ...collectors.map(c => `<line x1="${c.x}" x2="${c.x}" y1="${c.y1}" y2="${c.y2}"`)].join('')).map(([o, pos, lo, hi]) => { const [p, q] = o === 'v' ? [z.x, z.y] : [z.y, z.x]; return { o, pos: (pos - p) / z.k, lo: (lo - q) / z.k, hi: (hi - q) / z.k }; });
@@ -1114,9 +1115,10 @@ export function render(container, data, state) {
           if (ok) ok.forEach((c, i) => { t[i] = c; }); else set(was);
         }
       });
-      // A run left off the tracks (a file stood in the way) still lies on a neighbour's track or a track's width from it.
-      joinStrays(runs, pitch, bars, id => { const l = plan.by.get(id); return !router.hits(l.at(l.t)); });
-      plan.by.forEach(line => { line.pts = line.at(line.t); line.radius = router.clips(line.pts, 6 / z.k) ? 1.5 : 6; });
+      plan.by.forEach(line => { line.pts = line.at(line.t); });
+      // A run left off the tracks (a file stood in the way) joins the line it would crowd, where it would.
+      joinNear(plan.by, pitch, { least: 8 / z.k, same: 1 / z.k, head: 6 / z.k, tail: 14 / z.k });
+      plan.by.forEach(line => { line.radius = router.clips(line.pts, 6 / z.k) ? 1.5 : 6; });
       Object.assign(plan, sharedStretches(plan.by, 12 / z.k, 14 / z.k));
     }
     const seen = pts => pts.map(p => ({ x: p.x * z.k + z.x, y: p.y * z.k + z.y }));
@@ -1133,33 +1135,32 @@ export function render(container, data, state) {
           const L = lookOf(q.es), w = weightOf(L, q.es.length), look = [...L.slots].sort().join() + '|' + L.prov + '|' + w, last = parts[parts.length - 1];
           if (last && last.look === look) last.hi = q.hi; else parts.push({ look, L, w, lo: q.lo, hi: q.hi, es: q.es });
         });
-        return { key: g.key, o: g.o, pos: g.pos, lo: g.lo, hi: g.hi, all: new Set(pieces.flatMap(q => q.es)).size, pieces, parts };
+        return { key: g.key, o: g.o, pos: g.pos, lo: g.lo, hi: g.hi, ...(es => ({ all: es.length, words: kindsIn(es) }))([...new Set(pieces.flatMap(q => q.es))]), pieces, parts };
       });
       plan.sharedBy = {};
       plan.held.forEach(g => g.pieces.forEach(q => q.es.forEach(e => { const mine = plan.sharedBy[e.id] = plan.sharedBy[e.id] || [], m = mine[mine.length - 1]; if (m && m[0] === g.key && m[2] === q.lo) m[2] = q.hi; else mine.push([g.key, q.lo, q.hi]); })));
       plan.bends = plan.turns.map(t => { const es = t.lines.flatMap(id => edgesOf.get(id)), L = lookOf(es); return { es, L, w: weightOf(L, es.length), pts: t.pts }; });
     }
     Object.assign(sharedBy, plan.sharedBy);
-    plan.held.forEach(g => merged.push({ key: g.key, o: g.o, p: g.pos * z.k + X(g), a: g.lo * z.k + Y(g), b: g.hi * z.k + Y(g), at: s => (s - Y(g)) / z.k, all: g.all, pieces: g.pieces, parts: g.parts.map(q => ({ ...q, d: run(g, q.lo, q.hi) })) }));
+    plan.held.forEach(g => merged.push({ key: g.key, o: g.o, p: g.pos * z.k + X(g), a: g.lo * z.k + Y(g), b: g.hi * z.k + Y(g), at: s => (s - Y(g)) / z.k, all: g.all, words: g.words, pieces: g.pieces, parts: g.parts.map(q => ({ ...q, d: run(g, q.lo, q.hi) })) }));
     plan.bends.forEach(t => mergedTurns.push({ ...t, d: bentPath(seen(t.pts), 6) }));
   }
   // Lines in a gap too full to show them apart (Q-052; merge.js): one line for the stretch they share, on a soft band that
   // says it stands for several, with their count. Each line keeps its own two ends and turns into and out of it, so none
   // is hidden: every edge names its stretches (`shared`), and each opens to exactly those (inspect.js heldEdges 'g:').
   // Its look is a bundle's (Q-040): the kind's colour, grey for mixed kinds, and the dash of its least-trusted edge.
-  const kindsIn = es => { const by = {}; es.forEach(e => { const k = `${e.role || e.kind} (${e.provenance})`; by[k] = (by[k] || 0) + 1; }); return Object.keys(by).sort((a, b) => by[b] - by[a] || (a < b ? -1 : 1)).map(k => `${by[k]} ${k}`).join(' · '); };
   if (merged.length) {
     map.stretches = merged.length; map.routes = pathOf; // each line's whole way, unparted: what a selected line draws, and what the tests hold the lists to
-    const bands = [], cores = [], one = (o, attr, title, on) => {
+    const bands = [], cores = [], one = (o, attr, on) => {
       const { slots, slot, prov, dash } = o.L, c = on ? v('accent') : slot ? v('edge-' + slot) : v('ink-muted'), op = rel || o.es.every(e => dimK.has(e.role || e.kind)) ? 0.22 : 1;
       // The band of a line that holds several kinds is striped in their colours, so the mix shows wherever the line is seen.
       const kinds = on ? [c] : [...slots].sort((a, b) => a - b).map(x => v('edge-' + x));
-      kinds.forEach((k, i) => bands.push(`<path ${attr} d="${o.d}" style="cursor:pointer;stroke:${k};stroke-width:${BAND}px;${kinds.length > 1 ? `stroke-dasharray:${STRIPE} ${STRIPE * (kinds.length - 1)};stroke-dashoffset:${-STRIPE * i};` : ''}fill:none;opacity:${op}">${title}</path>`));
+      kinds.forEach((k, i) => bands.push(`<path ${attr} d="${o.d}" style="${attr.includes('turn') ? 'pointer-events:none' : 'cursor:pointer'};stroke:${k};stroke-width:${BAND}px;${kinds.length > 1 ? `stroke-dasharray:${STRIPE} ${STRIPE * (kinds.length - 1)};stroke-dashoffset:${-STRIPE * i};` : ''}fill:none;opacity:${op}"/>`));
       cores.push(`<path${attr.includes('turn') ? '' : ' data-core="1"'} d="${o.d}" style="pointer-events:none;stroke:${c};stroke-width:${o.w}px;stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${op}"/>`);
     };
     const picked = key => !!(state.selection && state.selection.type === 'holds' && String(state.selection.id).split('@')[0] === key);
-    merged.forEach(g => { const on = picked(g.key), title = `<title>${esc(`${g.all} edges share this line, joining and leaving it along the way. Click to list those that run here.`)}</title>`; g.parts.forEach(q => one(q, `data-holds="${esc(g.key)}" data-merged="${g.o}"`, title, on)); });
-    mergedTurns.forEach(t => one(t, `data-merged-turn="${t.es.length}"`, '', false));
+    merged.forEach(g => { const on = picked(g.key); bands.push(`<g><title>${esc(`${g.all} edges share this line, joining and leaving it along the way: ${g.words}. Click to list those that run here.`)}</title>`); g.parts.forEach(q => one(q, `data-holds="${esc(g.key)}" data-merged="${g.o}"`, on)); bands.push('</g>'); });
+    mergedTurns.forEach(t => one(t, `data-merged-turn="${t.es.length}"`, false));
     eg.push(`<g data-merged-bands="1" style="opacity:0.45">${bands.join('')}</g>`, ...cores);
   }
   // Its count, on the part of the stretch that is on screen, from the middle out: level where that is clear of files,
@@ -1221,7 +1222,7 @@ export function render(container, data, state) {
     const parts = own && own.length > 1 ? own.slice().sort((p, q) => pathLength(q) - pathLength(p)) : null;
     const m = placePill(parts ? parts[0] : d, b.edges.length, lp => { leader = lp; }, parts);
     // Clickable (ADR 0029): the line and its ×N pill open the bundle's edges in the inspector (inspect.js).
-    eg.push(`<path data-bundle="${esc(key)}" data-count="${b.edges.length}" d="${sel && own ? pathOf['b:' + key] : d}" style="cursor:pointer;stroke:${sel ? v('accent') : c};stroke-width:${sel ? v('stroke-hub') : v('stroke-edge-emph')};stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${dim ? v('opacity-dim') : 1}" ${at && !at.spread ? '' : ` marker-end="url(#${uid}-${slot}-arrow-filled)"`}><title>${b.edges.length} edges folded · ${counts}</title></path>`);
+    eg.push(`<path data-bundle="${esc(key)}" data-count="${b.edges.length}" d="${(sel || anyFocus) && own ? pathOf['b:' + key] : d}" style="cursor:pointer;stroke:${sel ? v('accent') : c};stroke-width:${sel ? v('stroke-hub') : v('stroke-edge-emph')};stroke-dasharray:${dash};stroke-linecap:${SPEC.cap[prov] || 'butt'};fill:none;opacity:${dim ? v('opacity-dim') : 1}" ${at && !at.spread ? '' : ` marker-end="url(#${uid}-${slot}-arrow-filled)"`}><title>${b.edges.length} edges folded · ${counts}</title></path>`);
     bundlePill(key, b.edges.length, m, { c, sel, dim, provs, counts }, leader);
   });
   mergedCounts();

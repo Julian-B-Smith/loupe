@@ -1021,13 +1021,17 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   5. The drawing time of a new zoom level does not grow. No existing test weakened; planted faults caught; `./verify full` green;
      an independent critic with screenshots; a trace.
 - **Readable distance:** 5 px between two lines side by side, the lead's choice.
-- **Limits, for Julian** (measured by the test over 105 frames of every snapshot):
-  (a) Criterion 1: about 8 in 10 shared lines in view show their count; the rest have no clear spot for one and say it on a click or
-  in the tooltip. On the raw crawl, which has no sections, about 1 in 3 do.
-  (b) Criterion 4: a line's last stretch into its file runs level at the file's own height and cannot move aside, so it can lie
-  closer than 5 px to another for under 60 px: 8 of 7,799 runs. Bus rails, bus taps and collector bars are not counted among
-  the lines, and one can pass within 5 px of them in a narrow gap.
-  (c) Criterion 5: a new zoom level draws a little faster than before; dragging the map takes about 45 ms more (200 against 155).
+- **Limits, for Julian** (the HORDE maps; the test covers 123 frames, a sweep by hand 75 zoom levels on each of two maps):
+  (a) Criterion 1: about 3 in 4 shared lines in view show their count; the rest have no clear spot and say it on hover or a click. On
+  the raw crawl, which has no sections, about 1 in 3 do.
+  (b) Criterion 3: the stripes are the map's line colours, and some kinds share one (import and include; config and data), so a mix of
+  those is not striped. The words are in the tooltip. Mixed provenance shows the least trusted dash, as bundles do (Q-040).
+  (c) Criterion 4: no two routed lines run closer than 5 px for 30 px or more; shorter bits, where a line lands on its file, are not
+  looked at. Not counted among the lines: bus rails, taps and collector bars, and lines that met no file and so are not routed (the
+  critic found 16 such pairs, up to 86 px, on `horde-demo` at 60%).
+  (d) Criterion 4: a shared line can cross a section's name or file count (7 of 58 on `horde-demo` at 45%, critic's estimate). Lines did before.
+  (e) Criterion 5: a new zoom level draws faster than before; dragging the map takes about 25 ms more per redraw (120 against 95).
+  (f) A selected shared line is let go when the zoom changes, since which lines are shared depends on the zoom.
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
 - **Status:** done (built 2026-12-26; criteria agreed by Julian 2026-12-28; merged to main in PR #72, 2026-12-28). The critic's findings were fixed; the fixes had no
