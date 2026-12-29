@@ -70,7 +70,8 @@ function overfull(g) {
 
 // Finished lines, made to keep the rule: where one would run nearer than a track to another, it goes over to that line's
 // place for just that stretch, by a small jog, and back after it. The place is clear of files there, since the other
-// line runs along it. What is laid down keeps the rule among itself, so each further line needs only to join it.
+// line runs along it. Each line joins what is laid down already; only bits under `least`, and a line's two ends, may break the
+// rule. Last, places a hair apart (under 0.15 px) become one, so no two shared lines are drawn on the same pixels.
 // `lines`: Map id -> { pts } of level and upright runs, changed in place. `least`: the shortest stretch worth a jog (two
 // places under `same` apart look like one line, so those join at any length); `head`, `tail`: a line's first and last bit
 // stay at its files' heights.
@@ -103,6 +104,12 @@ export function joinNear(lines, pitch, { least, same, head, tail }) {
     }
     s.way.forEach(w => lay(s.o, w.pos, w.lo, w.hi)); if (!up) s.way.reverse();
   });
+  const one = { v: new Map(), h: new Map() }, onTrack = x => Math.abs(x / pitch - Math.round(x / pitch)) * pitch < 2 * EPS;
+  for (const o of ['v', 'h']) { // the runs' own places, and those of the jogs in runs of the other direction
+    const xs = [...new Set(all.flatMap(s => (s.o === o ? s.way.map(w => w.pos) : s.way.length > 1 ? s.way.flatMap(w => [w.lo, w.hi]) : [])))].sort((p, q) => p - q);
+    for (let i = 0, j; i < xs.length; i = j) { j = i + 1; while (j < xs.length && xs[j] - xs[i] < pitch * 0.03) j++; const L = xs.slice(i, j), to = L.find(onTrack) ?? L[0]; L.forEach(x => one[o].set(x, to)); }
+  }
+  all.forEach(s => s.way.forEach(w => { w.pos = one[s.o].get(w.pos); if (s.way.length > 1) { const t = one[s.o === 'v' ? 'h' : 'v']; w.lo = t.get(w.lo); w.hi = t.get(w.hi); } }));
   lines.forEach(line => {
     const P = (o, pos, t) => (o === 'v' ? { x: pos, y: t } : { x: t, y: pos }), S = line.segs, pts = [];
     S.forEach((s, i) => {

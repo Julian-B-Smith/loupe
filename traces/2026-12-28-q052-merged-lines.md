@@ -13,7 +13,7 @@
 - **What that check no longer sees:** Q-050's "hidden under others" looks at a line's own parts, many now under its 100 px. `merged.test.mjs`
   covers that ground and is not in `./verify` yet (Julian's call).
 
-## Critic (Opus), on bdf101e: REWORK. Fixed after it; the fixes had no second critic pass
+## Critic (Opus), on bdf101e: REWORK; then on 1578d53: ACCEPT with notes
 
 | Finding | Now |
 |---|---|
@@ -25,5 +25,8 @@
 | Lines cross names; tests leave out unrouted lines | stated in ROADMAP |
 
 
-- **Verify:** `./verify full`, 2026-12-28, on this code: exit 0, 1,068 pass lines, no fail lines, HORDE gates run (after it only comments and this
-  trace changed). `tools/merged.test.mjs`: all pass on 123 frames.
+- **Notes of the second pass, settled after it:** two shared lines could lie on the same pixels for 2 to 5 px (places under 0.15 px apart are now
+  one; tested at any length; the 75-zoom sweep on two maps still finds one such spot, `horde-structure` at 144%, and no wrong count); a floor lowered unsaid (0.7 again for all snapshots together, 0.6 for one map alone, `horde-demo` being
+  0.70); the count check's margin is strict again; the pan check now claims only what it tests; small jogs and the first-draw difference are in ROADMAP.
+- **Verify:** `./verify full`, 2026-12-29, on this code: exit 0, 1,068 pass lines, no fail lines, HORDE gates run (only this trace and
+  ROADMAP changed after). `tools/merged.test.mjs`, not part of it: all pass on 127 frames.

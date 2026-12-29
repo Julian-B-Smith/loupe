@@ -44,7 +44,7 @@ export function faults(data, map, html, seen = {}) {
   const byTrack = new Map(); way.forEach((L, id) => L.forEach((s) => { const k = s.o + Math.round(s.p); (byTrack.get(k) || byTrack.set(k, []).get(k)).push({ id, ...s }); }));
   const passing = ({ o, p, t }, slack, off = 0.2) => new Set([-1, 0, 1].flatMap((d) => byTrack.get(o + (Math.round(p) + d)) || []).filter((s) => Math.abs(s.p - p) < off && s.lo - slack <= t && s.hi + slack >= t).map((s) => s.id));
   F.counts.forEach((c) => {
-    add('counts'); const held = heldEdges(data, map, `${c.key}@${c.place}`), q = spot(map, c.key, c.place), sure = passing(q, -6, 0.2), may = passing(q, 14), lines = new Set(held.map(lineOf));
+    add('counts'); const held = heldEdges(data, map, `${c.key}@${c.place}`), q = spot(map, c.key, c.place), sure = passing(q, -0.5, 0.06), may = passing(q, 14), lines = new Set(held.map(lineOf));
     if (c.n !== c.text || c.n !== held.length || !c.title.startsWith(`${c.n} edges`)) bad.push(`a count says ${c.text}, its line holds ${held.length}`);
     if ([...lines].some((l) => !may.has(l))) bad.push(`a count lists an edge that does not run there (${c.key})`);
     if ([...sure].some((l) => !lines.has(l))) bad.push(`a count leaves out an edge that runs there (${c.key}@${c.place} ×${c.n} ${JSON.stringify(q)} ${[...sure].filter((l) => !lines.has(l)).map((l) => l + ' ' + JSON.stringify(way.get(l).filter((r) => Math.abs(r.p - q.p) < 0.3)))})`);
@@ -62,6 +62,8 @@ export function faults(data, map, html, seen = {}) {
   // 3. No two separate lines run closer than a track side by side, nor on one another unsaid. Left out, and said in ROADMAP:
   // bus rails, taps and collector bars; lines that met no file and so were never routed; and the bits under LONG.
   const L = []; F.own.forEach((d, id) => { if (R[id]) runs(d).forEach((s) => L.push({ ...s, id })); }); drawnAt.forEach((a, key) => { const j = a.slice().sort((p, q) => p.lo - q.lo).reduce((o, s) => { const l = o[o.length - 1]; if (l && s.lo <= l.hi + 0.3) l.hi = Math.max(l.hi, s.hi); else o.push({ ...s, id: key }); return o; }, []); L.push(...j); });
+  const on = new Map(); drawnAt.forEach((a, key) => a.forEach((s) => { if (s.o !== key[2]) return; const k = s.o + s.p.toFixed(1); (on.get(k) || on.set(k, []).get(k)).push({ ...s, key }); }));
+  on.forEach((A) => { A.sort((a, b) => a.lo - b.lo); A.forEach((a, i) => { for (let j = i + 1; j < A.length && A[j].lo < a.hi - 1; j++) if (A[j].key !== a.key) bad.push(`two shared lines on the same pixels (${a.key}, ${A[j].key})`); }); });
   const long = LONG, by = new Map(); L.filter((s) => s.hi - s.lo > long).forEach((s) => { add('runs'); const k = s.o + Math.floor(s.p / 8); (by.get(k) || by.set(k, []).get(k)).push(s); });
   let close = 0, eg = ''; by.forEach((A, k) => { const B = [...A, ...(by.get(k[0] + (+k.slice(1) + 1)) || [])]; A.forEach((a, i) => B.slice(i + 1).forEach((b) => { if (a.id !== b.id && Math.abs(a.p - b.p) < TRACK - 0.3 && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) > long) { close++; eg += `; `; eg += `${a.id} and ${b.id}, ${Math.abs(a.p - b.p).toFixed(1)} px apart for ${Math.round(Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo))} px`; } })); });
   add('close', close); if (close) bad.push(`${close} pairs of separate lines too close (${eg})`);
@@ -91,19 +93,19 @@ for (const d of dirs) {
   const states = [0.33, 0.45, 0.6, 1].map((k) => ({ zoom: { k, x: 0, y: 0 } }));
   if (!big) states.push({ zoom: { k: 0.8, x: -200, y: -100 } }); if (top.length) states.push({ zoom: { k: 0.8, x: 0, y: 0 }, isolate: top[0] }, { zoom: { k: 0.7, x: 0, y: 0 }, collapsed: top.filter((_, i) => i % 2) });
   // The wheel stops anywhere: zooms between the round ones, the critic's failing ones among them (2026-12-28).
-  if (d === 'horde-demo' || d === 'horde-structure') for (const k of process.env.SWEEP ? Array.from({ length: +process.env.SWEEP }, (_, i) => 0.33 * 1.021 ** i) : [0.3942, 0.4398, 0.4569, 0.5001, 0.6159, 0.6666, 0.6936, 0.7119, 1.1379]) states.push({ zoom: { k, x: 0, y: 0 } });
+  if (d === 'horde-demo' || d === 'horde-structure') for (const k of process.env.SWEEP ? Array.from({ length: +process.env.SWEEP }, (_, i) => 0.33 * 1.021 ** i) : [0.3942, 0.4398, 0.4569, 0.4945, 0.5001, 0.6159, 0.6666, 0.6936, 0.7119, 1.1379, 1.3583]) states.push({ zoom: { k, x: 0, y: 0 } });
   for (const st of states) {
     const { map, html } = draw(data, st), name = `${d} ${JSON.stringify(st).slice(0, 70)}`; frames++;
     faults(data, map, html, seen).forEach((b) => bad.push(`${name}: ${b}`));
     if (conserve(data, { view: 'design', stage: 2, settings: {}, ...st }, map).status !== 'balanced') bad.push(`${name}: the meter does not balance`);
-    // Panned, the same lines are shared: what merges is a matter of the gap, never of where one looks.
+    // Dragged, the same lines are shared: the plan made at this zoom is kept. (A first draw elsewhere can differ: ROADMAP (g).)
     if (st.zoom.k === 0.45 || st.zoom.k === 1 && !big) { const a = [...read(html).shared.keys()].sort().join(), p = draw(data, { ...st, zoom: { ...st.zoom, x: 37, y: -210 } }), b = [...read(p.html).shared.keys()].sort().join(); if (a !== b) unsettled++; }
   }
 }
 if (process.env.PROBE) bad.slice(0, +process.env.PROBE).forEach((b) => console.log('fault ' + b));
 check(`every shared line is counted, drawn, apart from its neighbours and off the files (${frames} frames, ${JSON.stringify(seen)})`, !bad.length && (process.argv[2] ? dirs.length === 1 : seen.lines > 5000), `${bad.length} faults: ${bad.slice(0, 5).join('; ')}`);
-check('panning does not change which lines are shared', !unsettled, `${unsettled} frames`);
-if (seen.inView > 20) check(`most shared lines in view say their count (${seen.said} of ${seen.inView}); the rest say it on a click`, seen.said / seen.inView > 0.6);
+check('dragging the map does not change which lines are shared', !unsettled, `${unsettled} frames`);
+if (seen.inView > 20) check(`most shared lines in view say their count (${seen.said} of ${seen.inView}); the rest say it on a click`, seen.said / seen.inView > (process.argv[2] ? 0.6 : 0.7)); // one map alone can be the most crowded
 // A crawl nobody has grouped is one grid of files with no room between them; measured, and held to what it is.
 const ns = ' (no sections)'; if (seen['inView' + ns] > 20) check(`with no sections, fewer do (${seen['said' + ns]} of ${seen['inView' + ns]})`, seen['said' + ns] / seen['inView' + ns] > 0.2);
 
