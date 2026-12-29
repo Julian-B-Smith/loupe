@@ -68,6 +68,13 @@ function zoomTo(z, rect, k, W, H, top) {
 // showed neither end: seen in the browser on the horde sample, 2026-10-30.)
 export function followFor(m, sel, data, W, H, pad = 12, top = 0) {
   if (!m || !m.locate || !sel) return null;
+  const g = m.gutter;
+  if (g && m.inset) { // the columns of names beside the map (Q-051) are no place to show a file: frame between them
+    const inner = { ...m, gutter: null, zoom: { ...m.zoom, x: m.zoom.x - g.left }, locate: (q) => { const r = m.locate(q); return r && { ...r, x: r.x - g.left }; } };
+    const w = W - g.left - g.right, t = followFor(inner, sel, data, w, H, pad, top), r = m.locate(sel);
+    // Wider than the room between them, it takes the whole pane's middle, as with no columns.
+    if (!r || r.w * (t ? t.k / m.zoom.k : 1) <= w - 2 * pad) return t && { ...t, x: t.x + g.left };
+  }
   const z = m.zoom, pan = (r) => followPan(z, r, W, H, pad, top);
   const kRead = (r) => (r && r.h < READ.min && z.k < READ.maxK ? Math.min(z.k * READ.to / r.h, READ.maxK) : z.k);
   const fits = (r, s) => r && r.w * s <= W - 2 * pad && r.h * s <= H - top - 2 * pad;

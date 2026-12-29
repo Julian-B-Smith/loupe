@@ -889,6 +889,8 @@ const pairs = (xs, f) => { const out = []; xs.forEach((a, i) => xs.slice(i + 1).
     const bad = []; let fitN = 0, stillN = 0, readN = 0, panned = 0, stayed = 0, longN = 0, endIn = 0;
     const W = half.clientWidth, Hh = half.clientHeight - PADB;
     const okAx = (p, size, L) => (size <= L - 24 ? p >= 11.9 && p + size <= L - 11.9 : p <= L / 2 + 0.1 && p + size >= L / 2 - 0.1);
+    // An end that a column of names covers, or stands within its margin, is not in view (Q-051): the pane must go to it.
+    const underNames = (m, q) => { const g = m.gutter || { left: 0, right: 0 }; return (g.left && q.x < g.left + 12) || (g.right && q.x + q.w > W - g.right - 12); };
     const inView = (q) => q && okAx(q.x, q.w, W) && okAx(q.y - PADT, q.h, Hh - PADT);
     // The heights that decide readability, measured here from the frame's own locate (not from followFor).
     const itemsOf = (m, dn, sel) => sel.type === 'edge' ? [dn.edgeById[sel.id].src, dn.edgeById[sel.id].dst].map((id) => m.locate({ type: 'node', id })).filter(Boolean)
@@ -914,13 +916,17 @@ const pairs = (xs, f) => { const out = []; xs.forEach((a, i) => xs.slice(i + 1).
           if (z.k < READ.maxK - 1e-9 && its2.some((q) => q.h < READ.min - 0.5)) bad.push(`${n} ${pane}: ${sel.id} still ${Math.min(...its2.map((q) => q.h)).toFixed(1)} px after the zoom`);
         }
         if (ex.matrix) continue; // the matrix's zoomed-in run is the fit's: it fits 11 files readable
-        const zin = { auto: false, k: 2.5, x: 0, y: 0 };
+        // Two places: the map's corner, and the source of its longest edge in the middle of the pane, clear of the names.
+        const zc = { auto: false, k: 2.5, x: 0, y: 0 }, mc = frame(dn, base(dn, { ...ex, zoom: zc, flowZoom: zc }), pane).m;
+        const far = dn.edges.map((e) => [mc.locate({ type: 'edge', id: e.id }), mc.locate({ type: 'node', id: e.src })]).filter(([u, q]) => u && q).sort((a, b) => b[0].w + b[0].h - a[0].w - a[0].h)[0][1];
+        for (const [cx, cy] of [[0, 0], [W / 2 - far.x - far.w / 2, (PADT + Hh) / 2 - far.y - far.h / 2]]) {
+        const zin = { auto: false, k: 2.5, x: cx, y: cy };
         const st = base(dn, { ...ex, zoom: zin, flowZoom: zin }), m0 = frame(dn, st, pane).m;
         for (const sel of sels) {
           const r = m0.locate(sel); if (!r) continue;
           const z = followFor(m0, sel, dn, W, Hh, 12, PADT);
           const e0 = sel.type === 'edge' && dn.edgeById[sel.id];
-          if (e0 && (r.w > W - 24 || r.h > Hh - PADT - 24) && [e0.src, e0.dst].some((id) => !followPan(m0.zoom, m0.locate({ type: 'node', id }), W, Hh, 12, PADT))) { endIn++; if (z) bad.push(`${n} ${pane} edge ${sel.id}: an end was in view, yet the pane panned`); }
+          if (e0 && (r.w > W - 24 || r.h > Hh - PADT - 24) && [e0.src, e0.dst].some((id) => !followPan(m0.zoom, m0.locate({ type: 'node', id }), W, Hh, 12, PADT) && !underNames(m0, m0.locate({ type: 'node', id })))) { endIn++; if (z) bad.push(`${n} ${pane} edge ${sel.id}: an end was in view, yet the pane panned (${JSON.stringify([m0.gutter, W, m0.locate({ type: 'node', id: e0.src }), m0.locate({ type: 'node', id: e0.dst })])})`); }
           if (!z) { stayed++; continue; }
           panned++;
           if (z.k !== zin.k) bad.push(`${n} ${pane} ${sel.id}: readable, yet the zoom changed`);
@@ -928,6 +934,8 @@ const pairs = (xs, f) => { const out = []; xs.forEach((a, i) => xs.slice(i + 1).
           const long = e0 && r2 && (r2.w > W - 24 || r2.h > Hh - PADT - 24);
           if (long) { longN++; if (![e0.src, e0.dst].some((id) => inView(m2.locate({ type: 'node', id })))) bad.push(`${n} ${pane} edge ${sel.id}: neither end in view after the pan`); }
           else if (!inView(r2)) bad.push(`${n} ${pane} ${sel.type} ${sel.id}: after the pan at ${r2 && [r2.x, r2.y, r2.w, r2.h].map((x) => x.toFixed(0)).join(',')}`);
+          else { const g2 = m2.gutter || { left: 0, right: 0 }; if (r2.w <= W - g2.left - g2.right - 24 && underNames(m2, r2)) bad.push(`${n} ${pane} ${sel.type} ${sel.id}: after the pan it is under the names`); }
+        }
         }
       }
     }
@@ -1237,10 +1245,14 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
     if (map.lod !== 'overview') continue;
     frames++;
     const html = svg.innerHTML, D = map.layout, S = (r) => Sz(map, r), at = `${n} ${pane} ${zoom.auto ? 'fit' : zoom.k} stage ${stage}`;
-    const names = [...html.matchAll(/<g data-el="([^"]*)"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]*)<\/text>/g)].filter((m) => D.sections[un(m[1])] && m[3]).map((m) => {
-      const x = +/(?:^| )x="([\d.-]+)"/.exec(m[2])[1], y = +/ y="([\d.-]+)"/.exec(m[2])[1], t = un(m[3]), len = t.length * CW;
-      return { id: un(m[1]), t, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : x, y: y - 9, w: len, h: 11 }) };
+    const names = [...html.matchAll(/<g data-el="([^"]*)"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]*)<\/text>((?:<text [^>]*font:var\(--loupe-type-group-label[^>]*>[^<]*<\/text>)*)/g)].filter((m) => D.sections[un(m[1])] && m[3]).map((m) => {
+      // A name beside the map may wrap (Q-051): its lines are one name, as tall as they are and as wide as the widest.
+      const more = [...m[4].matchAll(/>([^<]+)<\/text>/g)].map((q) => un(q[1])), out = / data-out="/.test(m[0]);
+      const x = +/(?:^| )x="([\d.-]+)"/.exec(m[2])[1], y = +/ y="([\d.-]+)"/.exec(m[2])[1], t = [un(m[3]), ...more].join(' '), len = Math.max(un(m[3]).length, ...more.map((q) => q.length)) * CW;
+      return { id: un(m[1]), t, out, ...(/rotate\(90/.test(m[2]) ? { x: x - 2, y, w: 11, h: len } : { x: /text-anchor="middle"/.test(m[2]) ? x - len / 2 : /text-anchor="end"/.test(m[2]) ? x - len : x, y: y - 9, w: len, h: 11 + more.length * 13 }) };
     });
+    // Where the map is clipped at the columns of names (Q-051), a name in a column lies on no box: what is past the clip is not drawn.
+    const cl = /<clipPath id="[^"]*-map"><rect x="([\d.-]+)" y="0" width="([\d.-]+)" height="([\d.-]+)"/.exec(html), drawnPart = (r) => { if (!cl) return r; const x = Math.max(r.x, +cl[1]), x2 = Math.min(r.x + r.w, +cl[1] + +cl[2]); return { ...r, x, w: Math.max(0, x2 - x) }; };
     const tops = Object.keys(D.sections).filter((id) => !dn.parentOf[id] || !D.sections[dn.parentOf[id]]);
     counted[n] = Math.max(counted[n] || 0, names.length);
     for (const id of tops) {
@@ -1249,8 +1261,8 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
       if (zoom.auto && !inside(mine[0], { x: 0, y: padTop, w, h: h - 96 - padTop })) bad.push(`${at}: "${want}" runs off the pane`);
       // Inside its box or clear of it, never half out (horde-sample in Both: "FOUNDATIONS" hung out of a 10 px box).
       const own = S(D.sections[id]);
-      if (overlap(mine[0], own) && !inside(mine[0], own, 2)) bad.push(`${at}: "${want}" hangs out of its box`);
-      const other = tops.find((o) => o !== id && overlap(mine[0], S(D.sections[o])));
+      if (overlap(mine[0], mine[0].out ? drawnPart(own) : own) && !inside(mine[0], own, 2)) bad.push(`${at}: "${want}" hangs out of its box`);
+      const other = tops.find((o) => o !== id && overlap(mine[0], mine[0].out ? drawnPart(S(D.sections[o])) : S(D.sections[o])));
       if (other) bad.push(`${at}: "${want}" lies on the box of "${dn.elements[other].label}"`);
     }
     for (const [i, j] of pairs(names, overlap)) bad.push(`${at}: two names overlap: ${i.t || names[i].t} / ${j.t || names[j].t}`);
@@ -1296,7 +1308,7 @@ const ALL = Object.keys(CASES), ZOOM5 = [{ auto: true }, { k: 1, x: 0, y: 0 }, {
     const dn = cases['horde-structure'], hit = []; let n = 0;
     for (const id of dn.sections) for (const [w, h, padTop] of Object.values(PANES)) {
       const map = render({ ...container, clientWidth: w, clientHeight: h }, dn, { view: 'design', stage: 2, settings: {}, zoom: { auto: true, padBottom: 96, padTop }, isolate: id }), html = svg.innerHTML; if (map.lod !== 'overview' || !map.layout.iso) continue;
-      const nm = [...html.matchAll(/<g data-el="[^"]*"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]+)<\/text>/g)].map((m) => { const x = +/(?:^| )x="([\d.-]+)"/.exec(m[1])[1], y = +/ y="([\d.-]+)"/.exec(m[1])[1], len = un(m[2]).length * CW; return /rotate/.test(m[1]) ? { x: x - 2, y, w: 11, h: len } : { x: /middle/.test(m[1]) ? x - len / 2 : x, y: y - 9, w: len, h: 11 }; });
+      const nm = [...html.matchAll(/<g data-el="[^"]*"[^>]*>(?:<title>[^<]*<\/title>)?(?:<rect [^>]*\/>)?<text ([^>]*font:var\(--loupe-type-group-label[^>]*)>([^<]+)<\/text>/g)].map((m) => { const x = +/(?:^| )x="([\d.-]+)"/.exec(m[1])[1], y = +/ y="([\d.-]+)"/.exec(m[1])[1], len = un(m[2]).length * CW; return /rotate/.test(m[1]) ? { x: x - 2, y, w: 11, h: len } : { x: /middle/.test(m[1]) ? x - len / 2 : /text-anchor="end"/.test(m[1]) ? x - len : x, y: y - 9, w: len, h: 11 }; });
       const heads = [...html.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)" text-anchor="(start|end)"[^>]*>((?:Inputs|Outputs) · \d+)<\/text>/g)].map((m) => { const len = m[4].length * 8.2; return { x: m[3] === 'end' ? +m[1] - len : +m[1], y: +m[2] - 9, w: len, h: 11 }; });
       n += nm.length && heads.length ? 1 : 0;
       if (nm.some((a) => heads.some((b) => overlap(a, b)))) hit.push(id);

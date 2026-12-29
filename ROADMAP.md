@@ -971,8 +971,10 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Acceptance criteria:** folded into Q-051.
 
 ### Q-051 — Every visible box has a visible label (Julian, 2026-12-26; takes in Q-049)
-- **Status:** open, criteria drafted. Julian: "Can we make it so each visible box always has a visible label even if they need to be
-  connected to pointer lines and moved away from the diagram surface?"
+- **Status:** built on `p3/q051-labels`; done when that merges. Plan approved by Julian 2026-12-28 (full names always, inside or on a
+  pointer line; a file count where files are too small to read). Critic: three passes asked for rework, the fourth (e7fef5d) accepted.
+  `tools/names.test.mjs` joined `./verify fast` (Julian, 2026-12-28). Julian: "Can we make it so each visible box always has a visible
+  label even if they need to be connected to pointer lines and moved away from the diagram surface?"
 - **Measured 2026-12-26 on `horde-demo`** (1440 × 900 pane, 75 sections): at the opening view 19 names are whole, 36 cut short and 20
   missing; at 33% and 36% zoom all 75 are missing (Q-049); at 100%, 6 are cut. With a section isolated, its input and output boxes
   have no name at the fitted zoom.
@@ -985,7 +987,23 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   4. Pointing at a name lights its box, and the reverse. Clicking a name does what clicking its box does.
   5. A geometry check in `./verify fast` over every snapshot, whole and isolated, at five zooms, planted to fail; the meter balances;
      critic review with screenshots; `./verify full` exit 0.
-- **For Julian:** criterion 2. The whole map draws 778 files, and the margin holds roughly 100 pointer labels, so files cannot all have one.
+- **Not met as drafted, for Julian** (`horde-demo`, whole map fitted, 75 sections, fresh load, 2026-12-28): (a) where the map and all its
+  names do not fit, the map keeps at least three quarters of its fitted size and a pill counts the names left out:
+
+  | Window | Design | Both |
+  |---|---|---|
+  | 1440 x 900 | 0 | 38 |
+  | 1366 x 768 | 0 | 41 |
+  | 1280 x 800 | 0 | 43 |
+  | 1280 x 720 | 2 | 44 |
+  | 375 x 812 | 54 | 21 |
+
+  (b) In a crowded map some pointers run behind another name or a count: at the opening 1440 x 900 view, 11 of 64 pass a name and 8 a
+  count (critic, in the browser, on 10387d2); the text stays readable on top. (c) A fitted frame in a small pane takes about three times as long to draw as before.
+  (d) Where the fitted map needs no column, the first drag brings one in over the map's edge (`horde-sample`, wide window). (e) A top
+  name cut by a column can show its tail there, and in Both on a phone the "more names" pill can lie on a name.
+- **The columns are the map's edges** when zoomed in, and zoomed out once the map is dragged to one: it is clipped between them, so what
+  lies past them is off the view, as past the pane's edge. The key starts folded on a window with under 640 px for the map.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
 - **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.
@@ -1003,8 +1021,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
      an independent critic with screenshots; a trace.
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
-- **Status:** built (2026-12-26); criteria agreed by Julian 2026-12-28. PR #71 merged into PR #70's branch just after that branch had
-  merged to main, so it reaches main by `p3/q050-to-main`; done when that merges. The critic's findings were fixed; the fixes had no
+- **Status:** done (built 2026-12-26; criteria agreed by Julian 2026-12-28; merged to main in PR #72, 2026-12-28). The critic's findings were fixed; the fixes had no
   second critic pass. Julian, on the demo map: "I don't like how vertical everything is"; on the prototype: "yes, fix the preset bus
   and the crossing lines".
 - **Criteria (agreed 2026-12-28):**
