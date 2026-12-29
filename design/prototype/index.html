@@ -218,7 +218,7 @@ main{position:relative}
 <script type="module">
 import { loadSnapshot } from './snapshot.js';
 import { createStore, createHistory, STAGES } from './state.js';
-import { provDash, render, SPEC, slotOf, glyphOf, kindStyle, MIXED_NOTE } from './render.js';
+import { provDash, render, SPEC, slotOf, glyphOf, kindStyle, MIXED_NOTE, SHARED_NOTE } from './render.js';
 import { conserve, conformity } from './standins.js';
 import { LENSES } from './lens.js';
 import { bundleEdges, bundleEnds, heldEdges, diffHeld, diffSummary, diffBoxText, DIFF_KINDS } from './inspect.js';
@@ -577,11 +577,13 @@ function legend(s) {
   const KINDS = keyRows(data.nodeIds.map(id => kindStyle(data.nodes[id])));
   const nodeCol = KINDS.length > 1 ? `<div class="col">${KINDS.map(({ ks, words }) => `<div class="lk">${nk(ks)}${esc(words)}${ks.kind === 'missing' ? chipHtml(ks.chip) : ''}</div>`).join('')}${KINDS.some(k => k.ks.kind === 'missing') ? `<div class="lk" style="color:${v('ink-faint')}">reason chips show at detail zoom</div>` : ''}</div>` : '';
   $('legend').innerHTML = `<button class="kt" data-keytoggle>${$('legend').classList.contains('closed') ? 'Key' : 'Hide'}</button>${nodeCol}<div class="col" style="grid-template-columns:repeat(${kinds.length > 4 ? 2 : 1},auto);column-gap:14px">${kinds.map(([k, e]) => `<button class="lk" data-kind="${k}" aria-pressed="${!s.dimmedKinds.includes(k)}" title="Dim or show ${k} edges">${swatch({ ...e, provenance: 'static' })}${k}</button>`).join('')}</div>
-    <div class="col">${provs.map(p => `<div class="lk">${swatch({ kind: 'call', role: null, provenance: p }).replace(/var\(--loupe-edge-1\)/g, v('ink-muted'))}${p}</div>`).join('')}${mix ? `<div class="lk" style="color:${v('ink-faint')}">${MIXED_NOTE}</div>` : ''}${s.view !== 'flow' ? `<div class="lk"><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" style="stroke:${v('ink-faint')};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/><circle cx="26" cy="5" r="2.5" style="fill:${v('ink-faint')}"/></svg>a name and its box, not an edge</div>` : ''}</div>${strip(mix)}`;
+    <div class="col">${provs.map(p => `<div class="lk">${swatch({ kind: 'call', role: null, provenance: p }).replace(/var\(--loupe-edge-1\)/g, v('ink-muted'))}${p}</div>`).join('')}${mix ? `<div class="lk" style="color:${v('ink-faint')}">${MIXED_NOTE}</div>` : ''}${s.view !== 'flow' ? `<div class="lk"><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" style="stroke:${v('ink-faint')};stroke-width:${v('stroke-group')};stroke-dasharray:2 2"/><circle cx="26" cy="5" r="2.5" style="fill:${v('ink-faint')}"/></svg>a name and its box, not an edge</div>` : ''}${s.view !== 'flow' && map && map.stretches ? `<div class="lk"><svg width="30" height="10" aria-hidden="true"><path d="M1 5H29" style="stroke:${v('ink-muted')};stroke-width:5px;opacity:.45"/><path d="M1 5H29" style="stroke:${v('ink-muted')};stroke-width:2px"/></svg>${SHARED_NOTE}</div>` : ''}</div>${strip(mix)}`;
 }
 $('legend').onclick = e => { if (e.target.closest('[data-keytoggle]')) { keyByHand = true; $('legend').classList.toggle('closed'); legend(store.get()); schedule(); return; } const b = e.target.closest('[data-kind]'); if (b) A.toggleKind(b.dataset.kind); };
 
 // ---------- canvas interaction
+// A line that several edges share holds different edges along its way (Q-052): a click on it lists those at that place.
+const placed = (key, t, e) => { const c = t && t.closest && t.closest('[data-merged]'), m = c && (paneOf(t) === 'flow' ? fmap : map); if (!m) return key; const r = c.ownerSVGElement.getBoundingClientRect(); return `${key}@${Math.round((c.dataset.merged === 'v' ? (e.clientY - r.top - m.zoom.y) : (e.clientX - r.left - m.zoom.x)) / m.zoom.k * 100) / 100}`; };
 const hit = t => {
   const c = t.closest && t.closest('[data-diffbox],[data-collapse],[data-unfold],[data-port],[data-exit],[data-lensout],[data-storyout],[data-bundle],[data-node],[data-step],[data-el],[data-edge],[data-holds],[data-sstage]');
   if (!c) return null;
@@ -666,7 +668,7 @@ canvas.addEventListener('pointerup', e => {
   if (h.type === 'port') return A.togglePort(h.id);
   if (h.type === 'exit') return A.isolate(null);
   if (h.type === 'sstage') return spineGo(+h.id);
-  if (h.type === 'holds') return A.select(tagPane({ type: 'holds', id: h.id }, t));
+  if (h.type === 'holds') return A.select(tagPane({ type: 'holds', id: placed(h.id, t, e) }, t));
   if (h.type === 'diffbox') return A.select(tagPane({ type: 'diffbox', id: h.id }, t));
   A.select(tagPane(h, t));
   if (phone()) $('panel').classList.add('open');
@@ -779,7 +781,7 @@ function showMenu(target, cx, cy) {
     items.push(null, { label: 'Back to the full map', run: () => A.isolate(null) });
     listItem('elsewhere', 'not shown here');
   } else if (h && h.type === 'holds') {
-    listItem(h.id, 'folded into this block');
+    if (h.id.startsWith('g:')) { listItem(placed(h.id, target, { clientX: cx, clientY: cy }), 'running along this line here'); listItem(h.id.split('@')[0], 'that share it anywhere along its length'); } else listItem(h.id, 'folded into this block');
   } else if (h && h.type === 'storyout') {
     items.push(null, { label: 'List files not in this story', run: () => A.select({ type: 'storyout', id: 'story' }) });
     listItem('story-outside', 'this box stands for (among and across the files outside)'); // Q-032
@@ -1137,7 +1139,7 @@ function holdsPanel(key, map) {
     : key === 'story-outside' ? 'Among the files not in this story, or crossing into it'
     : key === 'elsewhere' && map && map.lod === 'matrix' ? 'Between files outside the matrix' : key === 'elsewhere' ? 'Not shown in this isolated view' : key === 'o:loose' ? 'Folded into the block of files in no section'
     : key.startsWith('f:') ? `Folded ${data.elements[key.slice(2)] && data.elements[key.slice(2)].primitive === 'lane' ? 'steps' : 'files'} of ${esc(label(key.slice(2)))}` : key.startsWith('p:') ? `Through the port ${esc(portName(key.slice(2)))}` : key.startsWith('s:') ? `Inside or ending at ${esc(label(key.slice(2)))}`
-    : key.startsWith('t:') ? `Counted on the tab of ${esc(boxName(key.slice(2)))}` : key.startsWith('c:') ? `Collected on the bar beside ${esc(boxName(key.slice(2)))}` : key.startsWith('m:') ? `Merged tap from ${esc(key.split('|')[1] === '-' ? 'files in no section' : boxName('s:' + key.split('|')[1]))}` : esc(key);
+    : key.startsWith('t:') ? `Counted on the tab of ${esc(boxName(key.slice(2)))}` : key.startsWith('c:') ? `Collected on the bar beside ${esc(boxName(key.slice(2)))}` : key.startsWith('g:') ? (key.includes('@') ? 'Running along this shared line, here' : 'Sharing this line, anywhere along it') : key.startsWith('m:') ? `Merged tap from ${esc(key.split('|')[1] === '-' ? 'files in no section' : boxName('s:' + key.split('|')[1]))}` : esc(key);
   if (!es.length) return '<p>This element does not stand for any edge in the current frame (a zoom, lens or fold changed it). Pick it again on the map.</p>';
   return `<span class="eyebrow">Stands for ${es.length} edges</span><h2>${what}</h2>
     <p>The conservation meter counts exactly these ${es.length} edges at this element. Each row opens its edge.</p>

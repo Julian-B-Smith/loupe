@@ -78,17 +78,20 @@ function makeRouter(P) {
     const down = new Float64Array(nx * ny), across = new Float64Array(nx * ny); // cost to the next row, the next column
     xs.forEach((x, i) => { for (let j = 0; j + 1 < ny; j++) down[i * ny + j] = rows[j + 1] - rows[j] + V(x, rows[j], rows[j + 1]); });
     rows.forEach((y, j) => { for (let i = 0; i + 1 < nx; i++) across[i * ny + j] = xs[i + 1] - xs[i] + channelH(y, xs[i], xs[i + 1]); });
-    return { xs, nx, ny, down, across, g: new Float64Array(nx * ny * 2), from: new Int32Array(nx * ny * 2), seen: new Int32Array(nx * ny * 2), run: 0 };
+    return { xs, nx, ny, down, across, g: new Float64Array(nx * ny * 2), from: new Int32Array(nx * ny * 2), seen: new Int32Array(nx * ny * 2), run: 0, hf: new Float64Array(4096), hs: new Int32Array(4096) };
   };
   function search(a, b, side, by) {
     const Q = grid || (grid = makeGrid()), { xs, nx, ny, down, across, g, from, seen } = Q, run = ++Q.run;
     const ay = a.y + a.h / 2, rowAt = y => Math.min(ny - 1, below(rows, y));
-    const heap = []; // [f, state]; state = place * 2 + (1 when it was reached along a row)
-    const push = (f, s) => { let i = heap.length; heap.push([f, s]); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= f) break; heap[i] = heap[p]; i = p; } heap[i] = [f, s]; };
-    const pop = () => { const top = heap[0], e = heap.pop(), n = heap.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; } return top; };
+    // The heap, as two flat lists kept between searches (cost, state); state = place * 2 + (1 when it was reached along a row).
+    let n = 0; const push = (f, s) => {
+      if (n === Q.hf.length) { const hf = new Float64Array(n * 2), hs = new Int32Array(n * 2); hf.set(Q.hf); hs.set(Q.hs); Q.hf = hf; Q.hs = hs; }
+      const F = Q.hf, T = Q.hs; let i = n++; while (i) { const p = (i - 1) >> 1; if (F[p] <= f) break; F[i] = F[p]; T[i] = T[p]; i = p; } F[i] = f; T[i] = s;
+    };
+    const drop = () => { const F = Q.hf, T = Q.hs, f = F[--n], s = T[n]; if (!n) return; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && F[c + 1] < F[c]) c++; if (F[c] >= f) break; F[i] = F[c]; T[i] = T[c]; i = c; } F[i] = f; T[i] = s; };
     const ins = [['l', b.x, b.x - HX], ['r', b.x + b.w, b.x + b.w + HX]].filter(q => !side || q[0] === side);
     const g1 = ins[0][2], g2 = ins[ins.length - 1][2];
-    const guess = p => Math.abs(rows[p % ny] - by) + Math.min(Math.abs(g1 - xs[(p / ny) | 0]), Math.abs(g2 - xs[(p / ny) | 0]));
+    const dy = rows.map(y => Math.abs(y - by)), dx = xs.map(x => Math.min(Math.abs(g1 - x), Math.abs(g2 - x))), guess = p => { const i = (p / ny) | 0; return dy[p - i * ny] + dx[i]; };
     const reach = (s, cost, prev) => { if (seen[s] === run && g[s] <= cost) return; if (cost >= THROUGH) return; seen[s] = run; g[s] = cost; from[s] = prev; push(cost + guess(s >> 1), s); };
     // The nearest gaps outside each side of a box: its own when it is a file, and for a section the next one out.
     const beside = (x, dir) => { const i = below(xs, x - 0.05); return (dir > 0 ? [i, i + 1, i + 2] : [i - 1, i - 2, i - 3]).filter(k => k >= 0 && k < nx && Math.abs(xs[k] - x) > 5); };
@@ -98,8 +101,8 @@ function makeRouter(P) {
     const goals = new Map();
     ins.forEach(([sd, bx]) => beside(bx, sd === 'r' ? 1 : -1).forEach(i => { const x = xs[i], j = rowAt(by); [j - 1, j].forEach(k => { if (k >= 0) goals.set(i * ny + k, { side: sd, cost: Math.abs(x - bx) + H(by, x, bx) + Math.abs(rows[k] - by) + V(x, by, rows[k]) }); }); }));
     let best = null, looked = 0;
-    while (heap.length && looked++ < REACH) {
-      const [f, s] = pop(); if (best && f >= best.cost) break;
+    while (n && looked++ < REACH) {
+      const f = Q.hf[0], s = Q.hs[0]; drop(); if (best && f >= best.cost) break;
       const p = s >> 1, along = s & 1, c = g[s]; if (f > c + guess(p) + 1e-6) continue;
       const goal = goals.get(p); if (goal) { const t = c + goal.cost + (along ? BEND : 0); if (!best || t < best.cost) best = { cost: t, s, side: goal.side }; }
       const i = (p / ny) | 0, j = p % ny;
@@ -212,31 +215,6 @@ function makeRouter(P) {
     return false;
   }
   return { begin, route, crosses, toRail, slack, clearAround, hits, clips };
-}
-
-// Lines that share a gap get a track each, as near its middle as leaves `want` between them, using what clear room the
-// gap has; a gap too full for that spaces them as evenly as it can. Every gap is settled together, since two gaps side by
-// side can reach into the same room. `segs`: one entry per run along a gap, { line, at, lo, hi, o: 'v' | 'h', slack:
-// [least, most], set(offset) }, taken in an order that does not depend on how they came; `fixed` runs (a line's long way out of
-// its file, or into the other) cannot move, so they are placed first.
-export function spreadTracks(segs, want) {
-  const placed = { v: new Map(), h: new Map() }, CELL = 64;
-  segs.sort((a, b) => !!b.fixed - !!a.fixed || a.at - b.at || a.lo - b.lo || a.hi - b.hi || (a.line < b.line ? -1 : 1)).forEach(s => {
-    const near = [], P = placed[s.o], c0 = Math.floor((s.at + s.slack[0] - want) / CELL), c1 = Math.floor((s.at + s.slack[1] + want) / CELL);
-    for (let c = c0; c <= c1; c++) (P.get(c) || []).forEach(q => { if (q.lo < s.hi && q.hi > s.lo) near.push(q.pos); });
-    near.sort((a, b) => a - b);
-    // The free places: the middle itself, `want` beside each line there, and halfway between each two.
-    const lo = s.at + s.slack[0], hi = s.at + s.slack[1], cands = [s.at, lo, hi];
-    near.forEach((x, i) => { cands.push(x - want, x + want); if (i) cands.push((x + near[i - 1]) / 2); });
-    let best = s.at, bestGap = -1, bestOff = 0;
-    for (const x of cands) {
-      if (x < lo || x > hi) continue;
-      const i = below(near, x), gap = Math.min(want, i < near.length ? near[i] - x : want, i ? x - near[i - 1] : want);
-      const off = Math.abs(x - s.at); if (gap > bestGap + 1e-6 || (gap > bestGap - 1e-6 && off < bestOff - 1e-6)) { best = x; bestGap = gap; bestOff = off; }
-    }
-    const cell = Math.floor(best / CELL); (P.get(cell) || P.set(cell, []).get(cell)).push({ pos: best, lo: s.lo, hi: s.hi });
-    s.set(best - s.at);
-  });
 }
 
 // The path through a list of points, turning in small arcs. A quadratic per turn, straight runs between.

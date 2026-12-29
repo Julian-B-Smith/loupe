@@ -54,7 +54,9 @@ export function faults(data, map, html, seen = {}, [W, H, top] = [1440, 900, 0])
   const told = />(\d+) more names: zoom in</.exec(cols); if (told && +told[1] !== over.size) bad.push(`the pill says ${told[1]} names are left out, not ${over.size}`);
   // Pills, tabs and counts on a name. Tabs may touch a header's border, so a name is its letters' height.
   const marksIn = (part) => [...part.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="17" rx="8.5"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: 17 }));
-  const mapMarks = marksIn(inner), nameMarks = marksIn(cols);
+  // Q-052: a count on an upright line may stand upright; its box is read the same way.
+  const upright = (part) => [...part.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="17" height="([\d.]+)" rx="8.5"/g)].map((m) => ({ x: +m[1], y: +m[2], w: 17, h: +m[3] }));
+  const mapMarks = [...marksIn(inner), ...upright(inner)], nameMarks = marksIn(cols);
   // Zoomed in the map is clipped between the columns, so nothing of it lies under them, and a count is never cut there.
   const clip = /<clipPath id="([^"]*-map)"><rect x="([\d.-]+)" y="0" width="([\d.-]+)"/.exec(html), inset = g.left + g.right > 0;
   if (inset && !(clip && html.includes(`<g data-map="1" clip-path="url(#${clip[1]})"`) && +clip[2] >= g.left && +clip[2] + +clip[3] <= W - g.right)) bad.push('the map runs under the columns of names');

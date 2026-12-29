@@ -47,6 +47,7 @@ what it hides, which an auditor can test.
 | Fold row (`+N more · M edges`) | N files of this section, each less connected than every file shown; M edges touch them | Counts match the graph; no folded file outranks a shown, unpinned one |
 | Isolate ports | Every edge crossing the section boundary, grouped by peer section | Port counts + inside edges + elsewhere = all edges |
 | Elsewhere chip | The edges and files that never touch the isolated section | Its counts close the meter |
+| Shared line | Several edges run through one gap too full to show them apart (Q-052); a stripe for each kind, the dash of the least trusted | Each count equals the edges whose own routes pass that place; every edge keeps its two ends and shows its whole way when selected |
 
 **Matrix lens (0029, Q-030).** One section, or a pair, as files × files: rows send, columns receive, and the cell at
 row r and column c holds the edges r → c. Up to three edges show as one mark each (kind colour, provenance dash);

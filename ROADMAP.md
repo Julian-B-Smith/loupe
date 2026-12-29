@@ -941,11 +941,11 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Out of scope:** the section layout itself (columns that leave more than half the pane empty).
 
 ### Q-048 — A full run on HORDE, as a demo (Julian, 2026-12-24)
-- **Status:** built 2026-12-26 at horde e013f9ba, awaiting merge and Julian's answer to q4 (trace:
+- **Status:** built and merged 2026-12-26 at horde e013f9ba; q4 is answered, its regrouping still to do (trace:
   traces/2026-12-26-q048-horde-demo.md; walkthrough: docs/horde-demo.html). P3's Layer-E clause is measured: the fresh session
   proposed the legacy / horde 2 split unprompted. One run, and HORDE's README.md:15 states it in bold, so it is weak evidence.
-- **Open for Julian (q4):** one Checks section, as drawn, or checks under the product they test, as Julian chose in November?
-  HORDE's view: by product, with a small section for the checks that guard the repository.
+- **Answered (q4, Julian, 2026-12-28: "yes to both"):** the checks go under the product they test, with a small section for the checks
+  that guard the repository. To do, after Q-052: regroup `horde-demo` and enter the answer in its dialogue.
 - Julian: "When can we try a full run, where you field a dialogue with
   the horde chief to demo the whole process?"
 - **What can run today:** Crawl, Structure and Dialogue. Audit, Explain and the re-run diff are not built (P4 to P6); the
@@ -971,7 +971,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Acceptance criteria:** folded into Q-051.
 
 ### Q-051 — Every visible box has a visible label (Julian, 2026-12-26; takes in Q-049)
-- **Status:** built on `p3/q051-labels`; done when that merges. Plan approved by Julian 2026-12-28 (full names always, inside or on a
+- **Status:** done (merged in PR #73, 2026-12-28). Plan approved by Julian 2026-12-28 (full names always, inside or on a
   pointer line; a file count where files are too small to read). Critic: three passes asked for rework, the fourth (e7fef5d) accepted.
   `tools/names.test.mjs` joined `./verify fast` (Julian, 2026-12-28). Julian: "Can we make it so each visible box always has a visible
   label even if they need to be connected to pointer lines and moved away from the diagram surface?"
@@ -1006,10 +1006,11 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   lies past them is off the view, as past the pane's edge. The key starts folded on a window with under 640 px for the map.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
-- **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.
+- **Status:** built on `p3/q052-merged-lines`; done when that merges. Criteria agreed by Julian 2026-12-28 ("yes to both, start the
+  crowded lines"). `tools/merged.test.mjs` is not in `./verify` yet: that is Julian's call.
 - **The fault.** On `horde-demo`, the whole map at 100%, about 1,000 of 1,932 lines run under 1 px from another, so crowded gaps read
   as grey walls and no line can be followed or clicked.
-- **Criteria (draft):**
+- **Criteria (agreed 2026-12-28):**
   1. Where a gap cannot hold its lines at a readable distance, they are drawn as one line with a count for that stretch, and part
      again after it. Elsewhere lines stay separate.
   2. Nothing is hidden: the count is exact, a click lists the edges, the meter counts each edge once, and hovering or selecting an
@@ -1019,6 +1020,14 @@ Each gate is a checkable condition. A phase is done when its gate passes in
      keep off files, names and other counts.
   5. The drawing time of a new zoom level does not grow. No existing test weakened; planted faults caught; `./verify full` green;
      an independent critic with screenshots; a trace.
+- **Readable distance:** 5 px between two lines side by side, the lead's choice.
+- **Limits, for Julian** (measured by the test over 105 frames of every snapshot):
+  (a) Criterion 1: about 8 in 10 shared lines in view show their count; the rest have no clear spot for one and say it on a click or
+  in the tooltip. On the raw crawl, which has no sections, about 1 in 3 do.
+  (b) Criterion 4: a line's last stretch into its file runs level at the file's own height and cannot move aside, so it can lie
+  closer than 5 px to another for under 60 px: 8 of 7,799 runs. Bus rails, bus taps and collector bars are not counted among
+  the lines, and one can pass within 5 px of them in a narrow gap.
+  (c) Criterion 5: a new zoom level draws a little faster than before; dragging the map takes about 45 ms more (200 against 155).
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
 - **Status:** done (built 2026-12-26; criteria agreed by Julian 2026-12-28; merged to main in PR #72, 2026-12-28). The critic's findings were fixed; the fixes had no

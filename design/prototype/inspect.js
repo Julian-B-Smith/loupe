@@ -25,11 +25,13 @@ export function bundleEnds(key) {
 // Q-034: 't:<box>' a box's ↑out ↓in tab holds the folded edges with that box at an end (exactly what it counts: not the
 // box's drawn or collapsed ones); 'c:<end>' a collector bar holds the edges whose lines end on it.
 // Q-033: 'm:<bus>|<section>|<provenance>|<side>' a merged bus tap holds the bus edges render() marked with that tap.
+// Q-052: 'g:<track>:<from>' a stretch that several lines share holds the edges render() marked as running along it; with
+// '@<place>' only those that run past that place, which is what a count on the map says and what a click there lists.
 // Q-032: 'story-outside' the "How it works" box of files not in the story (works.js records it as an end).
 export function heldEdges(data, map, key) {
   const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const tab = key.startsWith('t:') ? key.slice(2) : null, bar = key.startsWith('c:') ? key.slice(2) : null, tap = key.startsWith('m:');
-  const holds = (m) => (tab ? m.via === 'folded' && m.bundle !== 'elsewhere' && m.ends.includes(tab) : bar ? m.collector === bar : tap ? m.tap === key : m.ends.includes(key));
+  const tab = key.startsWith('t:') ? key.slice(2) : null, bar = key.startsWith('c:') ? key.slice(2) : null, tap = key.startsWith('m:'), stretch = key.startsWith('g:') ? key.split('@') : null;
+  const holds = (m) => (tab ? m.via === 'folded' && m.bundle !== 'elsewhere' && m.ends.includes(tab) : bar ? m.collector === bar : tap ? m.tap === key : stretch ? !!m.shared && m.shared.some(([k, lo, hi]) => k === stretch[0] && (stretch[1] === undefined || (+stretch[1] >= lo && +stretch[1] <= hi))) : m.ends.includes(key));
   return data.edges.filter((e) => { const m = map && map.edges[e.id]; return m && m.ends && holds(m); })
     .sort((a, b) => by(a.src, b.src) || by(a.dst, b.dst) || by(a.id, b.id));
 }
