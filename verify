@@ -42,6 +42,11 @@ fast() {
   node tools/history.test.mjs || ok=1
   # Focus lenses (ADR 0019): deterministic membership from entry points, crawler edges only; layout in every mode.
   node tools/lens.test.mjs || ok=1
+  # Lines that share a full gap (Q-052; Julian, 2026-12-30: in fast): no edge lies uncounted under a shared line, at round
+  # and in-between zooms. About a minute, so it runs beside the tests from here to the stress cases (it only reads);
+  # its output and exit code are read after them.
+  local merged_log merged_pid; merged_log="$(mktemp)"
+  node tools/merged.test.mjs > "$merged_log" 2>&1 & merged_pid=$!
   # Headless render (Q-017): the design view renders and the conservation meter balances at every level of detail.
   node tools/render.test.mjs || ok=1
   # Seeing the code from the map (Q-037): link building, the local helper's guards, the pane's marks.
@@ -65,6 +70,8 @@ fast() {
   node tools/stress.test.mjs || ok=1
   wait "$names_pid" || ok=1
   cat "$names_log"; rm "$names_log"
+  wait "$merged_pid" || ok=1
+  cat "$merged_log"; rm "$merged_log"
   # Crawler build layer (Q-012): runs `cmake` configure on fixtures/cmake-basic (never a build), compares the
   # facts with the golden, and proves the scratch directory is deleted, also when configure fails. Needs cmake.
   node crawler/build.test.ts || ok=1

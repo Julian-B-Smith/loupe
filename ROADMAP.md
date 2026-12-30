@@ -1007,7 +1007,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
 - **Status:** built on `p3/q052-merged-lines`; done when that merges. Criteria agreed by Julian 2026-12-28 ("yes to both, start the
-  crowded lines"). `tools/merged.test.mjs` is not in `./verify` yet: that is Julian's call.
+  crowded lines"). `tools/merged.test.mjs` is in `./verify fast` (Julian, 2026-12-30).
 - **The fault.** On `horde-demo`, the whole map at 100%, about 1,000 of 1,932 lines run under 1 px from another, so crowded gaps read
   as grey walls and no line can be followed or clicked.
 - **Criteria (agreed 2026-12-28):**

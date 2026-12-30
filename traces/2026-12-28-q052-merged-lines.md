@@ -11,7 +11,7 @@
   lines as covering others and as needing to miss files; its plant of 50 covered lines picks lines long enough for the check to look at.
   `names.test.mjs` also reads counts that stand upright.
 - **What that check no longer sees:** Q-050's "hidden under others" looks at a line's own parts, many now under its 100 px. `merged.test.mjs`
-  covers that ground and is not in `./verify` yet (Julian's call).
+  covers that ground, and joined `./verify fast` on 2026-12-30 (Julian: "yes, add the test and open the PR").
 
 ## Critic (Opus), on bdf101e: REWORK; then on 1578d53: ACCEPT with notes
 
@@ -30,3 +30,5 @@
   0.70); the count check's margin is strict again; the pan check now claims only what it tests; small jogs and the first-draw difference are in ROADMAP.
 - **Verify:** `./verify full`, 2026-12-29, on this code: exit 0, 1,068 pass lines, no fail lines, HORDE gates run (only this trace and
   ROADMAP changed after). `tools/merged.test.mjs`, not part of it: all pass on 127 frames.
+- **In the gate, 2026-12-30:** the test replaced by one that fails turns `./verify fast` red (exit 1); restored, `./verify full` on 7d95aeb plus
+  this change: exit 0, 1,084 pass lines, no fail lines, HORDE gates run.
