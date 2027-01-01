@@ -1015,8 +1015,8 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   3. A test finds a check placed under a product it does not reach, and catches a planted one. Limit: it judges by what the crawl saw, so
      213 of the 338 checks under the two products are judged; the rest, and Repository checks, are placed by reading, not proved.
   4. Every new or changed claim is tested against HORDE at e013f9ba by an independent critic. `./verify full` exit 0; a trace.
-- **Result:** 198 items under the legacy plugin, 140 under horde 2, 60 in Repository checks. **For Julian:** 24 went to Design labs, since
-  most test, serve or feed the lab pages, which are neither product nor repository. A few helpers serve both products (`scenario_floor.h`,
+- **Result:** 198 items under the legacy plugin, 140 under horde 2, 60 in Repository checks. 24 went to Design labs, since
+  most test, serve or feed the lab pages, which are neither product nor repository (agreed by Julian, 2027-01-01). A few helpers serve both products (`scenario_floor.h`,
   `rtsan_check.py`) and sit with one of them.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
