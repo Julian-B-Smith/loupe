@@ -191,7 +191,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "The next plugin, in parts, with the checks that test it. Outside those checks no file here includes legacy code, and no plugin shell in the tree joins the parts, only a throwaway preview.",
+      "claim": "The next plugin, in parts, with the checks that test it. No file here includes legacy code, though a few checks read it or build against it, and no plugin shell in the tree joins the parts, only a throwaway preview.",
       "id": "sec:horde2",
       "label": "horde 2 (in progress)",
       "members": [
@@ -1038,7 +1038,6 @@
         "file:.kit/kit-gates.sh",
         "file:.kit/stop-gate.sh",
         "file:tools/banned_api_check.py",
-        "file:tools/lean_proof_check.py",
         "file:verify"
       ],
       "primitive": "section",
@@ -1295,14 +1294,17 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Most of what tests the engine being replaced and guards the clean-room tree; two of its guards, engine_enrolment_check and golden_pin_check, sit with the test tables.",
+      "claim": "What tests the engine being replaced, and the guards of the engine work: the clean-room tree, which engines are enrolled in the harness, the goldens pinned in h2/README.md, and the proof of the planned wavetable read.",
       "collapsedByDefault": true,
       "id": "sec:chk-h2",
       "label": "horde 2 engine checks",
       "members": [
         "file:tools/engine2_cleanroom.sh",
         "file:tools/engine2_cleanroom_check.py",
-        "file:tools/engine2_structure_check.py"
+        "file:tools/engine2_structure_check.py",
+        "file:tools/engine_enrolment_check.py",
+        "file:tools/golden_pin_check.py",
+        "file:tools/lean_proof_check.py"
       ],
       "parent": "sec:chk-horde2",
       "primitive": "section",
@@ -1397,7 +1399,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Checks on the FX rack, its sibling modules, saved state and host ids, and the plugin-wrapper fixes they rely on.",
+      "claim": "Checks on the FX rack, its sibling modules, saved state and host ids, and the plugin-wrapper fixes they rely on; one, clap_wrapper_patch_check, also covers the legacy build.",
       "collapsedByDefault": true,
       "id": "sec:chk-rack",
       "label": "Rack & preview checks",
@@ -1421,7 +1423,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Checks that load or read the design pages, the scripts that serve and list those pages, and two cost benches of ideas that exist only as JavaScript.",
+      "claim": "Checks that load or read the design pages, the scripts that serve and list those pages, vendor the design system into them or write their data, and two cost benches of ideas tried there or in a spec first. Two of the checks read the wavetable lab, which sits with its spec.",
       "collapsedByDefault": true,
       "id": "sec:chk-labs",
       "label": "Lab checks",
@@ -1431,6 +1433,7 @@
         "file:tools/design_vendor.py",
         "file:tools/filter_cost_bench.cpp",
         "file:tools/gen_lab_index.py",
+        "file:tools/gen_random_roles_data.py",
         "file:tools/labharness/filter_fidelity_check.mjs",
         "file:tools/labharness/fx_routing_check.mjs",
         "file:tools/labharness/fxlab_check.mjs",
@@ -1573,8 +1576,6 @@
         "file:tests/feature_tests.tsv",
         "file:tools/armor_coverage_check.py",
         "file:tools/armor_dashboard.py",
-        "file:tools/engine_enrolment_check.py",
-        "file:tools/golden_pin_check.py",
         "file:tools/golden_registry_check.py",
         "file:tools/ledger_owner_check.py",
         "file:tools/parity_floor_check.py",
@@ -3116,7 +3117,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Everything that tests or measures the legacy plugin and its sound cores. The only thread-race test in the repository, tsan_stress, is here: it drives the legacy plugin.",
+      "claim": "The checks and benches of the legacy plugin and its sound cores. The only ThreadSanitizer run in the repository, tsan_stress, is here: it drives the legacy plugin.",
       "collapsedByDefault": true,
       "id": "sec:chk-legacy",
       "label": "Legacy checks",
@@ -3127,7 +3128,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Everything that tests or measures the parts of horde 2: the engine being replaced, the rack and preview, the GUI 3 page and the parameter data behind it.",
+      "claim": "The checks and benches of horde 2: its engines and the JavaScript one they are compared with, the rack and preview, the GUI 3 page and its parameter data. Test programs kept beside the code of the rack, the preview and engine2 sit there instead.",
       "collapsedByDefault": true,
       "id": "sec:chk-horde2",
       "label": "horde 2 checks",
@@ -3138,7 +3139,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Runs of the legacy plugin under the thread and real-time sanitizers, and the nightly hour-long stability run of its oscillator.",
+      "claim": "Runs of the legacy plugin under the thread and real-time sanitizers, and the nightly stability run of its oscillator, an hour of simulated sound per patch.",
       "collapsedByDefault": true,
       "id": "sec:chk-leg-rt",
       "label": "Threads & long runs",
@@ -3165,7 +3166,6 @@
         "file:tools/engine_needs_check.py",
         "file:tools/engine_words_check.py",
         "file:tools/gen_agent_reference.py",
-        "file:tools/gen_random_roles_data.py",
         "file:tools/labharness/fixtures/gui3-display.json",
         "file:tools/labharness/fixtures/gui3-replay.json",
         "file:tools/labharness/gui3_browser_check.mjs",
@@ -3181,7 +3181,7 @@
     },
     {
       "by": "agent:structure",
-      "claim": "Measuring programs for the engine, the preview and the host side of horde 2, and a bench that times other makers' Audio Units to set its CPU target. One, vst3_save_bench, is built for the preview and for the legacy plugin.",
+      "claim": "Measuring programs for the engine, the preview and the host side of horde 2, the drivers that the restore-order checks run, and a bench that times other makers' Audio Units to set its CPU target. One, vst3_save_bench, is built for the preview and for the legacy plugin.",
       "collapsedByDefault": true,
       "id": "sec:chk-h2-bench",
       "label": "horde 2 benches",

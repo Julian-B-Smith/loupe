@@ -217,10 +217,13 @@ plant('a snapshot missing the dialogue\'s fields reports, not throws', { ...clon
     for (const e of snap.graph.edges) for (const p of Object.keys(PAIR))
       if (at.get(e.dst).includes(p) && !at.get(e.dst).includes(PAIR[p])) (reach.get(e.src) || reach.set(e.src, new Set()).get(e.src)).add(p);
     // A program reaches what its sources include, too.
-    for (const e of snap.graph.edges) if (e.kind === 'builds' && reach.has(e.src) && reach.has(e.dst)) reach.get(e.dst).forEach((p) => reach.get(e.src).add(p));
+    for (const e of snap.graph.edges) if (e.kind === 'builds' && reach.has(e.dst)) reach.get(e.dst).forEach((p) => (reach.get(e.src) || reach.set(e.src, new Set()).get(e.src)).add(p));
+    const checks = [...at].filter(([, up]) => Object.values(PAIR).some((c) => up.includes(c)) || up.includes('sec:checks')).map(([n]) => n);
+    wrongSide.seen = [checks.filter((n) => reach.has(n)).length, checks.length]; // the rest reach neither product's files: no evidence here
     return [...reach].filter(([n, ps]) => ps.size === 1 && Object.entries(PAIR).some(([p, c]) => at.get(n).includes(c) && !ps.has(p))).map(([n]) => n);
   };
-  check(`horde-demo: no check sits under the product it does not test${wrongSide(s).map((x) => ' — ' + x).join('')}`, wrongSide(s).length === 0);
+  const wrong = wrongSide(s);
+  check(`horde-demo: no check sits under the product it does not test (${wrongSide.seen[0]} of ${wrongSide.seen[1]} reach a product's files; the others this cannot judge)${wrong.map((x) => ' — ' + x).join('')}`, wrong.length === 0);
   const swapped = clone(s), one = 'file:tools/rack_check.py';
   el(swapped, 'sec:chk-rack').members = el(swapped, 'sec:chk-rack').members.filter((m) => m !== one); el(swapped, 'sec:chk-bench').members.push(one);
   check('planted: a rack check moved under the legacy plugin is found', wrongSide(swapped).join() === one);

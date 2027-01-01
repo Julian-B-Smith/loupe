@@ -628,6 +628,7 @@
       "answeredBy": "human:julian",
       "applied": {
         "agentElements": [
+          "sec:chk-armor",
           "sec:chk-bench",
           "sec:chk-cores",
           "sec:chk-golden",
