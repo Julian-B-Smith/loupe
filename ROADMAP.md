@@ -941,11 +941,11 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Out of scope:** the section layout itself (columns that leave more than half the pane empty).
 
 ### Q-048 — A full run on HORDE, as a demo (Julian, 2026-12-24)
-- **Status:** built and merged 2026-12-26 at horde e013f9ba; q4 is answered, its regrouping still to do (trace:
+- **Status:** built and merged 2026-12-26 at horde e013f9ba; q4's regrouping is Q-053 (trace:
   traces/2026-12-26-q048-horde-demo.md; walkthrough: docs/horde-demo.html). P3's Layer-E clause is measured: the fresh session
   proposed the legacy / horde 2 split unprompted. One run, and HORDE's README.md:15 states it in bold, so it is weak evidence.
 - **Answered (q4, Julian, 2026-12-28: "yes to both"):** the checks go under the product they test, with a small section for the checks
-  that guard the repository. To do, after Q-052: regroup `horde-demo` and enter the answer in its dialogue.
+  that guard the repository. Built as Q-053.
 - Julian: "When can we try a full run, where you field a dialogue with
   the horde chief to demo the whole process?"
 - **What can run today:** Crawl, Structure and Dialogue. Audit, Explain and the re-run diff are not built (P4 to P6); the
@@ -1005,8 +1005,20 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **The columns are the map's edges** when zoomed in, and zoomed out once the map is dragged to one: it is clipped between them, so what
   lies past them is off the view, as past the pane's edge. The key starts folded on a window with under 640 px for the map.
 
+### Q-053 — The demo map's checks go under the product they test (from Q-048, q4)
+- **Status:** built on `p3/q053-checks-by-product`; done when that merges. From Julian's answer to q4 (2026-12-28, "yes to both").
+- **Acceptance criteria** (the lead's wording of that answer):
+  1. On `horde-demo` the checks sit under the legacy plugin or horde 2, whichever they test; a small section keeps those that guard the
+     repository. No file is lost or homed twice, and the meter balances.
+  2. The answer is in `dialogue.json` with Julian's words. It covers the split only (5 sections); where each group went is the agent's,
+     proposed.
+  3. A test finds a check placed under a product it does not reach, and catches a planted one.
+  4. Every new or changed claim is tested against HORDE at e013f9ba by an independent critic. `./verify full` exit 0; a trace.
+- **Result:** 198 items under the legacy plugin, 138 under horde 2, 63 in Repository checks. **For Julian:** 23 went to Design labs, since
+  they test the lab pages, which are neither product nor repository.
+
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
-- **Status:** built on `p3/q052-merged-lines`; done when that merges. Criteria agreed by Julian 2026-12-28 ("yes to both, start the
+- **Status:** done (PR 74, merged 2027-01-01). Criteria agreed by Julian 2026-12-28 ("yes to both, start the
   crowded lines"). `tools/merged.test.mjs` is in `./verify fast` (Julian, 2026-12-30).
 - **The fault.** On `horde-demo`, the whole map at 100%, about 1,000 of 1,932 lines run under 1 px from another, so crowded gaps read
   as grey walls and no line can be followed or clicked.
