@@ -19,13 +19,13 @@
 <h1>Loupe on HORDE: the first full run</h1>
 <p class="muted">26 December 2026. HORDE's main at e013f9ba.</p>
 <p>Loupe read HORDE, a session that had never seen it drew a map, a critic tested the map, and HORDE's own session answered its questions. Three of Loupe's six stages ran. The other three are not built.</p>
-<figure><img src="horde-demo-map.jpg" alt="The map in Loupe: eight top-level sections as tall narrow columns, with five questions listed on the right, four answered and one open"><figcaption>The map after HORDE's answers. All 3,254 links are accounted for. The picture is not good yet: see "What the run showed".</figcaption></figure>
+<figure><img src="horde-demo-map.jpg" alt="The map in Loupe: eight top-level sections, the legacy plugin and horde 2 each holding their own checks, names beside the map, and five answered questions listed on the right"><figcaption>The map after every answer, redrawn on 1 January 2027. All 3,254 links are accounted for.</figcaption></figure>
 
 <h2>1. Crawl <span class="time">27 seconds</span></h2>
 <p>A script, with no AI in it, read 1,601 files and found 3,102 links between them. Every file has a role, and every missing include has a reason. Five of the six checks pass. The sixth compares the result with an older, cruder crawler. That one lists 23 links ours does not: 20 are its own mistakes or differences in naming and setup, and 3 are real mentions of <code>CMakeLists.txt</code> that ours misses.</p>
 
 <h2>2. Structure <span class="time">8 minutes, then 5 for the critic</span></h2>
-<p>A fresh session composed the map. It had not seen Loupe's earlier maps, notes or letters with HORDE. It found eight parts:</p>
+<p>A fresh session composed the map. It had not seen Loupe's earlier maps, notes or letters with HORDE. It found eight parts (the checks were regrouped later, see Dialogue):</p>
 <div class="wrap"><table><thead><tr><th>Part</th><th></th><th>Items</th><th>What it is</th></tr></thead><tbody>
 <tr><td>Checks</td><td class="b"><div class="bar" style="width:100%"></div></td><td class="n">422</td><td>Every test, and the scripts that guard the repository</td></tr>
 <tr><td>Project records</td><td class="b"><div class="bar" style="width:95.7%"></div></td><td class="n">404</td><td>Plans, decisions, the manual, one entry per change</td></tr>
@@ -54,7 +54,7 @@
 <tr><td>Are the first five things you'd tell a newcomer right?</td><td>Four are. The browser prototypes are not the specification for the new engine; a written spec is.</td><td>The prototypes section says which products it covers.</td></tr>
 </tbody></table></div>
 <p>These are HORDE's answers, so the map shows them as proposed until Julian confirms them.</p>
-<div class="open"><b>One question is Julian's.</b> Should all the checks sit in one part, as drawn, or under the product they test? HORDE prefers by product: thread safety and saved state are checked only on the legacy plugin today, and that grouping would show what is lost when it goes.</div>
+<p><b>One question was Julian's.</b> Should all the checks sit in one part, or under the product they test? HORDE preferred by product, because a product's checks leave with it, and Julian chose that. Of the 422 items, 198 now sit under the legacy plugin, 140 under horde 2 and 24 with the design labs. The 60 that guard the repository itself stay in a part of their own. Julian chose the split; where each group went is Loupe's proposal.</p>
 <p><b>It went wrong once in the other direction.</b> Loupe told HORDE that a line in its README was inaccurate, and HORDE agreed to change it. The critic then showed that the README was right and the map had misread it. Loupe has told HORDE to leave it.</p>
 
 <h2>Not built yet</h2>
@@ -63,7 +63,7 @@
 
 <h2>What the run showed</h2>
 <ol>
-<li><b>The layout wastes the screen.</b> Sections inside a section stack in one column, so big ones become tall slivers. The names can be read; the shape of the project can't.</li>
+<li><b>The layout wasted the screen.</b> Sections inside a section stacked in one column, so big ones became tall slivers. Fixed since: they now sit side by side.</li>
 <li><b>Claims need testing before they leave the building.</b> The brief went to HORDE before the critic reported, so one wrong remark went with it. The critic should come first.</li>
 <li><b>The dialogue earns its place.</b> HORDE and the critic caught the same false claim separately, and HORDE settled things its files leave open.</li>
 <li><b>Finding the two products was not a hard test.</b> HORDE's README says so in bold. It was found without a hint from Loupe, once.</li>

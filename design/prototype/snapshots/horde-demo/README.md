@@ -6,7 +6,7 @@ questions put to HORDE's session (brief loupe-007). A demo snapshot: `horde-craw
 | File | What |
 | --- | --- |
 | `graph.json`, `gate.json`, `parity.json` | The crawl and its gate report, as `tools/horde-gate.mjs` wrote them |
-| `view.json`, `overlay.json` | The map now |
+| `view.json`, `overlay.json` | The map now: the checks are grouped by product, as Julian answered q4 (Q-053) |
 | `handed-back.view.json` | The view as the Structure session returned it, and as the brief described it |
 | `baseline.view.json`, `baseline.overlay.json` | That map after a critic's corrections (13 claims reworded, 17 members moved, the band removed), before any answer |
 | `dialogue.json` | What it proposed and asked, who answered, and what each answer changed |

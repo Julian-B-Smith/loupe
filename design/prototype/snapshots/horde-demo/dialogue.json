@@ -624,16 +624,51 @@
       "why": "STATION and the swarmalator are archived on record. These four are kept, but I found no statement of what they are kept for."
     },
     {
-      "answer": null,
-      "answeredBy": null,
+      "answer": "By product",
+      "answeredBy": "human:julian",
       "applied": {
+        "agentElements": [
+          "sec:chk-armor",
+          "sec:chk-bench",
+          "sec:chk-cores",
+          "sec:chk-golden",
+          "sec:chk-h2",
+          "sec:chk-h2-bench",
+          "sec:chk-h2-page",
+          "sec:chk-labs",
+          "sec:chk-leg-rt",
+          "sec:chk-legsrc",
+          "sec:chk-night",
+          "sec:chk-patch",
+          "sec:chk-plugin",
+          "sec:chk-rack",
+          "sec:chk-repo",
+          "sec:design"
+        ],
         "conditions": [],
         "edges": [],
-        "elements": [],
+        "elements": [
+          "sec:checks",
+          "sec:chk-horde2",
+          "sec:chk-legacy",
+          "sec:horde2",
+          "sec:legacy"
+        ],
         "roles": []
       },
       "askedBy": "the lead session",
-      "confirmation": null,
+      "confirmation": {
+        "by": "human:julian",
+        "date": "2026-12-28",
+        "elements": [
+          "sec:checks",
+          "sec:chk-horde2",
+          "sec:chk-legacy",
+          "sec:horde2",
+          "sec:legacy"
+        ],
+        "quote": "yes to both"
+      },
       "elements": [
         "sec:checks",
         "sec:legacy",

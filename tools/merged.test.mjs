@@ -76,7 +76,9 @@ export function faults(data, map, html, seen = {}) {
   }); });
   // 5. Shared lines and counts keep off files; counts off one another and off every other pill.
   const files = [...Object.entries(map.layout.nodes), ...Object.entries(map.layout.folds)].map(([id, r]) => ({ id, ...S(r) })), hit = (a, b, e = 0.5) => a.x + e < b.x + b.w && b.x + e < a.x + a.w && a.y + e < b.y + b.h && b.y + e < a.y + a.h;
-  drawnAt.forEach((a, key) => a.forEach((s) => { const b = s.o === 'v' ? { x: s.p - 0.1, y: s.lo, w: 0.2, h: s.hi - s.lo } : { x: s.lo, y: s.p - 0.1, w: s.hi - s.lo, h: 0.2 }, f = files.find((r) => hit(b, r, 0.05)); if (f) bad.push(`a shared line runs through ${f.id}`); }));
+  // Files as drawn, to 0.1 px like the lines: a line that ends on a file's edge is not in it (Q-053: 1067.9 against 1067.85).
+  const r1 = (n) => Math.round(n * 10) / 10, drawnFiles = files.map((r) => ({ id: r.id, x: r1(r.x), y: r1(r.y), w: r1(r.x + r.w) - r1(r.x), h: r1(r.y + r.h) - r1(r.y) }));
+  drawnAt.forEach((a, key) => a.forEach((s) => { const b = s.o === 'v' ? { x: s.p - 0.1, y: s.lo, w: 0.2, h: s.hi - s.lo } : { x: s.lo, y: s.p - 0.1, w: s.hi - s.lo, h: 0.2 }, f = drawnFiles.find((r) => hit(b, r, 0.05)); if (f) bad.push(`a shared line runs through ${f.id}`); }));
   const pills = [...html.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)" rx="8.5"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4] }));
   F.counts.forEach((c) => { const f = files.find((r) => hit(c.box, r)); if (f) bad.push(`a count lies on ${f.id}`); if (pills.filter((q) => hit(c.box, q)).length > 1) bad.push(`a count lies on another (${c.key}) ${JSON.stringify([c.box, ...pills.filter((q) => hit(c.box, q))])}`); });
   // How many of the shared lines one can see say their count (measured, with a floor below).
@@ -124,6 +126,8 @@ if (pd) {
   plant('two separate lines 2 px apart', raw.replace(new RegExp(`(<path data-edge="${twin}"[^>]*? d="[^"]*)`), `$1${s.o === 'v' ? `M${s.p + 2} ${s.lo}L${s.p + 2} ${s.hi}` : `M${s.lo} ${s.p + 2}L${s.hi} ${s.p + 2}`}`));
   const mixed = [...F.shared.values()].flatMap((q) => [...q.parts].map(([d, st]) => ({ key: q.key, d, st }))).find((q) => new Set(q.st).size > 1); if (mixed) plant('a mixed shared line drawn in one kind only', raw.replace(`d="${mixed.d}" style="${mixed.st[0]}"`, `d="${mixed.d}" style="${mixed.st[1]}"`)); else check('planted: a mixed shared line exists to plant on', false);
   const f = Object.values(map.layout.nodes)[0], z = map.zoom; plant('a count on a file', raw.replace(`x="${c.box.x}" y="${c.box.y}" width="${c.box.w}"`, `x="${f.x * z.k + z.x}" y="${f.y * z.k + z.y}" width="${c.box.w}"`));
+  const fx = f.x * z.k + z.x, fy = (f.y + f.h / 2) * z.k + z.y, into = (by) => faults(data, map, wrap(raw.split(`d="${gd}"`).join(`d="M${fx - 40} ${fy}L${fx + by} ${fy}"`))).filter((x) => x.includes('runs through')).length;
+  check('planted: a shared line 1 px into a file', into(1) > 0 && into(0) === 0, 'not caught, or one that only touches the file is');
   // A selected line shows its own whole way through.
   const sel = draw(data, { zoom: { k: 0.45, x: 0, y: 0 }, selection: { type: 'edge', id: eid } }), d = read(sel.html).own.get(eid);
   check('a selected edge is drawn whole, through every shared line it runs on', d === sel.map.routes[eid] && d !== F.own.get(eid));

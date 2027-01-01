@@ -204,8 +204,31 @@ plant('a snapshot missing the dialogue\'s fields reports, not throws', { ...clon
     byHorde.length === 4 && byHorde.every((x) => x.confirmation === null && x.applied.elements.length > 0
       && x.applied.elements.every((id) => { const e = el(s, id); return e.by === R7 && e.status === 'proposed'; })));
   check('horde-demo: every overlay edge is inferred', s.overlay.edges.length === 152 && s.overlay.edges.every((e) => e.provenance === 'inferred'));
-  const bad = clone(s); el(bad, 'sec:checks').claim = 'edited with no answer behind it';
-  check('horde-demo: a claim edited without an answer is refused', checkDialogue(bad).some((x) => x.includes('sec:checks')));
+  // q4, answered by Julian (Q-053): the scope is the split under the two products; where each group went is the agent's.
+  const q4 = q(s, 'q4'), SPLIT = ['sec:checks', 'sec:chk-horde2', 'sec:chk-legacy', 'sec:horde2', 'sec:legacy'];
+  check('horde-demo: Julian answered q4, by product; only the split is confirmed, the rest stays the agent\'s',
+    q4.answer === 'By product' && q4.answeredBy === 'human:julian' && q4.confirmation.elements.join() === SPLIT.join() && !q4.confirmation.claims
+    && q4.applied.agentElements.length > 0 && !q4.applied.agentElements.some((id) => SPLIT.includes(id)));
+  // The split is true to the crawl: no check that reaches one product's own files, and not the other's, sits under the other.
+  const wrongSide = (snap) => {
+    const sec = new Map(snap.view.elements.filter((e) => e.primitive === 'section').map((e) => [e.id, e])), at = new Map();
+    for (const e of sec.values()) { const up = []; for (let x = e; x; x = sec.get(x.parent)) up.push(x.id); e.members.forEach((n) => at.set(n, up)); }
+    const PAIR = { 'sec:legacy': 'sec:chk-legacy', 'sec:horde2': 'sec:chk-horde2' }, reach = new Map();
+    for (const e of snap.graph.edges) for (const p of Object.keys(PAIR))
+      if (at.get(e.dst).includes(p) && !at.get(e.dst).includes(PAIR[p])) (reach.get(e.src) || reach.set(e.src, new Set()).get(e.src)).add(p);
+    // A program reaches what its sources include, too.
+    for (const e of snap.graph.edges) if (e.kind === 'builds' && reach.has(e.dst)) reach.get(e.dst).forEach((p) => (reach.get(e.src) || reach.set(e.src, new Set()).get(e.src)).add(p));
+    const checks = [...at].filter(([, up]) => Object.values(PAIR).some((c) => up.includes(c))).map(([n]) => n);
+    wrongSide.seen = [checks.filter((n) => reach.has(n) && reach.get(n).size === 1).length, checks.length]; // the rest reach neither product, or both: no evidence here
+    return [...reach].filter(([n, ps]) => ps.size === 1 && Object.entries(PAIR).some(([p, c]) => at.get(n).includes(c) && !ps.has(p))).map(([n]) => n);
+  };
+  const wrong = wrongSide(s);
+  check(`horde-demo: no check sits under the product it does not test (${wrongSide.seen[0]} of ${wrongSide.seen[1]} reach exactly one product and are judged; the rest, and Repository checks, are not)${wrong.map((x) => ' — ' + x).join('')}`, wrong.length === 0);
+  const swapped = clone(s), one = 'file:tools/rack_check.py';
+  el(swapped, 'sec:chk-rack').members = el(swapped, 'sec:chk-rack').members.filter((m) => m !== one); el(swapped, 'sec:chk-bench').members.push(one);
+  check('planted: a rack check moved under the legacy plugin is found', wrongSide(swapped).join() === one);
+  const bad = clone(s); el(bad, 'sec:records').claim = 'edited with no answer behind it'; // not sec:checks: q4 changed that one
+  check('horde-demo: a claim edited without an answer is refused', checkDialogue(bad).some((x) => x.includes('sec:records')));
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall dialogue checks passed');
