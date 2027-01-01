@@ -18,3 +18,9 @@
 | Three checks of horde 2 alone sat in Repository checks | moved under horde 2 |
 | The placement test missed targets that reach a product only through their sources, and did not say what it cannot judge | fixed; it prints the count |
 | `gen_random_roles_data.py` feeds a lab page; `clap_wrapper_patch_check.py` covers both products; smaller wording | moved; said in the claims |
+
+Second pass, on 397ed89: ACCEPT with notes. The test's printed count overstated what it judges: now 213 of 338. Left as it is: three lists
+in the test tables (`engines.json`, `feature_tests.tsv`, a soak report) are about one product; the section's claim fits them.
+
+- **Verify:** `./verify full`, 2027-01-01, on 397ed89 plus that count: exit 0, 1,088 pass lines, no fail lines, HORDE gates run (only this
+  trace changed after).

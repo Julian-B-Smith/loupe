@@ -1013,7 +1013,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   2. The answer is in `dialogue.json` with Julian's words. It covers the split only (5 sections); where each group went is the agent's,
      proposed.
   3. A test finds a check placed under a product it does not reach, and catches a planted one. Limit: it judges by what the crawl saw, so
-     a check that reaches neither product's own files (176 of 398) is placed by reading, not proved.
+     213 of the 338 checks under the two products are judged; the rest, and Repository checks, are placed by reading, not proved.
   4. Every new or changed claim is tested against HORDE at e013f9ba by an independent critic. `./verify full` exit 0; a trace.
 - **Result:** 198 items under the legacy plugin, 140 under horde 2, 60 in Repository checks. **For Julian:** 24 went to Design labs, since
   most test, serve or feed the lab pages, which are neither product nor repository. A few helpers serve both products (`scenario_floor.h`,
