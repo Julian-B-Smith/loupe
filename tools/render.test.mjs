@@ -260,15 +260,24 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
 // alone. Over all recorded ends (section boxes too), no edge names an element it does not touch. Buses: the panel's
 // list (the view's `edges`) equals the edges the meter counts in that bus.
 {
+  const { pathSegs } = await import('./path-segs.mjs');
   const { heldEdges } = await import('../design/prototype/inspect.js');
   const unesc = (x) => x.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-  const touches = (data, P, state, key, e) => {
+  const touches = (data, map, state, key, e) => {
+    const P = map.layout;
     if (key === 'elsewhere') { const ins = P.iso && P.iso.inside; return !!ins && !ins.has(e.src) && !ins.has(e.dst); }
     // Q-034: a box's tab ('t:<box>') holds edges with that box at an end; a collector ('c:<end>') edges arriving at it.
-    if (key.startsWith('t:')) return touches(data, P, state, key.slice(2), e);
+    if (key.startsWith('t:')) return touches(data, map, state, key.slice(2), e);
     if (key.startsWith('c:')) { const k2 = key.slice(2); return touchAt(data, P, k2, e.dst); }
     // Q-033: a merged bus tap holds that bus's edges from one section with one provenance.
     // The side is checked against the layout's rail (world units): l/r of a vertical rail, a/b of a horizontal one.
+    // Q-052: a shared line holds the edges that run there: each one's whole route, not the record of what was merged, must
+    // pass the place the key names (somewhere along the line, for a key without one). 14 px: the corners are rounded.
+    if (key.startsWith('g:')) {
+      const m = map.edges[e.id], d = map.routes && map.routes[m.via === 'folded' ? 'b:' + m.bundle : e.id], [, o, pos, , place] = /^g:([vh])(-?[\d.]+):(-?[\d.]+)(?:@(-?[\d.]+))?$/.exec(key), z = map.zoom;
+      const p = +pos * z.k + (o === 'v' ? z.x : z.y), t = place === undefined ? null : +place * z.k + (o === 'v' ? z.y : z.x);
+      return !!d && pathSegs(d).some(([x0, y0, x1, y1]) => { const [a, b, lo, hi] = o === 'v' ? [x0, x1, Math.min(y0, y1), Math.max(y0, y1)] : [y0, y1, Math.min(x0, x1), Math.max(x0, x1)]; return Math.abs(a - p) < 0.2 && Math.abs(b - p) < 0.2 && (t === null || (t > lo - 14 && t < hi + 14)); });
+    }
     if (key.startsWith('m:')) {
       const [bus, sec, prov, side] = key.slice(2).split('|'), R = P.rails[bus], r = P.nodes[e.src];
       const onSide = R && r && (R.o === 'v' ? (side === 'l') === (r.x + r.w <= R.x) : (side === 'a') === (r.y + r.h < R.y));
@@ -310,14 +319,14 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
         const key = unesc(x[1]), list = heldEdges(data, map, key);
         elements++;
         if (x[2] != null && Number(x[2]) !== list.length) bad.push(`${dir} ${key}: shows ${x[2]} edges, holds ${list.length}`);
-        const wrong = list.filter((e) => !touches(data, P, state, key, e));
+        const wrong = list.filter((e) => !touches(data, map, state, key, e));
         if (wrong.length) bad.push(`${dir} ${key}: ${wrong.length} listed edges do not touch it (e.g. ${wrong[0].src} -> ${wrong[0].dst})`);
       }
       const keys = new Set(Object.values(map.edges).flatMap((m) => m.ends || []));
       for (const key of keys) {
         if (key.startsWith('n:')) continue; // a single file: its edges are its own, drawn as lines
         ends++;
-        const wrong = heldEdges(data, map, key).filter((e) => !touches(data, P, state, key, e));
+        const wrong = heldEdges(data, map, key).filter((e) => !touches(data, map, state, key, e));
         if (wrong.length) bad.push(`${dir} end ${key}: ${wrong.length} edges name it but do not touch it`);
       }
       // Buses (critic H3, no filter): the count on the rail's label equals the edges the meter counts on that rail.
@@ -651,6 +660,8 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   const drawn = (html) => {
     const out = [...html.matchAll(/<path data-(edge|bundle|exit-of)="([^"]*)"([^>]*?) d="([^"]*)"([^>]*)>/g)].map((m) => ({ t: m[1], id: m[2], ds: [m[4]], look: ((m[3] + m[5]).match(/stroke:[^;"]*|stroke-dasharray:[^;"]*/g) || []).join() }));
     html.split('<g data-holds="m:').slice(1).forEach((g) => out.push({ t: 'tap', id: g.split('"')[0], ds: [...g.split('<circle')[0].matchAll(/ d="([^"]*)"/g)].map((m) => m[1]) }));
+    // Q-052: the lines several edges share, and the turns they make together.
+    out.push(...[...html.matchAll(/<path data-holds="(g:[^"]*)" data-merged="." d="([^"]*)"/g)].map((m) => ({ t: 'shared', id: m[1], ds: [m[2]] })), ...[...html.matchAll(/<path data-merged-turn="\d+" d="([^"]*)"/g)].map((m) => ({ t: 'shared', id: 'turn', ds: [m[1]] })));
     html.split('<g data-holds="c:').slice(1).forEach((g) => { const l = /<line x1="([^"]*)" x2="([^"]*)" y1="([^"]*)" y2="([^"]*)"/.exec(g); out.push({ t: 'bar', id: g.split('"')[0], ds: [`M${l[1]} ${l[3]}L${l[2]} ${l[4]}`] }); });
     return out;
   };
@@ -666,11 +677,12 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
   };
   // Lines hidden for more than half their length by lines drawn later: straight runs at the same place, to 0.1 px.
   const hidden = (lines) => {
-    const by = new Map(), L = lines.filter((l) => l.t === 'edge' || l.t === 'bundle'), runs = L.map((l, i) => l.ds.flatMap(pathSegs).map(([x0, y0, x1, y1]) => {
+    const by = new Map(), L = lines.filter((l) => l.t === 'edge' || l.t === 'bundle' || l.t === 'shared'), runs = L.map((l, i) => l.ds.flatMap(pathSegs).map(([x0, y0, x1, y1]) => {
       const v = Math.abs(x0 - x1) < 0.01, h = Math.abs(y0 - y1) < 0.01, s = { i, len: Math.hypot(x1 - x0, y1 - y0) }; if (v === h) return s;
       Object.assign(s, { key: (v ? 'v' : 'h') + Math.round((v ? x0 : y0) * 10), lo: v ? Math.min(y0, y1) : Math.min(x0, x1), hi: v ? Math.max(y0, y1) : Math.max(x0, x1) }); (by.get(s.key) || by.set(s.key, []).get(s.key)).push(s); return s;
     }));
     return L.filter((l, i) => {
+      if (l.t === 'shared') return false; // it covers, and says what it holds
       let len = 0, under = 0;
       runs[i].forEach((s) => { len += s.len; if (!s.key) return; let end = -Infinity; by.get(s.key).filter((q) => q.i > i && q.hi > s.lo && q.lo < s.hi).map((q) => [Math.max(q.lo, s.lo), Math.min(q.hi, s.hi)]).sort((a, b) => a[0] - b[0]).forEach(([p, q]) => { if (q > end) { under += q - Math.max(p, end); end = q; } }); });
       return len > 100 && under / len > 0.5;
@@ -684,7 +696,8 @@ for (const dir of ['design/prototype/snapshots/horde-crawl/', 'design/prototype/
     n += r.n; r.bad.slice(0, 2).forEach((b) => bad.push(`${name}: ${b}`)); if (meter(data, st, map).status !== 'balanced') broken.push(name);
     if (!Object.keys(c).length && k >= 0.6) {
       const h = hidden(lines), all = lines.filter((l) => l.t === 'edge' || l.t === 'bundle'); buried.push([h, all.length]);
-      if (k === 1) { planted = hidden([...lines, ...all.slice(0, 50).map((l) => ({ ...l }))]) - h; const R = Object.values(map.layout.rails).find((q) => q.o === 'v'); map.layout.nodes.plant = { x: R.x - 9, y: (R.y1 + R.y2) / 2, w: 18, h: 20 }; if (!through(lines, map).bad.some((b) => b.startsWith('rail'))) planted = -1; delete map.layout.nodes.plant; }
+      if (k === 1) { const long = all.filter((l) => l.ds.flatMap(pathSegs).reduce((t, q) => t + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) > 100); // Q-052: a line's own parts can be shorter than the check looks at
+        planted = hidden([...lines, ...long.slice(0, 50).map((l) => ({ ...l }))]) - h; const R = Object.values(map.layout.rails).find((q) => q.o === 'v'); map.layout.nodes.plant = { x: R.x - 9, y: (R.y1 + R.y2) / 2, w: 18, h: 20 }; if (!through(lines, map).bad.some((b) => b.startsWith('rail'))) planted = -1; delete map.layout.nodes.plant; }
     }
   }
   check(`Q-050: no line, rail, tap or collector bar runs through a file, fold row or closed box, folded, unfolded, collapsed or zoomed out (${n} in ${cases.length} states)${bad.slice(0, 4).map((b) => ' — ' + b).join('')}`, n > 20000 && !bad.length);

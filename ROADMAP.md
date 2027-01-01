@@ -941,11 +941,11 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Out of scope:** the section layout itself (columns that leave more than half the pane empty).
 
 ### Q-048 — A full run on HORDE, as a demo (Julian, 2026-12-24)
-- **Status:** built 2026-12-26 at horde e013f9ba, awaiting merge and Julian's answer to q4 (trace:
+- **Status:** built and merged 2026-12-26 at horde e013f9ba; q4 is answered, its regrouping still to do (trace:
   traces/2026-12-26-q048-horde-demo.md; walkthrough: docs/horde-demo.html). P3's Layer-E clause is measured: the fresh session
   proposed the legacy / horde 2 split unprompted. One run, and HORDE's README.md:15 states it in bold, so it is weak evidence.
-- **Open for Julian (q4):** one Checks section, as drawn, or checks under the product they test, as Julian chose in November?
-  HORDE's view: by product, with a small section for the checks that guard the repository.
+- **Answered (q4, Julian, 2026-12-28: "yes to both"):** the checks go under the product they test, with a small section for the checks
+  that guard the repository. To do, after Q-052: regroup `horde-demo` and enter the answer in its dialogue.
 - Julian: "When can we try a full run, where you field a dialogue with
   the horde chief to demo the whole process?"
 - **What can run today:** Crawl, Structure and Dialogue. Audit, Explain and the re-run diff are not built (P4 to P6); the
@@ -971,7 +971,7 @@ Each gate is a checkable condition. A phase is done when its gate passes in
 - **Acceptance criteria:** folded into Q-051.
 
 ### Q-051 — Every visible box has a visible label (Julian, 2026-12-26; takes in Q-049)
-- **Status:** built on `p3/q051-labels`; done when that merges. Plan approved by Julian 2026-12-28 (full names always, inside or on a
+- **Status:** done (merged in PR #73, 2026-12-28). Plan approved by Julian 2026-12-28 (full names always, inside or on a
   pointer line; a file count where files are too small to read). Critic: three passes asked for rework, the fourth (e7fef5d) accepted.
   `tools/names.test.mjs` joined `./verify fast` (Julian, 2026-12-28). Julian: "Can we make it so each visible box always has a visible
   label even if they need to be connected to pointer lines and moved away from the diagram surface?"
@@ -1006,10 +1006,11 @@ Each gate is a checkable condition. A phase is done when its gate passes in
   lies past them is off the view, as past the pane's edge. The key starts folded on a window with under 640 px for the map.
 
 ### Q-052 — Lines in an overfull gap merge into one counted line (from Q-050)
-- **Status:** wanted by Julian 2026-12-28; the criteria are the lead's draft, to be agreed before it starts.
+- **Status:** built on `p3/q052-merged-lines`; done when that merges. Criteria agreed by Julian 2026-12-28 ("yes to both, start the
+  crowded lines"). `tools/merged.test.mjs` is in `./verify fast` (Julian, 2026-12-30).
 - **The fault.** On `horde-demo`, the whole map at 100%, about 1,000 of 1,932 lines run under 1 px from another, so crowded gaps read
   as grey walls and no line can be followed or clicked.
-- **Criteria (draft):**
+- **Criteria (agreed 2026-12-28):**
   1. Where a gap cannot hold its lines at a readable distance, they are drawn as one line with a count for that stretch, and part
      again after it. Elsewhere lines stay separate.
   2. Nothing is hidden: the count is exact, a click lists the edges, the meter counts each edge once, and hovering or selecting an
@@ -1019,6 +1020,21 @@ Each gate is a checkable condition. A phase is done when its gate passes in
      keep off files, names and other counts.
   5. The drawing time of a new zoom level does not grow. No existing test weakened; planted faults caught; `./verify full` green;
      an independent critic with screenshots; a trace.
+- **Readable distance:** 5 px between two lines side by side, the lead's choice.
+- **Limits, for Julian** (the HORDE maps; the test covers 127 frames, a sweep by hand 75 zoom levels on each of two maps):
+  (a) Criterion 1: about 3 in 4 shared lines in view show their count; the rest have no clear spot and say it on hover or a click. On
+  the raw crawl, which has no sections, about 1 in 3 do.
+  (b) Criterion 3: the stripes are the map's line colours, and some kinds share one (import and include; config and data), so a mix of
+  those is not striped. The words are in the tooltip. Mixed provenance shows the least trusted dash, as bundles do (Q-040).
+  (c) Criterion 4: no two routed lines run closer than 5 px for 30 px or more; shorter bits, where a line lands on its file, are not
+  looked at. Not counted among the lines: bus rails, taps and collector bars, and lines that met no file and so are not routed (the
+  critic found 16 such pairs on `horde-demo` at 60%, up to 81 px).
+  (d) Criterion 4: a shared line can cross a section's name or file count (7 of 58 on `horde-demo` at 45%, critic's estimate). Lines did before.
+  (e) Criterion 5: a new zoom level draws faster than before, about the same at 45%; dragging the map takes about 25 ms more per redraw (120 against 95).
+  (f) A selected shared line is let go when the zoom changes, since which lines are shared depends on the zoom.
+  (g) A line can take small jogs, of 5 px at most, onto and off a shared line. Which lines share can differ a little with where the map was when
+  a zoom level was first drawn (710 of 3,254 edges at one zoom, critic); dragging never changes it.
+  (h) At one of 150 zooms swept, two shared lines still touch the same few pixels; each count there is right.
 
 ### Q-050 — The layout stacks nested sections in one column (from Q-048)
 - **Status:** done (built 2026-12-26; criteria agreed by Julian 2026-12-28; merged to main in PR #72, 2026-12-28). The critic's findings were fixed; the fixes had no
